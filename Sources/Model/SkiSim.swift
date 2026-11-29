@@ -100,4 +100,27 @@ enum SkiSim {
         wait(300, at: base)
         return out
     }
+
+    /// The same points with a made-up heart: it climbs with the speed going down, and comes
+    /// back down on the lifts and standing, slowly as a real one does.
+    static func withPulse(_ raw: [TrackPoint], seed: UInt64 = 3) -> [TrackPoint] {
+        var out = Segmenter.clean(raw)
+        var kinds = [SegmentKind](repeating: .idle, count: out.count)
+        for seg in Segmenter.analyze(out).segments where seg.start <= seg.end && seg.end < out.count {
+            for i in seg.start...seg.end { kinds[i] = seg.kind }
+        }
+        var rng = Random(state: seed)
+        var bpm = 88.0
+        for i in out.indices {
+            let target: Double
+            switch kinds[i] {
+            case .run: target = 118 + max(0, out[i].speed) * 3.4
+            case .lift: target = 98
+            case .idle: target = 92
+            }
+            bpm += (target - bpm) * 0.035 + rng.gauss() * 0.4
+            out[i].hr = Int(bpm.rounded())
+        }
+        return out
+    }
 }

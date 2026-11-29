@@ -23,17 +23,19 @@ enum HealthSync {
 
     static var available: Bool { HKHealthStore.isHealthDataAvailable() }
 
-    /// Saves the day in Health if it is not there yet, and reads its heart rate.
-    @MainActor static func save(_ id: UUID) async throws {
+    /// Saves the day in Health if it is not there yet, and reads its heart rate: the average,
+    /// the highest, and the beats of each moment for the points of the day. With `workout`
+    /// false nothing is written to Health: the heart rate is only read.
+    @MainActor static func save(_ id: UUID, workout: Bool = true) async throws {
         guard available else { throw HealthError.unavailable }
         guard let day = Shared.library.day(id) else { return }
         let distanceType = HKQuantityType(.distanceDownhillSnowSports)
         let heartType = HKQuantityType(.heartRate)
         do {
-            try await store.requestAuthorization(toShare: [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), distanceType],
-                                                 read: [heartType])
+            let share: Set<HKSampleType> = workout ? [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), distanceType] : []
+            try await store.requestAuthorization(toShare: share, read: [heartType])
             var saved = day.inHealth == true
-            if !saved {
+            if workout, !saved {
                 let configuration = HKWorkoutConfiguration()
                 configuration.activityType = day.sport == .snowboard ? .snowboarding : .downhillSkiing
                 configuration.locationType = .outdoor
@@ -53,13 +55,18 @@ enum HealthSync {
                 }
             }
             let heart = await heartRate(heartType, from: day.start, to: day.end)
+            let beats = await Self.beats(from: day.start.addingTimeInterval(-60), to: day.end.addingTimeInterval(60))
             // Read again: the day may have changed in the meantime.
             guard var fresh = Shared.library.day(id) else { return }
+            let had = fresh.inHealth == true
             if saved { fresh.inHealth = true }
             if let heart {
                 fresh.heartAvg = heart.average
                 fresh.heartMax = heart.top
             }
+            let given = Effort.stamp(&fresh.points, with: beats)
+            // Nothing new: the day is left as it is.
+            guard given > 0 || heart != nil || had != saved else { return }
             try Shared.library.save(fresh)
         } catch let error as HealthError {
             throw error
@@ -81,6 +88,20 @@ enum HealthSync {
             i = end
         }
         _ = try await route.finishRoute(with: workout, metadata: nil)
+    }
+
+    /// Every reading of the heart between two moments as Health has it, oldest first.
+    static func beats(from: Date, to: Date) async -> [Beat] {
+        guard available else { return [] }
+        return await withCheckedContinuation { continuation in
+            let predicate = HKQuery.predicateForSamples(withStart: from, end: to)
+            let order = [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
+            let query = HKSampleQuery(sampleType: HKQuantityType(.heartRate), predicate: predicate, limit: HKObjectQueryNoLimit,
+                                      sortDescriptors: order) { _, samples, _ in
+                continuation.resume(returning: Pulse.beats(samples))
+            }
+            store.execute(query)
+        }
     }
 
     /// The average and the highest heart rate between two moments; nil when Health has none.

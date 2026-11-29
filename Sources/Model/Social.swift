@@ -42,6 +42,11 @@ struct Friend: Codable, Identifiable, Hashable {
     var id: String
     var name: String
     var photo: Double?
+    /// Since when you are friends, in milliseconds since 1970.
+    var since: Double? = nil
+    /// The medals of their seasons, as their iPhone last said them. nil from a server that
+    /// does not know of medals yet.
+    var medals: [Medal]? = nil
 }
 
 /// One person in a leaderboard: the totals of a season.
@@ -322,7 +327,10 @@ enum SocialError: LocalizedError {
         server = custom ?? URL(string: "https://skiapex.tbsgaming.win")!
         if demo {
             account = SocialAccount(id: "me", name: "Marco")
-            friends = [Friend(id: "a", name: "Giulia"), Friend(id: "b", name: "Luca"), Friend(id: "c", name: "Sara")]
+            let since = (Date().timeIntervalSince1970 - 300 * 86_400) * 1000
+            friends = [Friend(id: "a", name: "Giulia", since: since, medals: Medals.demo(1)),
+                       Friend(id: "b", name: "Luca", since: since + 40 * 86_400_000, medals: Medals.demo(2)),
+                       Friend(id: "c", name: "Sara", since: since + 200 * 86_400_000, medals: Medals.demo(3))]
             rows = [
                 BoardRow(id: "me", name: "Marco", me: true, days: 9, vertical: 41_200, runs: 96, distance: 182_000, time: 61_000, maxSpeed: 20.4),
                 BoardRow(id: "a", name: "Giulia", me: false, days: 12, vertical: 38_900, runs: 121, distance: 201_000, time: 70_000, maxSpeed: 18.9),
@@ -542,6 +550,10 @@ enum SocialError: LocalizedError {
         await run {
             let mine = days.filter { $0.season == season }.prefix(400).map { Self.shared($0) }
             _ = try await self.call("PUT", "/v1/me/seasons/\(season.year)", ["days": Array(mine)])
+            // The medals of every season, for the friends to see on the profile. A server that
+            // does not know of them yet says so, and nothing else stops for that.
+            let medals = Medals.all(days).prefix(200).map { ["k": $0.k, "s": $0.s, "l": $0.l] as [String: Any] }
+            _ = try? await self.call("PUT", "/v1/me/medals", ["medals": Array(medals)])
             struct Friends: Decodable { let friends: [Friend] }
             let friendsData = try await self.call("GET", "/v1/friends")
             self.friends = try JSONDecoder().decode(Friends.self, from: friendsData).friends

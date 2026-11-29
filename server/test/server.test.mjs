@@ -682,3 +682,32 @@ test('without the key from Apple no notification is sent, and the app is told', 
   const mine = (await call('GET', '/v1/meetings', { token: b.token })).body.meetings;
   assert.deepEqual(mine.map(m => [m.label, m.pushed]), [['Rifugio Teodulo', false]]);
 });
+
+test('the medals of the seasons are kept as last said, and friends see them', async () => {
+  const { call, signUp, befriend, data } = server();
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const c = await signUp('Carla');
+  await befriend(a, b);
+  const medals = [{ k: 'days', s: 2026, l: 3 }, { k: 'speed', s: 2026, l: 1 }, { k: 'vertical', s: 2025, l: 2 }];
+  assert.deepEqual((await call('PUT', '/v1/me/medals', { token: a.token, body: { medals } })).body, { ok: true, medals: 3 });
+  // A friend sees them; who is not a friend sees nobody.
+  const seen = (await call('GET', '/v1/friends', { token: b.token })).body.friends;
+  assert.deepEqual(seen.map(f => [f.name, f.medals]), [['Alessio', medals]]);
+  assert.deepEqual((await call('GET', '/v1/friends', { token: c.token })).body.friends, []);
+  // Without any, an empty list.
+  assert.deepEqual((await call('GET', '/v1/friends', { token: a.token })).body.friends.map(f => f.medals), [[]]);
+  // Said again, they replace the ones before; the same one twice counts once, the last.
+  const fewer = [{ k: 'days', s: 2026, l: 1 }, { k: 'days', s: 2026, l: 2 }];
+  assert.equal((await call('PUT', '/v1/me/medals', { token: a.token, body: { medals: fewer } })).body.medals, 1);
+  assert.deepEqual((await call('GET', '/v1/friends', { token: b.token })).body.friends[0].medals, [{ k: 'days', s: 2026, l: 2 }]);
+  // Nothing made up.
+  for (const bad of [{ k: 'luck', s: 2026, l: 1 }, { k: 'days', s: 1999, l: 1 }, { k: 'days', s: 2026, l: 4 }, { k: 'days', s: 2026.5, l: 1 }]) {
+    assert.equal((await call('PUT', '/v1/me/medals', { token: a.token, body: { medals: [bad] } })).status, 400);
+  }
+  assert.equal((await call('PUT', '/v1/me/medals', { token: a.token, body: {} })).status, 400);
+  assert.equal((await call('PUT', '/v1/me/medals', { body: { medals } })).status, 401);
+  // Gone with the account.
+  await call('DELETE', '/v1/me', { token: a.token, body: { password: 'neve-2026' } });
+  assert.ok(!data.has('medals:' + a.id));
+});

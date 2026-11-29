@@ -251,6 +251,8 @@ private struct RecordingPage: View {
     @AppStorage(Prefs.mapLook) private var mapLook = MapLook.standard.rawValue
     @AppStorage(Prefs.sport) private var sport = Sport.ski.rawValue
     @AppStorage(GPSRate.key) private var rate = GPSRate.best.rawValue
+    @AppStorage(Prefs.effortTrack) private var effortTrack = true
+    @AppStorage(Prefs.heartTop) private var heartTop = 185.0
 
     var body: some View {
         SettingsPageBody(title: "Registrazione") {
@@ -272,6 +274,26 @@ private struct RecordingPage: View {
                     ForEach(MapLook.allCases) { Text(LocalizedStringKey($0.label)).tag($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
+            }
+            Panel("Traccia sulla mappa") {
+                Picker("Traccia sulla mappa", selection: $effortTrack) {
+                    Text("Sforzo").tag(true)
+                    Text("Piste").tag(false)
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: effortTrack) {
+                    if recorder.state != .idle { recorder.refresh() }
+                }
+                if effortTrack { EffortLegend() }
+                Words(effortTrack
+                      ? "Mentre registri, la linea della giornata prende i colori dello sforzo: dal battito, se un Apple Watch lo dà, altrimenti stimato da velocità e curve."
+                      : "Mentre registri, ogni discesa prende il colore della sua pista, e viola dove la pista non si conosce.", small: true)
+            }
+            Panel("Battito massimo") {
+                Stepper(value: $heartTop, in: 140...220, step: 1) {
+                    Text(verbatim: "\(Int(heartTop)) bpm").font(.display(.headline)).monospacedDigit().foregroundStyle(Theme.text)
+                }
+                Words("I cinque livelli dello sforzo sono parti di questo numero: riposo sotto i sei decimi, poi leggero, medio, intenso e, dai nove decimi in su, massimo. Una stima comune è 220 meno la tua età.", small: true)
             }
             Panel("Un punto GPS ogni") {
                 Picker("Un punto GPS ogni", selection: $rate) {
@@ -312,6 +334,7 @@ private struct RecordingPage: View {
 private struct IntegrationsPage: View {
     @AppStorage(Prefs.online) private var online = true
     @AppStorage(Prefs.healthAuto) private var healthAuto = false
+    @AppStorage(Prefs.heartLive) private var heartLive = false
 
     var body: some View {
         SettingsPageBody(title: "Integrazioni") {
@@ -329,6 +352,14 @@ private struct IntegrationsPage: View {
                     }
                     .tint(Theme.accent)
                     Words("Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, e se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata. Con l'app installata da Feather può non essere disponibile.", small: true)
+                    Toggle(isOn: $heartLive) {
+                        Text("Leggi il battito da Salute").font(.subheadline).foregroundStyle(Theme.text)
+                    }
+                    .tint(Theme.accent)
+                    .onChange(of: heartLive) { _, on in
+                        if on { Task { await Pulse.ask() } }
+                    }
+                    Words("Mentre registri con l'iPhone e quando la giornata finisce, Ski Apex legge da Salute il battito che un Apple Watch o una fascia ci scrivono: lo sforzo sulla mappa è allora quello vero. Non scrive niente e il battito resta nella giornata, sul tuo iPhone.", small: true)
                 }
             }
             Panel("Apple Watch") {
@@ -453,9 +484,18 @@ private struct CloudPanel: View {
 private struct HelpPage: View {
     @Environment(Library.self) private var library
     @State private var made = false
+    @State private var welcoming = false
 
     var body: some View {
         SettingsPageBody(title: "Aiuto e prova") {
+            Panel("Presentazione") {
+                Words("Cosa fa l'app e le cose da accendere, tutte insieme: posizione, battito, amici in diretta, sfida sulle piste, iCloud.")
+                Button { welcoming = true } label: { Label("Rivedi la presentazione", systemImage: "play.rectangle") }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+            .fullScreenCover(isPresented: $welcoming) {
+                WelcomeView().modifier(Dressed())
+            }
             Panel("Come funziona") {
                 Words("Ski Apex registra il GPS circa una volta al secondo, anche a schermo spento, e misura la quota con il barometro. Una discesa è quando scendi muovendoti per almeno \(Int(Segmenter.minRunDrop)) m di dislivello; una risalita quando sali di almeno \(Int(Segmenter.minLiftGain)) m. Le soste brevi in pista restano dentro la discesa.")
                 Words("Consigli: carica l'iPhone prima di partire, con il freddo la batteria scende in fretta. Tienilo in una tasca interna. Le giornate restano solo su questo iPhone e le trovi anche nell'app File, nella cartella Ski Apex.")
@@ -487,6 +527,10 @@ private struct HelpPage: View {
 /// What came with this version.
 private struct NewsPage: View {
     private static let news: [(symbol: String, title: String, text: String)] = [
+        ("flame.fill", "Lo sforzo sulla mappa", "Mentre scii la traccia prende i colori dello sforzo, dal riposo al massimo: dal battito con l'Apple Watch, altrimenti stimato da velocità e curve. Si cambia in Impostazioni → Registrazione."),
+        ("heart.fill", "Dove ti sei impegnato", "Ogni giornata ha la sua pagina Sforzo: il tempo in ogni livello e, sulla mappa, i momenti più intensi. In Statistiche lo sforzo di tutta la stagione."),
+        ("medal.fill", "Medaglie", "Sette per stagione, di bronzo, argento e oro. Le vedi in Statistiche e nel tuo profilo, e i tuoi amici nel loro: tocca un amico per aprire il suo."),
+        ("play.rectangle.fill", "Presentazione", "All'avvio l'app si presenta e ti fa scegliere cosa accendere: battito, amici in diretta, sfida sulle piste, iCloud. La rivedi da Aiuto e prova."),
         ("applewatch.radiowaves.left.and.right", "Il Watch anche sull'iPhone", "Quando registra il Watch, in Registra vedi i suoi numeri e la traccia sulla mappa, aggiornati ogni quarto di minuto."),
         ("location.fill", "Frequenza del GPS", "In Impostazioni → Registrazione scegli un punto ogni secondo, ogni 2 o ogni 5 secondi per risparmiare batteria. Vale anche per il Watch."),
         ("signpost.right.fill", "Le tue piste", "Per ogni pista quante volte l'hai fatta, il tuo tempo migliore e la velocità massima. In Statistiche, nella pagina di una stazione e di una discesa."),
@@ -555,7 +599,8 @@ private struct PrivacyPage: View {
             Panel("Quello che esce") {
                 Words("Nomi delle piste e meteo: la zona della giornata, a OpenStreetMap e Open-Meteo, senza il tuo nome. Si spegne da Integrazioni.")
                 Words("Mappa invernale: i riquadri della zona che guardi, chiesti come quote a un archivio pubblico (AWS Open Data), senza il tuo nome. Si spegne con lo stesso interruttore, e resta la mappa di Apple.")
-                Words("Amici: il nome, la foto se la metti e i totali della stagione. Se accedi con Apple o Google, al server arriva solo un identificativo: niente email.")
+                Words("Amici: il nome, la foto se la metti, i totali della stagione e le medaglie che hai vinto. Se accedi con Apple o Google, al server arriva solo un identificativo: niente email.")
+                Words("Battito: resta nella giornata, sul tuo iPhone (e nel tuo iCloud se accendi la copia). Agli amici e al server non arriva.")
                 Words("Posizione in diretta: solo se la accendi e solo mentre registri. Il server tiene l'ultima, non la salva e la dimentica dopo dieci minuti.")
                 Words("Bluetooth: solo se lo accendi. Passa un codice che cambia ogni giorno, non la posizione.")
                 Words("Com'era la neve: solo se lo dici a fine giornata. Parte la zona della stazione al chilometro, com'era la neve e i numeri della giornata, senza nomi; agli amici il tuo nome solo se lo lasci acceso.")

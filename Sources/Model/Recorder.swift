@@ -21,6 +21,12 @@ import Observation
     private(set) var lastRun: LiveRun?
     /// The last fix, also one too imprecise to keep: for the accuracy shown on screen.
     private(set) var lastFix: CLLocation?
+    /// The colors of the line on the map are from the heart, and not worked out from the skiing.
+    private(set) var effortMeasured = false
+    /// Beats a minute now, when Apple Health gives them while the day is recorded (see `Pulse`).
+    private(set) var heart: Int?
+    /// Every reading of the heart of the day so far.
+    @ObservationIgnored private var beats: [Beat] = []
     private(set) var authorization: CLAuthorizationStatus = .notDetermined
     private(set) var pointCount = 0
     /// The recording was found at launch, left from before.
@@ -115,6 +121,11 @@ import Observation
 
     var denied: Bool { authorization == .denied || authorization == .restricted }
 
+    /// Asks iOS for the location, when it was never asked: from the presentation of the app.
+    func askLocation() {
+        if authorization == .notDetermined { manager.requestWhenInUseAuthorization() }
+    }
+
     /// Where the iPhone last was, when the location is allowed: for the ski areas nearby.
     var here: CLLocation? { canRecord ? manager.location : nil }
 
@@ -132,6 +143,8 @@ import Observation
         lastPoint = nil
         analysis = .empty
         tracks = []
+        beats = []
+        heart = nil
         startDate = Date()
         recovered = false
         journal?.begin()
@@ -148,7 +161,21 @@ import Observation
         manager.showsBackgroundLocationIndicator = true
         manager.startUpdatingLocation()
         startBarometer()
+        // The heart, for who lets Apple Health give it: for a real recording only.
+        if journal != nil, Pulse.isOn {
+            Pulse.shared.start(from: startDate ?? Date()) { [weak self] new in self?.take(new) }
+        }
         refresh()
+    }
+
+    /// Readings of the heart, as Apple Health gives them: kept for the points of their moment.
+    func take(_ new: [Beat]) {
+        guard state != .idle, !new.isEmpty else { return }
+        // After a pause Health says them all again: each is kept once.
+        let known = Set(beats.map(\.t))
+        beats.append(contentsOf: new.filter { !known.contains($0.t) })
+        beats.sort { $0.t < $1.t }
+        if let last = beats.last, Date().timeIntervalSince(last.t) < 60 { heart = Int(last.bpm.rounded()) }
     }
 
     /// The rate of the GPS chosen in Settings, also in the middle of a day. Every few seconds is
@@ -169,6 +196,7 @@ import Observation
     func stop() -> [TrackPoint] {
         stopSensors()
         state = .idle
+        if !beats.isEmpty { Effort.stamp(&points, with: beats) }
         let all = points
         refresh()
         return all
@@ -191,6 +219,8 @@ import Observation
         startDate = nil
         analysis = .empty
         tracks = []
+        beats = []
+        heart = nil
         recovered = false
         handed = false
         UserDefaults.standard.removeObject(forKey: Self.handedKey)
@@ -208,9 +238,13 @@ import Observation
     /// Worked out again now: the numbers and the lines on the map.
     func refresh() {
         lastRefresh = Date()
+        // The beats heard since the last time, given to the points of their moment.
+        if !beats.isEmpty { Effort.stamp(&points, with: beats) }
+        if let last = beats.last, Date().timeIntervalSince(last.t) < 60 { heart = Int(last.bpm.rounded()) } else { heart = nil }
         let clean = Segmenter.clean(points)
         analysis = Segmenter.analyze(clean)
-        tracks = MapTrack.build(points: clean, segments: analysis.segments)
+        tracks = Effort.lines(points: clean, segments: analysis.segments)
+        effortMeasured = tracks.contains { $0.effort != nil } && Effort.measured(clean)
         if let run = analysis.segments.last(where: { $0.kind == .run }), run.start < run.end, run.end < clean.count {
             lastRun = LiveRun(start: clean[run.start], end: clean[run.end],
                               live: analysis.current == .run && run.end >= clean.count - 3)
@@ -246,6 +280,7 @@ import Observation
         altimeter.stopRelativeAltitudeUpdates()
         background?.invalidate()
         background = nil
+        Pulse.shared.stop()
     }
 
     /// The altitude of a fix: the barometer brought to the GPS's level when there is one.

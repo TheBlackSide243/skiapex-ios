@@ -19,6 +19,8 @@ import Observation
     private(set) var updated: Date?
     private(set) var analysis = Segmenter.Result.empty
     private(set) var tracks: [MapTrack] = []
+    /// The colors of the line on the map are from the heart.
+    private(set) var effortMeasured = false
     private(set) var lastPoint: TrackPoint?
     @ObservationIgnored private(set) var points: [TrackPoint] = []
     /// The points recorded on the iPhone before the day went to the watch: shown with it.
@@ -120,7 +122,8 @@ import Observation
         let all = before.isEmpty ? points : WatchBridge.join(before, points)
         let clean = Segmenter.clean(all)
         analysis = Segmenter.analyze(clean)
-        tracks = MapTrack.build(points: clean, segments: analysis.segments)
+        tracks = Effort.lines(points: clean, segments: analysis.segments)
+        effortMeasured = Effort.measured(clean)
         lastPoint = points.last ?? before.last
     }
 

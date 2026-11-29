@@ -19,6 +19,9 @@ struct DayDetailView: View {
     @AppStorage(Prefs.mapLook) private var mapLook = MapLook.standard.rawValue
     @State private var day: SkiDay?
     @State private var tracks: [MapTrack] = []
+    /// How hard the day was, worked out when it is read.
+    @State private var effort: EffortSheet?
+    @State private var showingEffort = false
     @State private var gpx: URL?
     @State private var confirmDelete = false
     @State private var renaming = false
@@ -119,6 +122,9 @@ struct DayDetailView: View {
         .navigationDestination(isPresented: $replaying) {
             if let day { ReplayView(day: day) }
         }
+        .navigationDestination(isPresented: $showingEffort) {
+            if let day { EffortView(day: day) }
+        }
         .sheet(isPresented: $sharing) {
             if let day { ShareSheet(day: day) }
         }
@@ -137,6 +143,7 @@ struct DayDetailView: View {
         let first = day == nil
         day = loaded
         tracks = MapTrack.build(points: loaded.points, segments: loaded.segments)
+        effort = EffortSheet(loaded)
         gpx = loaded.points.isEmpty ? nil : (try? GPX.file(loaded))
         if !Demo.isOn { photos = DayPhotos.assets(from: loaded.start, to: loaded.end).map { PhotoItem(asset: $0) } }
         guard first else { return }
@@ -145,6 +152,7 @@ struct DayDetailView: View {
         case "replay": replaying = true
         case "share", "story": sharing = true
         case "film": filming = true
+        case "effort": showingEffort = true
         default: break
         }
     }
@@ -257,6 +265,10 @@ struct DayDetailView: View {
                     StatTile(value: "\(Int(average.rounded())) bpm", label: "Battito medio", symbol: "heart")
                     StatTile(value: "\(Int(top.rounded())) bpm", label: "Battito max", symbol: "heart.fill")
                 }
+            }
+
+            if let effort, effort.total > 0 {
+                EffortPanel(sheet: effort) { showingEffort = true }
             }
 
             if !photos.isEmpty {

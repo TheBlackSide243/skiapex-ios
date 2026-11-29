@@ -99,12 +99,21 @@ enum Prefs {
     /// While a day is recorded, tell the server in which area it is, so that the places to meet
     /// of the friends skiing there arrive. On unless set off.
     static let presence = "presence"
+    /// Draw the line of the day in the colors of the effort, not of the pistes. On unless set off.
+    static let effortTrack = "effortTrack"
+    /// The most beats a minute of who skis, for the levels of the effort. 185 until set.
+    static let heartTop = "heartTop"
+    /// Read the heart rate from Apple Health while a day is recorded and when it ends. Off unless set on.
+    static let heartLive = "heartLive"
+    /// The presentation of the app was seen, with this number: shown again when a new one asks more.
+    static let welcomed = "welcomed"
 }
 
 /// Launched with `-demo`: made-up days and a day under way, for the screenshots. `-screen <name>`
 /// opens one screen: ready, live, days, day, timeline, run, replay, share, manual, stats, heat,
 /// recap, snow, guide, resort, explore, friends, settings, looks, profile, empty, pistes, piste,
-/// story, meet, pass, goals, trophies, film.
+/// story, meet, pass, goals, trophies, film, effort, medals, friend, welcome (welcome2…4 for its
+/// other pages).
 enum Demo {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-demo")
 
@@ -125,9 +134,9 @@ enum Demo {
     /// The tab the screen asked for is in.
     static var tab: Int {
         switch screen {
-        case "days", "day", "timeline", "run", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film": 1
+        case "days", "day", "timeline", "run", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals": 1
         case "guide", "explore", "resort", "meet": 2
-        case "friends": 3
+        case "friends", "friend": 3
         case "settings", "looks", "profile", "gps": 4
         default: 0
         }
@@ -152,7 +161,9 @@ enum Demo {
             let morning = Calendar.current.date(bySettingHour: 9, minute: 5, second: 0, of: Date()) ?? Date()
             let start = Calendar.current.date(byAdding: .day, value: -(i * 9 + 2), to: morning) ?? morning
             let spot = resorts.first { $0.name == place } ?? resorts[0]
-            let points = SkiSim.day(laps: 7 + i * 2, start: start, seed: UInt64(11 + i), lat0: spot.lat, lon0: spot.lon)
+            // With a heart, as a day recorded with the watch has: the last one without, to see the guess.
+            let raw = SkiSim.day(laps: 7 + i * 2, start: start, seed: UInt64(11 + i), lat0: spot.lat, lon0: spot.lon)
+            let points = i == 2 ? raw : SkiSim.withPulse(raw, seed: UInt64(3 + i))
             var day = SkiDay(points: points, place: place, sport: i == 1 ? .snowboard : .ski)
             name(&day)
             day.weather = DayWeather(tempMin: -8 + Double(i), tempMax: -2 + Double(i), snowfall: i == 0 ? 12 : 0,
@@ -213,7 +224,7 @@ enum Demo {
 
     /// The points of a day under way, stopped in the middle of its last run as if it were now.
     private static func underWay() -> [TrackPoint] {
-        let points = Segmenter.clean(SkiSim.day(laps: 4, start: Date(timeIntervalSinceNow: -3 * 3600), seed: 5))
+        let points = SkiSim.withPulse(SkiSim.day(laps: 4, start: Date(timeIntervalSinceNow: -3 * 3600), seed: 5))
         let runs = Segmenter.analyze(points).segments.filter { $0.kind == .run }
         guard let last = runs.last else { return points }
         let cut = last.start + (last.end - last.start) * 6 / 10

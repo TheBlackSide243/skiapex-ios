@@ -16,6 +16,9 @@
 // around there that day: for that, while a day is recorded the phone says in which area it is,
 // to the kilometer, and that is forgotten half a day later.
 //
+// The medals of the seasons (bronze, silver or gold for the days, the vertical, the kilometers…)
+// are kept as the phone last said them, for the friends to see on a profile.
+//
 // For the notifications (a friend asks to meet, a friend answered, an invitation was accepted) it
 // keeps the tokens Apple gives the iPhones of an account, a few for each, until the account signs
 // out there. They are sent through Apple (APNs) only when the secrets APNS_KEY, APNS_KEY_ID and
@@ -49,6 +52,9 @@ const MAX_VISITS = 600;
 // this many meters is the same piste.
 const MAX_PISTES = 300;
 const PISTE_RADIUS = 15000;
+// The medals of an account, one for each season and thing they are for: seen by friends only.
+const MEDALS = ['days', 'vertical', 'distance', 'runs', 'speed', 'dayVertical', 'places'];
+const MAX_MEDALS = 200;
 // A meeting point lasts half a day unless told otherwise, and never more than a day.
 const MEETING_TTL = 12 * 3600 * 1000;
 const MAX_MEETING = 24 * 3600 * 1000;
@@ -138,7 +144,7 @@ export class Accounts {
       this.positions.delete(user.id);
       const seasons = (user.seasons || []).map(year => `season:${user.id}:${year}`);
       await this.forgetVisits(user);
-      const own = ['photo:' + user.id, 'pistes:' + user.id, 'meet:' + user.id, 'here:' + user.id, ...(user.ext ? [user.ext] : []),
+      const own = ['photo:' + user.id, 'pistes:' + user.id, 'medals:' + user.id, 'meet:' + user.id, 'here:' + user.id, ...(user.ext ? [user.ext] : []),
         ...(user.devices || []).map(t => 'device:' + t)];
       await this.state.storage.delete([...user.tokens.map(t => 'token:' + t), ...seasons, ...own, 'user:' + user.name.toLowerCase(), 'id:' + user.id]);
       return json({ ok: true });
@@ -188,6 +194,7 @@ export class Accounts {
       await this.state.storage.delete('pistes:' + user.id);
       return json({ ok: true });
     }
+    if (path === '/v1/me/medals' && method === 'PUT') return this.shareMedals(user, await body(request));
     if (path === '/v1/pistes' && method === 'GET') {
       return this.pisteBoard(user, url.searchParams.get('name'), Number(url.searchParams.get('lat')), Number(url.searchParams.get('lon')));
     }
@@ -558,7 +565,7 @@ export class Accounts {
     const out = [];
     for (const f of user.friends || []) {
       const other = await this.byID(f.id);
-      if (other) out.push(this.friendView(other, user));
+      if (other) out.push({ ...this.friendView(other, user), medals: (await this.state.storage.get('medals:' + other.id)) || [] });
     }
     if (out.length !== (user.friends || []).length) {
       user.friends = user.friends.filter(f => out.some(o => o.id === f.id));
@@ -622,6 +629,24 @@ export class Accounts {
       });
     }
     return json({ season: year, rows });
+  }
+
+  // Medals
+
+  /// The medals of an account as the phone has them now: they replace what was there. For each,
+  /// what it is for, the season, and bronze, silver or gold. Friends see them on its profile.
+  async shareMedals(user, b) {
+    if (!Array.isArray(b?.medals) || b.medals.length > MAX_MEDALS) return json({ error: 'bad medals' }, 400);
+    const kept = new Map();
+    for (const m of b.medals) {
+      if (!MEDALS.includes(m?.k)) return json({ error: 'bad medal' }, 400);
+      if (!Number.isInteger(m.s) || m.s < 2000 || m.s > 2100) return json({ error: 'bad season' }, 400);
+      if (![1, 2, 3].includes(m.l)) return json({ error: 'bad medal' }, 400);
+      kept.set(m.k + ':' + m.s, { k: m.k, s: m.s, l: m.l });
+    }
+    const medals = [...kept.values()];
+    await this.state.storage.put('medals:' + user.id, medals);
+    return json({ ok: true, medals: medals.length });
   }
 
   // The challenge on the pistes
