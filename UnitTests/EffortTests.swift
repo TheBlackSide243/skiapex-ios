@@ -107,6 +107,7 @@ final class EffortTests: XCTestCase {
             XCTAssertEqual(reading.levels[peak.id], high)
         }
         XCTAssertEqual(peaks.first?.bpm, Int((reading.bpm.max() ?? 0).rounded()))
+        XCTAssertEqual(Set(peaks.map(\.number)).count, peaks.count, "one for each run")
         // The day keeps its heart, and the list of the days what it takes to tell of it.
         let day = SkiDay(points: points)
         XCTAssertNotNil(day.heartAvg)

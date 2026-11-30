@@ -229,7 +229,8 @@ enum Effort {
     }
 
     /// The hardest stretches of a day: where the level was the highest reached (and at least
-    /// "medium"), the one with the most beats first. Two less than half a minute apart are one.
+    /// "medium"), the one with the most beats first, one for each run or lift. Two less than
+    /// half a minute apart are one.
     static func peaks(_ points: [TrackPoint], segments: [Segment], reading: Reading, limit: Int = 3) -> [Peak] {
         let levels = reading.levels
         guard points.count == levels.count, let high = levels.max(), high >= 2 else { return [] }
@@ -252,7 +253,10 @@ enum Effort {
             // The most beats first; among equals, and without the heart, the longest.
             return most * 1000 + min(600, seconds)
         }
-        return spans.sorted { score($0) > score($1) }.prefix(limit).map { span in
+        var out: [Peak] = []
+        // One for each run or lift: its hardest stretch, not three moments of the same descent.
+        var taken: Set<Int> = []
+        for span in spans.sorted(by: { score($0) > score($1) }) where out.count < limit {
             var at = span.a + (span.b - span.a) / 2
             var most: Int?
             if reading.measured, let best = (span.a...span.b).max(by: { reading.bpm[$0] < reading.bpm[$1] }) {
@@ -260,10 +264,12 @@ enum Effort {
                 most = Int(reading.bpm[best].rounded())
             }
             let seg = segments.first { $0.start <= at && at <= $0.end }
-            return Peak(id: at, start: points[span.a].t, duration: points[span.b].t.timeIntervalSince(points[span.a].t), level: high,
-                        bpm: most, lat: points[at].lat, lon: points[at].lon, alt: points[at].alt, name: seg?.name,
-                        kind: seg?.kind ?? .idle, number: seg?.number ?? 0)
+            guard taken.insert(seg?.start ?? -1).inserted else { continue }
+            out.append(Peak(id: at, start: points[span.a].t, duration: points[span.b].t.timeIntervalSince(points[span.a].t), level: high,
+                            bpm: most, lat: points[at].lat, lon: points[at].lon, alt: points[at].alt, name: seg?.name,
+                            kind: seg?.kind ?? .idle, number: seg?.number ?? 0))
         }
+        return out
     }
 
     /// The lines of a day for the map, cut where the level changes: each piece in the color of
