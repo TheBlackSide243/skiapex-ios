@@ -16,6 +16,7 @@ final class LookTests: XCTestCase {
         XCTAssertEqual(FigureText.pieces("7"), [Piece(text: "7", number: true)])
         XCTAssertEqual(FigureText.pieces("Farinosa"), [Piece(text: "Farinosa", number: true)])
         XCTAssertEqual(FigureText.pieces("–"), [Piece(text: "–", number: true)])
+        XCTAssertEqual(FigureText.pieces("– km/h"), [Piece(text: "–", number: true), Piece(text: "KM/H", number: false)])
         XCTAssertEqual(String(FigureText.styled("18,5 km", big: .title, small: .caption).characters), "18,5 KM")
     }
 
