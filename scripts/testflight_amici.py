@@ -122,15 +122,21 @@ def main():
                   {"data": [{"type": "builds", "id": build_id}]}, "add to group"), "add to group")
     print(f"Added to {group_name}")
 
-    status, data = patient("POST", "betaAppReviewSubmissions", {"data": {
-        "type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}},
-        "beta review")
-    if status < 300:
-        print("Sent to beta review:", data["data"]["attributes"].get("betaReviewState"))
-    elif status == 409:
-        print("Already submitted to beta review")
+    # A build that is already in review answers 422 to a second submission, so look first.
+    status, data = call("GET", f"builds/{build_id}/betaAppReviewSubmission")
+    sent = data.get("data") if status < 300 else None
+    if sent:
+        print("Already in beta review:", sent["attributes"].get("betaReviewState"))
     else:
-        need(status, data, "beta review")
+        status, data = patient("POST", "betaAppReviewSubmissions", {"data": {
+            "type": "betaAppReviewSubmissions",
+            "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}}, "beta review")
+        if status < 300:
+            print("Sent to beta review:", data["data"]["attributes"].get("betaReviewState"))
+        elif status == 409:
+            print("Already submitted to beta review")
+        else:
+            need(status, data, "beta review")
     link = group["attributes"].get("publicLink")
     if link:
         print("Public link:", link)
