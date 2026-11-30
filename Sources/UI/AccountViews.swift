@@ -40,6 +40,7 @@ struct Avatar: View {
 /// account, the ways to make one.
 struct ProfileView: View {
     @Environment(Social.self) private var social
+    @Environment(Library.self) private var library
     @State private var picked: PhotosPickerItem?
     @State private var deleting = false
     @State private var password = ""
@@ -57,6 +58,7 @@ struct ProfileView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
+                    medals
                     Panel("Foto del profilo") {
                         PhotosPicker(selection: $picked, matching: .images, photoLibrary: .shared()) {
                             Label(LocalizedStringKey((account.photo ?? 0) > 0 ? "Cambia foto" : "Scegli una foto"), systemImage: "photo")
@@ -82,6 +84,7 @@ struct ProfileView: View {
                     }
                 } else {
                     SignInPanel()
+                    medals
                 }
             }
             .padding(16)
@@ -123,6 +126,29 @@ struct ProfileView: View {
             Button("Annulla", role: .cancel) { password = "" }
         } message: {
             Text("Il nome, la foto, gli amici e i totali condivisi vengono cancellati dal server. Le giornate sul tuo iPhone restano.")
+        }
+    }
+
+    /// The medals of your seasons, as your friends see them on your profile.
+    private var medals: some View {
+        let won = Medals.all(library.days)
+        return Panel("Medaglie") {
+            if won.isEmpty {
+                Text("Ancora nessuna: ogni stagione ne mette in palio sette, di bronzo, argento e oro.")
+                    .prose().font(.subheadline).foregroundStyle(Theme.sub)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                MedalShelf(medals: won)
+            }
+            NavigationLink { MedalsView() } label: {
+                HStack {
+                    Text("Tutte le medaglie").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
         }
     }
 

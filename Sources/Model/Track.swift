@@ -18,6 +18,8 @@ struct TrackPoint: Codable, Hashable {
     var hAcc: Double
     /// How far off the speed may be, in m/s; below 0 when unknown.
     var sAcc: Double
+    /// Beats a minute at that moment, when a watch or Apple Health said: nil when nobody did.
+    var hr: Int? = nil
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
 }

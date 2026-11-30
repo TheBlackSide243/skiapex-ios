@@ -30,6 +30,7 @@ All under `/v1`, JSON in and out. Signed-in calls carry `Authorization: Bearer <
 | `GET /v1/friends` · `POST /v1/friends` `{code}` · `DELETE /v1/friends/<id>` | friends: list, accept an invitation, remove |
 | `PUT /v1/me/seasons/<year>` `{days: [{date, vertical, runs, distance, time, maxSpeed}]}` | the days of a season as the phone has them now; they replace what was there |
 | `GET /v1/board?season=<year>` | one row for you and each friend |
+| `PUT /v1/me/medals` `{medals: [{k, s, l}]}` | the medals of your seasons as the phone has them now (what for, the year the season began, 1 bronze to 3 gold); friends get them with `GET /v1/friends` |
 | `PUT /v1/me/position` `{lat, lon, alt, speed, phase}` · `DELETE /v1/me/position` | where you are now, for your friends · take it back |
 | `GET /v1/friends/positions` | the friends sharing right now, with their last position |
 | `POST /v1/sessions/apple` · `POST /v1/sessions/google` `{token, name?}` | in with the token Apple or Google gave the phone; the account is made the first time |

@@ -74,6 +74,8 @@ private struct SheetRoot: View {
     @AppStorage(Prefs.units) private var units = Units.metric.rawValue
     /// The day just ended, to ask how the snow was.
     @State private var asked: AskedDay?
+    /// The presentation of the app, the first time (and when a new one asks more).
+    @State private var welcoming = Welcome.due
 
     var body: some View {
         GeometryReader { box in
@@ -110,6 +112,9 @@ private struct SheetRoot: View {
             if let id { asked = AskedDay(id: id) }
         }
         .sheet(item: $asked, onDismiss: { library.ask(nil) }) { SnowSheet(id: $0.id) }
+        .fullScreenCover(isPresented: $welcoming, onDismiss: { Welcome.seen() }) {
+            WelcomeView().modifier(Dressed())
+        }
         // An invitation opened from its link goes to the friends.
         .onChange(of: social.pendingCode) { _, code in
             if code != nil { tab = 3 }

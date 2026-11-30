@@ -8,6 +8,8 @@ struct FriendsView: View {
     @State private var season: Season?
     @State private var metric = BoardMetric.days
     @State private var typingCode = false
+    /// For the pictures: `-screen friend` opens the profile of the first friend.
+    @State private var showingFriend = Demo.screen == "friend"
     @State private var code = ""
 
     private var seasons: [Season] {
@@ -33,7 +35,7 @@ struct FriendsView: View {
                     } else {
                         SignInPanel()
                     }
-                    Text("Con gli amici condividi il nome, la foto se la metti e i totali della stagione: giorni, discese, dislivello, chilometri, tempo e velocità massima. La posizione la vedono solo se accendi \"Fatti vedere dagli amici\", e solo mentre registri. Le piste che hai sciato e i tuoi tempi li vedono solo se accendi la sfida; un punto d'incontro solo quando lo mandi tu. Le tracce delle tue giornate restano sul tuo iPhone.")
+                    Text("Con gli amici condividi il nome, la foto se la metti, le medaglie e i totali della stagione: giorni, discese, dislivello, chilometri, tempo e velocità massima. La posizione la vedono solo se accendi \"Fatti vedere dagli amici\", e solo mentre registri. Le piste che hai sciato e i tuoi tempi li vedono solo se accendi la sfida; un punto d'incontro solo quando lo mandi tu. Le tracce delle tue giornate restano sul tuo iPhone.")
                         .prose().font(.caption).foregroundStyle(Theme.sub)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -42,6 +44,9 @@ struct FriendsView: View {
             .screen()
             .navigationTitle("Amici")
             .navigationDestination(for: UUID.self) { DayDetailView(id: $0) }
+            .navigationDestination(isPresented: $showingFriend) {
+                if let first = social.friends.first { FriendProfileView(friend: first) }
+            }
             .toolbar {
                 if social.busy {
                     ToolbarItem(placement: .topBarTrailing) { ProgressView() }
@@ -106,6 +111,15 @@ struct FriendsView: View {
                     ProgressView().frame(maxWidth: .infinity).padding(20)
                 }
                 ForEach(ranked, id: \.row.id) { entry in
+                    NavigationLink {
+                        // Yours opens your profile, a friend's theirs.
+                        if entry.row.me {
+                            ProfileView()
+                        } else {
+                            FriendProfileView(friend: social.friends.first { $0.id == entry.row.id }
+                                              ?? Friend(id: entry.row.id, name: entry.row.name, photo: entry.row.photo))
+                        }
+                    } label: {
                     HStack(spacing: 12) {
                         Text("\(entry.place)").font(.display(.subheadline)).monospacedDigit()
                             .foregroundStyle(entry.row.me ? Theme.accent : Theme.sub)
@@ -120,7 +134,10 @@ struct FriendsView: View {
                         Text(metric.text(entry.row)).font(.display(.subheadline)).monospacedDigit()
                             .foregroundStyle(entry.row.me ? Theme.accent : Theme.text)
                     }
+                    .contentShape(Rectangle())
                     .accessibilityElement(children: .combine)
+                    }
+                    .buttonStyle(PressStyle())
                     if entry.row.id != ranked.last?.row.id { Divider().overlay(Theme.line) }
                 }
                 if ranked.count == 1 {
@@ -171,9 +188,22 @@ struct FriendsView: View {
             Panel("I tuoi amici") {
                 ForEach(social.friends) { friend in
                     HStack {
-                        Avatar(id: friend.id, name: friend.name, photo: friend.photo, size: 36)
-                        Text(friend.name).font(.subheadline).foregroundStyle(Theme.text)
-                        Spacer()
+                        NavigationLink { FriendProfileView(friend: friend) } label: {
+                            HStack {
+                                Avatar(id: friend.id, name: friend.name, photo: friend.photo, size: 36)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(friend.name).font(.subheadline).foregroundStyle(Theme.text)
+                                    if let medals = friend.medals, !medals.isEmpty {
+                                        let tally = Medals.tally(medals)
+                                        Text("\(tally.gold) ori · \(tally.silver) argenti · \(tally.bronze) bronzi")
+                                            .font(.caption).foregroundStyle(Theme.sub)
+                                    }
+                                }
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressStyle())
                         Menu {
                             Button(role: .destructive) { Task { await social.remove(friend) } } label: {
                                 Label("Togli dagli amici", systemImage: "person.badge.minus")

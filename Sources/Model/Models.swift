@@ -109,6 +109,12 @@ struct SkiDay: Codable, Identifiable {
         self.segments = result.segments
         self.stats = result.stats
         self.sport = sport
+        // The beats that came with the points (a day recorded on the watch): its heart rate.
+        let beats = points.compactMap(\.hr)
+        if beats.count >= 10 {
+            heartAvg = Double(beats.reduce(0, +)) / Double(beats.count)
+            heartMax = Double(beats.max() ?? 0)
+        }
     }
 
     /// A day written by hand: when, where and its numbers, with no track.
@@ -140,7 +146,8 @@ struct SkiDay: Codable, Identifiable {
     var summary: DaySummary {
         let top = points.max { $0.alt < $1.alt }
         return DaySummary(id: id, start: start, end: end, place: place, stats: stats, sport: sport, resort: resort,
-                          lat: top?.lat, lon: top?.lon, manual: manual, shape: Leg.of(self), pistes: RunNote.of(self))
+                          lat: top?.lat, lon: top?.lon, manual: manual, shape: Leg.of(self), pistes: RunNote.of(self),
+                          effort: EffortNote.of(self))
     }
 }
 
@@ -188,6 +195,9 @@ struct DaySummary: Codable, Identifiable, Hashable {
     /// Its runs on a piste with a name, for the book of the pistes. nil for a day with no track,
     /// and for the days saved before there was one, until the list is made again.
     var pistes: [RunNote]? = nil
+    /// How hard it was: the time in each level of the effort and its hardest moment. nil for a
+    /// day with no track, and for the days saved before there was one, until the list is made again.
+    var effort: EffortNote? = nil
 
     var season: Season { Season(start) }
     var title: String? { place ?? resort }
@@ -245,6 +255,9 @@ struct Season: Hashable, Comparable, Identifiable {
         let c = calendar.dateComponents([.year, .month], from: date)
         year = (c.month ?? 1) >= 7 ? (c.year ?? 2026) : (c.year ?? 2026) - 1
     }
+
+    /// The winter that begins in a year.
+    init(year: Int) { self.year = year }
 
     var id: Int { year }
     var label: String { String(format: "%d/%02d", year, (year + 1) % 100) }

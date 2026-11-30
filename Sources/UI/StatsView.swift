@@ -13,6 +13,7 @@ struct StatsView: View {
     @State private var pistes = ["pistes", "piste"].contains(Demo.screen ?? "")
     @State private var pass = Demo.screen == "pass"
     @State private var trophies = Demo.screen == "trophies"
+    @State private var medals = Demo.screen == "medals"
 
     var body: some View {
         Group {
@@ -30,6 +31,8 @@ struct StatsView: View {
                             .buttonStyle(PressStyle())
                         Button { trophies = true } label: { trophiesRow }
                             .buttonStyle(PressStyle())
+                        Button { medals = true } label: { medalsRow }
+                            .buttonStyle(PressStyle())
                         if let current {
                             Button { pass = true } label: { passRow(current) }
                                 .buttonStyle(PressStyle())
@@ -40,6 +43,7 @@ struct StatsView: View {
                             Button { recapping = true } label: { Label("Riepilogo", systemImage: "square.and.arrow.up") }
                                 .buttonStyle(SecondaryButtonStyle())
                         }
+                        EffortSeasonPanel(days: days)
                         if days.count > 1 { charts }
                         if let current, !hasGoals(current) { GoalsPanel(season: current, days: days) }
                     }
@@ -52,6 +56,7 @@ struct StatsView: View {
             .navigationDestination(isPresented: $heat) { HeatmapView() }
             .navigationDestination(isPresented: $pistes) { PistesView() }
             .navigationDestination(isPresented: $trophies) { TrophiesView() }
+            .navigationDestination(isPresented: $medals) { MedalsView() }
             .navigationDestination(isPresented: $pass) {
                 if let current { PassView(season: current) }
             }
@@ -98,6 +103,29 @@ struct StatsView: View {
                 Text("Trofei").font(.headline).foregroundStyle(Theme.text)
                 Text(newest.map { String(localized: "\(earned.count) di \(all.count) · l'ultimo: \(String(localized: String.LocalizationValue($0.title)))") }
                      ?? String(localized: "Giornate, velocità, dislivello: quelli da conquistare"))
+                    .font(.caption).foregroundStyle(Theme.sub).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 6)
+            Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundStyle(Theme.sub)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .contentShape(Rectangle())
+    }
+
+    /// The way to the medals of the seasons, with how many there are of each.
+    private var medalsRow: some View {
+        let tally = Medals.tally(Medals.all(library.days))
+        let count = tally.gold + tally.silver + tally.bronze
+        return HStack(spacing: 12) {
+            Image(systemName: "medal.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                .frame(width: 40, height: 40)
+                .iconBox()
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Medaglie").font(.headline).foregroundStyle(Theme.text)
+                Text(count == 0 ? String(localized: "Bronzo, argento e oro: sette per ogni stagione")
+                     : String(localized: "\(tally.gold) ori · \(tally.silver) argenti · \(tally.bronze) bronzi"))
                     .font(.caption).foregroundStyle(Theme.sub).lineLimit(1).minimumScaleFactor(0.8)
             }
             Spacer(minLength: 6)

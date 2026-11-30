@@ -284,6 +284,7 @@ struct LiveView: View {
             }
         }
         numbers(day.analysis.stats)
+        if Effort.onMap { EffortStrip(measured: day.effortMeasured) }
         Words(watchWords)
         if let updated = day.updated {
             TimelineView(.periodic(from: .now, by: 15)) { _ in
@@ -362,10 +363,17 @@ struct LiveView: View {
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     Text(Fmt.clock(elapsed)).font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(Theme.text)
                 }
-                Text("dall'inizio").font(.subheadline).foregroundStyle(Theme.sub)
+                if let heart = recorder.heart {
+                    Label("\(heart)", systemImage: "heart.fill").font(.subheadline.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(Effort.color(Effort.zone(Double(heart), top: Effort.top)))
+                        .accessibilityLabel(Text("\(heart) battiti al minuto"))
+                } else {
+                    Text("dall'inizio").font(.subheadline).foregroundStyle(Theme.sub)
+                }
             }
         }
         numbers(recorder.analysis.stats)
+        if Effort.onMap { EffortStrip(measured: recorder.effortMeasured) }
         HStack(spacing: 10) {
             if recorder.state == .recording {
                 Button { recorder.pause() } label: { Label("Pausa", systemImage: "pause.fill") }

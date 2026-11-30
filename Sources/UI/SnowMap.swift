@@ -283,7 +283,7 @@ struct SnowMap: UIViewRepresentable {
                 Self.replace(ground, with: new, below: day.first ?? extra.first, on: map)
                 ground = new
             }
-            let dayNow = "\(view.tracks.count)|\(view.tracks.reduce(0) { $0 + $1.coordinates.count })|\(view.tracks.map { $0.difficulty ?? "" }.joined())|\(view.dimmed)"
+            let dayNow = "\(view.tracks.count)|\(view.tracks.reduce(0) { $0 + $1.coordinates.count })|\(view.tracks.map { $0.difficulty ?? "" }.joined())|\(view.dimmed)|\(view.tracks.reduce(0) { ($0 &* 31) &+ ($1.effort ?? 7) })"
             if dayNow != dayKey {
                 dayKey = dayNow
                 let new = Self.lines(terrain: nil, tracks: view.tracks, dimmed: view.dimmed)
@@ -361,9 +361,10 @@ struct SnowMap: UIViewRepresentable {
             return places + friends + marks
         }
 
-        /// The pistes under, thin and in their colors; the lifts dark; over them the day, each run
-        /// in the color of its piste (or in the color of the day, when the piste is not known)
-        /// with a white edge; and over the day what a screen draws of its own.
+        /// The pistes under, thin and in their colors; the lifts dark; over them the day, in the
+        /// colors of the effort when its lines have them, or else each run in the color of its
+        /// piste (or in the color of the day, when the piste is not known), with a white edge;
+        /// and over the day what a screen draws of its own.
         static func lines(terrain: Terrain?, tracks: [MapTrack], dimmed: Bool = false, more: [MapLine] = []) -> [StyledLine] {
             var out: [StyledLine] = []
             func add(_ points: [CLLocationCoordinate2D], _ color: UIColor, _ width: CGFloat, _ dash: [NSNumber]? = nil) {
@@ -385,15 +386,26 @@ struct SnowMap: UIViewRepresentable {
             }
             let ink = UIColor(Theme.track)
             let fade: CGFloat = dimmed ? 0.3 : 1
+            let width: CGFloat = dimmed ? 3.5 : 5
+            // The white edges of the runs first, all of them: a run cut in pieces by the colors
+            // of the effort would show an edge at every cut.
+            for track in tracks where track.kind == .run {
+                add(track.coordinates, UIColor.white.withAlphaComponent(0.92 * fade), width + 3.5)
+            }
             for track in tracks {
+                let shade = track.effort.map { UIColor(Effort.color($0)) }
                 switch track.kind {
                 case .run:
-                    let width: CGFloat = dimmed ? 3.5 : 5
-                    let color = track.difficulty.flatMap { Theme.difficultyColor($0) }.map { UIColor($0) } ?? ink
-                    add(track.coordinates, UIColor.white.withAlphaComponent(0.92 * fade), width + 3.5)
+                    let color = shade ?? track.difficulty.flatMap { Theme.difficultyColor($0) }.map { UIColor($0) } ?? ink
                     add(track.coordinates, color.withAlphaComponent(fade), width)
-                case .lift: add(track.coordinates, ink.withAlphaComponent(0.55 * fade), 2.5, [6, 6])
-                case .idle: add(track.coordinates, ink.withAlphaComponent(0.4 * fade), 2)
+                case .lift:
+                    if let shade {
+                        add(track.coordinates, shade.withAlphaComponent(0.9 * fade), 3, [6, 6])
+                    } else {
+                        add(track.coordinates, ink.withAlphaComponent(0.55 * fade), 2.5, [6, 6])
+                    }
+                case .idle:
+                    add(track.coordinates, (shade ?? ink).withAlphaComponent((shade == nil ? 0.4 : 0.75) * fade), 2)
                 }
             }
             for line in more { add(line.coordinates, line.color, line.width, line.dash) }
@@ -484,13 +496,15 @@ struct PlaceMap: View {
     var dimmed = false
     var lines: [MapLine] = []
     var friends: [LiveFriend] = []
+    /// Points with a symbol, over the lines.
+    var marks: [MapMark] = []
     /// A place to show with a pin when there is nothing else.
     var place: PlacePin?
     @State private var terrain: Terrain?
 
     var body: some View {
         let region = Self.region(tracks: tracks, lines: lines, friends: friends, place: place)
-        SnowMap(pins: place.map { [$0] } ?? [], friends: friends, tracks: tracks, dimmed: dimmed, terrain: terrain, lines: lines,
+        SnowMap(pins: place.map { [$0] } ?? [], friends: friends, marks: marks, tracks: tracks, dimmed: dimmed, terrain: terrain, lines: lines,
                 linesKey: "\(lines.first?.coordinates.count ?? 0)", region: region,
                 regionKey: "\(tracks.count)|\(lines.count)|\(friends.count)|\(place?.id ?? "")", showsUser: false)
             .clipShape(Theme.round)

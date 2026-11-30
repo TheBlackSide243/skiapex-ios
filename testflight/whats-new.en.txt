@@ -1,9 +1,16 @@
-Ski Apex 0.10.0
+Ski Apex 0.12.0
+- Effort on the track: while you ski, the track on the map takes the color of your effort, from rest to maximum. It comes from your heart rate when the Apple Watch records or when you turn on Read the heart rate from Health; otherwise it is estimated from speed and turns.
+- Where you worked hardest: every day has an Effort panel and a page with the colored map and the hardest moments; in Statistics the effort of the season.
+- Medals: seven per season, bronze, silver and gold. In your profile, in Statistics and in your friends' profiles.
+- Presentation: at first launch four pages to turn on live friends, the challenge on the pistes, meeting points, iCloud and notifications. See it again from Settings, Help and trial.
+To test: record a day with the Apple Watch and look at the colored track and the Effort page; open a friend's profile and look at the medals.
+- The Watch on the iPhone too: when the Watch records by itself, Record on the iPhone shows its numbers and the track.
+- GPS rate: in Settings, Recording, a point every 1, 2 or 5 seconds.
+- Fixed: the map that now and then went blank while recording.
 - Pistes done: on the page of a ski area you see how many of its pistes you have skied and which are left; on the map, with Done, the others fade.
 - Trophies: in Statistics, for days, speed, vertical, places and black pistes.
 - Film of the day: from the page of a day, with the track drawing itself on the map and the numbers counting up.
 - Against your best: while you go down a piste you skied before, in Record you see whether you are ahead of your best time or behind.
-To test: make the film of a day and send it; open the page of a ski area you skied at and look at the pistes done; ski a piste again while looking at Record.
 - Ski pass and costs: in Prices of the places you write what a day costs at a place, when Snowit publishes no price or when it changed. It applies to all the days there. You can also write what you really paid to activate SnowitPass.
 - Season goals: in Statistics choose a goal of days, vertical or distance and see how far along you are.
 - Ski pass and costs: in Statistics say whether you have a season pass, day passes or SnowitPass and see what each day and each run cost you. With SnowitPass the app estimates the charges from the tariffs published by Snowit and follows the spending goals; the real charge you write yourself by touching the day.
@@ -18,11 +25,3 @@ To test: make the film of a day and send it; open the page of a ski area you ski
 - A copy of the days in iCloud: the switch is in Settings, Backup, but in this build iCloud is not on yet.
 - The profile of the day: up with the lifts, down the pistes in the color of their signs. On every day of the list and at the top of its page.
 - Piste badges, with color and number as on the signs; on the map the runs take the color of their piste, and the places you skied are marked with the lens of the icon.
-- The ski area on the map: open a ski area from the Guide and the map behind shows it with all its pistes and lifts.
-- A new icon: ski goggles with the peak in their lens. In Settings, Look, choose among four drawings, and the first in the other colors too.
-- On the iPhones with the clock and the battery on the right edge of the screen the buttons go in that band: no more empty space on the right.
-- At the bottom of every screen there is room to scroll clear of the round button.
-- Skiing, snowboarding, telemark and sled are all in sight, with no scrolling.
-- A new look: the map is always behind, and the screens are on a sheet you pull up and down. On the right your picture (Settings), Days, Guide, Friends and the round button that records.
-- Winter map: snow, shade and contour lines, with the mountains at night from far away.
-- What are you riding today? Skiing, snowboarding, telemark or sled: you choose before you start.

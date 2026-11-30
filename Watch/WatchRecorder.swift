@@ -43,6 +43,8 @@ enum WatchFmt {
     private(set) var lastPoint: TrackPoint?
     /// Beats a minute, from the workout session.
     private(set) var heart: Double?
+    /// When they were last read: each point is given the beats of its moment.
+    @ObservationIgnored private var heartAt = Date.distantPast
     /// A few words about the last thing done: shown until the next one.
     private(set) var note: String?
 
@@ -270,7 +272,10 @@ enum WatchFmt {
         let type = HKQuantityType(.heartRate)
         guard collectedTypes.contains(type),
               let beats = workoutBuilder.statistics(for: type)?.mostRecentQuantity()?.doubleValue(for: HKUnit.count().unitDivided(by: .minute())) else { return }
-        DispatchQueue.main.async { self.heart = beats }
+        DispatchQueue.main.async {
+            self.heart = beats
+            self.heartAt = Date()
+        }
     }
 
     // MARK: Sensors
@@ -314,8 +319,11 @@ enum WatchFmt {
         guard fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= 50 else { return }
         // As often as chosen on the iPhone: every second, or fewer for the battery.
         if let last = points.last, !GPSRate.current.keeps(after: fix.timestamp.timeIntervalSince(last.t)) { return }
+        // The beats of this moment go with the point: the iPhone draws the effort along the line.
+        let beats = heart.flatMap { Date().timeIntervalSince(heartAt) < 20 ? Int($0.rounded()) : nil }
         let point = TrackPoint(t: fix.timestamp, lat: fix.coordinate.latitude, lon: fix.coordinate.longitude,
-                               alt: altitude(of: fix), speed: fix.speed, hAcc: fix.horizontalAccuracy, sAcc: fix.speedAccuracy)
+                               alt: altitude(of: fix), speed: fix.speed, hAcc: fix.horizontalAccuracy, sAcc: fix.speedAccuracy,
+                               hr: beats)
         points.append(point)
         lastPoint = point
         if let journal, var data = try? encoder.encode(point) {

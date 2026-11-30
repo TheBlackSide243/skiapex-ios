@@ -98,7 +98,21 @@ final class LookTests: XCTestCase {
         var red = track(.run, 3)
         red.difficulty = "intermediate"
         let colored = SnowMap.Coordinator.lines(terrain: nil, tracks: [red, track(.run, 4)])
-        XCTAssertNotEqual(colored[1].color, colored[3].color)
+        // The white edges of all the runs first, then the runs.
+        XCTAssertEqual(colored.map(\.width), [8.5, 8.5, 5, 5])
+        XCTAssertNotEqual(colored[2].color, colored[3].color)
+        // A piece of a run with the level of its effort takes that color, whatever the piste; a
+        // lift too, dashed.
+        var hard = track(.run, 5)
+        hard.difficulty = "intermediate"
+        hard.effort = 4
+        var rest = track(.lift, 6)
+        rest.effort = 0
+        let effort = SnowMap.Coordinator.lines(terrain: nil, tracks: [hard, rest])
+        XCTAssertEqual(effort.count, 3)
+        XCTAssertEqual(effort[1].color, UIColor(Effort.color(4)).withAlphaComponent(1))
+        XCTAssertEqual(effort[2].dash, [6, 6])
+        XCTAssertNotEqual(effort[2].color, effort[1].color)
         // Some points with room around them, and none.
         let fit = SnowMap.fit([CLLocationCoordinate2D(latitude: 45, longitude: 7), CLLocationCoordinate2D(latitude: 46, longitude: 9)], room: 2)
         XCTAssertEqual(fit?.center.longitude ?? 0, 8, accuracy: 0.001)
