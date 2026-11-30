@@ -58,6 +58,22 @@ def need(status, data, what):
     return data
 
 
+def patient(method, path, body, what, tries=40, pause=30):
+    """A call that names a build that has just been processed.
+
+    For a while after a build turns VALID, App Store Connect can answer 404 "There is no resource
+    of type 'builds'" to the calls that put it in a group or send it to review (seen for about
+    eight minutes). Those are tried again for twenty; any other answer goes back as it is.
+    """
+    for attempt in range(tries):
+        status, data = call(method, path, body)
+        if status != 404 or attempt == tries - 1:
+            break
+        print(f"{what}: App Store Connect does not know the build yet, waiting…", flush=True)
+        time.sleep(pause)
+    return status, data
+
+
 def main():
     bundle, build_number = os.environ["BUNDLE"], os.environ["BUILD"]
     group_name = os.environ.get("GROUP") or "Amici"
@@ -81,7 +97,7 @@ def main():
     if not build:
         sys.exit(f"Build {build_number} was not processed in 30 minutes")
     build_id = build["id"]
-    print(f"Build {build_number} ready ({build_id})")
+    print(f"Build {build_number} ready ({build_id})", flush=True)
 
     # What to test, in both languages.
     existing = need(*call("GET", f"builds/{build_id}/betaBuildLocalizations"), "notes")["data"]
@@ -102,12 +118,13 @@ def main():
     group = next((g for g in groups if g["attributes"]["name"] == group_name), None)
     if not group:
         sys.exit(f"No group named {group_name}")
-    need(*call("POST", f"betaGroups/{group['id']}/relationships/builds",
-               {"data": [{"type": "builds", "id": build_id}]}), "add to group")
+    need(*patient("POST", f"betaGroups/{group['id']}/relationships/builds",
+                  {"data": [{"type": "builds", "id": build_id}]}, "add to group"), "add to group")
     print(f"Added to {group_name}")
 
-    status, data = call("POST", "betaAppReviewSubmissions", {"data": {
-        "type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}})
+    status, data = patient("POST", "betaAppReviewSubmissions", {"data": {
+        "type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}},
+        "beta review")
     if status < 300:
         print("Sent to beta review:", data["data"]["attributes"].get("betaReviewState"))
     elif status == 409:
