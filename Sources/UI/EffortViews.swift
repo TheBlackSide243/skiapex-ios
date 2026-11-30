@@ -97,11 +97,12 @@ struct EffortRows: View {
                     Text(LocalizedStringKey(Effort.labels[level])).font(.subheadline).foregroundStyle(Theme.text)
                     if let top {
                         Text(verbatim: "\(Effort.range(level, top: top)) bpm").font(.caption).monospacedDigit().foregroundStyle(Theme.sub)
+                            .lineLimit(1).fixedSize()
                     }
                     Spacer(minLength: 6)
                     Text(verbatim: "\(Int((seconds[level] / total * 100).rounded())) %").font(.caption).monospacedDigit().foregroundStyle(Theme.sub)
                     Text(Fmt.duration(seconds[level])).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.text)
-                        .frame(minWidth: 64, alignment: .trailing)
+                        .lineLimit(1).frame(minWidth: 56, alignment: .trailing)
                 }
                 .accessibilityElement(children: .combine)
             }
