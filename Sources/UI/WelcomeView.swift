@@ -115,7 +115,7 @@ struct WelcomeView: View {
     // MARK: The pages
 
     private var hello: some View {
-        sheet {
+        scroll {
             Image(IconArt.previewInUse)
                 .resizable()
                 .frame(width: 84, height: 84)
@@ -135,7 +135,7 @@ struct WelcomeView: View {
     }
 
     private var recording: some View {
-        sheet {
+        scroll {
             symbol("location.fill")
             title("Mentre scii", "Per registrare serve la posizione. Il resto rende la giornata più ricca, ma puoi farne a meno.")
             location
@@ -166,7 +166,7 @@ struct WelcomeView: View {
     }
 
     private var friends: some View {
-        sheet {
+        scroll {
             symbol("person.2.fill")
             title("Con gli amici", "Classifiche, sfide e dove sono gli altri mentre sciate. Serve un account, che crei nella scheda Amici: finché non c'è, non esce niente dall'iPhone.")
             WelcomeSwitch(symbol: "dot.radiowaves.left.and.right", title: "In diretta con gli amici",
@@ -193,7 +193,7 @@ struct WelcomeView: View {
     }
 
     private var more: some View {
-        sheet {
+        scroll {
             symbol("sparkles")
             title("Ancora due cose", "Poi si scia.")
             WelcomeSwitch(symbol: "signpost.right.fill", title: "Nomi delle piste e meteo",
@@ -251,7 +251,7 @@ struct WelcomeView: View {
         .card()
     }
 
-    private func sheet<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    private func scroll<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) { content() }
                 .padding(.horizontal, 24)
