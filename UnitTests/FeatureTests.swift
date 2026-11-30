@@ -719,7 +719,67 @@ final class FeatureTests: XCTestCase {
         // The iPhone's points from before the watch are shown with it.
         day.take(packet("recording", from: 0, points[half...]))
         let alone = day.analysis.stats.vertical
-        day.setBefore(Array(points[..<half]))
+        day.expect(Array(points[..<half]))
         XCTAssertGreaterThan(day.analysis.stats.vertical, alone)
+    }
+
+    func testTheDayPassedToTheWatchAsItHappens() throws {
+        let points = Segmenter.clean(SkiSim.day(laps: 2, start: Date(timeIntervalSinceNow: -7200), seed: 3))
+        let half = points.count / 2
+        let phone = Array(points[..<half])
+        let begun = points[half].t
+        func now(_ start: Date, heart: Int?, speed: Double?, state: String = "recording") -> [String: Any] {
+            var packet: [String: Any] = [WatchLink.kindKey: WatchLink.nowKind, WatchLink.startKey: start, WatchLink.stateNameKey: state]
+            if let heart { packet[WatchLink.heartKey] = heart }
+            if let speed { packet[WatchLink.speedKey] = speed }
+            return packet
+        }
+        let day = WatchDay(directory: nil)
+        // Passed to the watch, which has said nothing yet: the iPhone's part is what there is.
+        day.expect(phone)
+        XCTAssertFalse(day.active)
+        XCTAssertEqual(day.lastPoint?.t, phone.last?.t)
+        XCTAssertFalse(day.tracks.isEmpty)
+        XCTAssertGreaterThan(day.analysis.stats.vertical, 0)
+        XCTAssertNil(day.speed)
+        // The beats of the moment are of a day that is here: before its points, nothing.
+        day.now(now(begun, heart: 140, speed: 12))
+        XCTAssertFalse(day.active)
+        XCTAssertNil(day.heart)
+        // The watch begins: its points, with the iPhone's before them.
+        var lines = Data()
+        for point in points[half..<(half + 30)] {
+            lines.append(try JSONEncoder().encode(point))
+            lines.append(0x0A)
+        }
+        day.take([WatchLink.kindKey: WatchLink.liveKind, WatchLink.stateNameKey: "recording", WatchLink.startKey: begun,
+                  WatchLink.fromKey: 0, WatchLink.pointsKey: lines, WatchLink.heartKey: 120], before: phone)
+        XCTAssertEqual(day.state, .recording)
+        XCTAssertEqual(day.heart, 120)
+        XCTAssertEqual(day.points.count, 30)
+        // Then the beats and the speed as they change.
+        day.now(now(begun, heart: 151, speed: 14.5))
+        XCTAssertEqual(day.heart, 151)
+        XCTAssertEqual(day.speed, 14.5)
+        // Without beats in it: the last ones stay.
+        day.now(now(begun, heart: nil, speed: 3))
+        XCTAssertEqual(day.heart, 151)
+        XCTAssertEqual(day.speed, 3)
+        // Of another day: not taken.
+        day.now(now(begun.addingTimeInterval(500), heart: 99, speed: 1))
+        XCTAssertEqual(day.heart, 151)
+        XCTAssertEqual(day.speed, 3)
+        // Paused on the watch: no speed.
+        day.now(now(begun, heart: 110, speed: nil, state: "paused"))
+        XCTAssertEqual(day.state, .paused)
+        XCTAssertEqual(day.heart, 110)
+        XCTAssertNil(day.speed)
+        // Ended: what comes late changes nothing.
+        day.take([WatchLink.kindKey: WatchLink.liveKind, WatchLink.stateNameKey: "idle", WatchLink.startKey: begun,
+                  WatchLink.fromKey: 30, WatchLink.pointsKey: Data(), WatchLink.heartKey: 104], before: phone)
+        XCTAssertEqual(day.state, .ended)
+        day.now(now(begun, heart: 170, speed: 20))
+        XCTAssertEqual(day.state, .ended)
+        XCTAssertEqual(day.heart, 104)
     }
 }

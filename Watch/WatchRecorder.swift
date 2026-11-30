@@ -54,6 +54,12 @@ enum WatchFmt {
     @ObservationIgnored var live: (([String: Any]) -> Bool)?
     /// How many points the iPhone was told of.
     @ObservationIgnored private var told = 0
+    /// Gets the beats and the speed of this moment, while the iPhone's screen shows the day.
+    @ObservationIgnored var quick: (([String: Any]) -> Void)?
+    /// Until when the iPhone is looking: it says so again every few seconds.
+    @ObservationIgnored private var lookedUntil = Date.distantPast
+    @ObservationIgnored private var lastQuick = Date.distantPast
+    @ObservationIgnored private var lastTold = Date.distantPast
 
     @ObservationIgnored private var points: [TrackPoint] = []
     private let manager = CLLocationManager()
@@ -275,6 +281,7 @@ enum WatchFmt {
         DispatchQueue.main.async {
             self.heart = beats
             self.heartAt = Date()
+            self.now()
         }
     }
 
@@ -335,7 +342,11 @@ enum WatchFmt {
         if Date().timeIntervalSince(lastRefresh) >= 15 {
             refresh()
             tell()
+        } else if looking, Date().timeIntervalSince(lastTold) >= 5 {
+            // The iPhone's screen is open on the day: the line on its map follows closer.
+            tell()
         }
+        now()
     }
 
     private func refresh() {
@@ -347,6 +358,7 @@ enum WatchFmt {
     /// under way while the watch records it, the numbers and the line on the map.
     private func tell() {
         guard let live else { return }
+        lastTold = Date()
         let from = min(told, points.count)
         var lines = Data()
         for point in points[from...] {
@@ -361,6 +373,33 @@ enum WatchFmt {
         if let heart { packet[WatchLink.heartKey] = Int(heart.rounded()) }
         // Not on its way (the link not ready yet): the same points go with the next one.
         if live(packet) { told = points.count }
+    }
+
+    private var looking: Bool { Date() < lookedUntil }
+
+    /// The iPhone's screen shows this day (see `WatchLink.look`): it gets what it has not had
+    /// yet, and then the beats and the speed as they change.
+    func looked() {
+        let was = looking
+        lookedUntil = Date().addingTimeInterval(30)
+        guard state != .idle else { return }
+        if !was { tell() }
+        now()
+    }
+
+    /// The beats and the speed of this moment, for the iPhone that is looking: every two seconds
+    /// at most.
+    private func now() {
+        guard looking, state != .idle, let quick, Date().timeIntervalSince(lastQuick) >= 2 else { return }
+        lastQuick = Date()
+        var packet: [String: Any] = [WatchLink.kindKey: WatchLink.nowKind,
+                                     WatchLink.stateNameKey: state == .paused ? "paused" : "recording"]
+        if let startDate { packet[WatchLink.startKey] = startDate }
+        if let heart, Date().timeIntervalSince(heartAt) < 20 { packet[WatchLink.heartKey] = Int(heart.rounded()) }
+        if state == .recording, let point = lastPoint, point.speed >= 0, Date().timeIntervalSince(point.t) < 10 {
+            packet[WatchLink.speedKey] = point.speed
+        }
+        quick(packet)
     }
 
     // MARK: CLLocationManagerDelegate

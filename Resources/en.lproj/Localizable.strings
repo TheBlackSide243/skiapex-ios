@@ -517,8 +517,6 @@
 "Riepilogo" = "Recap";
 "Registra con l'Apple Watch" = "Record with the Apple Watch";
 "Continua sul Watch" = "Go on on the Watch";
-"La giornata continua sul Watch" = "The day goes on on the Watch";
-"Puoi mettere via l'iPhone. A fine giornata premi Fine sul Watch e apri Ski Apex qui: la giornata arriva da sola, con quello che avevi già registrato." = "You can put the iPhone away. At the end of the day press Finish on the Watch and open Ski Apex here: the day arrives by itself, with what you had already recorded.";
 "Torna a registrare con l'iPhone" = "Record with the iPhone again";
 "Non trovo Ski Apex sull'Apple Watch. Installalo dall'app Watch dell'iPhone." = "Can't find Ski Apex on the Apple Watch. Install it from the Watch app of the iPhone.";
 "Apri Ski Apex sull'Apple Watch: la registrazione parte da sola." = "Open Ski Apex on the Apple Watch: the recording starts by itself.";
@@ -867,10 +865,13 @@
 "Finita sul Watch" = "Ended on the Watch";
 "%lld battiti al minuto" = "%lld beats a minute";
 "Il Watch ha finito la giornata: arriva qui da sola appena è vicino all'iPhone, con il resto dei punti." = "The Watch ended the day: it comes here by itself as soon as it is near the iPhone, with the rest of the points.";
-"Il Watch registra da solo. Qui vedi i suoi numeri e la traccia sulla mappa: arrivano ogni quarto di minuto quando il Watch è vicino all'iPhone. Pausa e Fine si premono sul Watch." = "The Watch records by itself. Here you see its numbers and the track on the map: they come every quarter of a minute when the Watch is near the iPhone. Pause and End are on the Watch.";
+"Il Watch registra la giornata e il battito. Qui vedi i suoi numeri e la traccia sulla mappa: quasi in diretta con questa schermata aperta e il Watch vicino, altrimenti ogni quarto di minuto. Pausa e Fine si premono sul Watch." = "The Watch records the day and your heart rate. Here you see its numbers and the track on the map: almost live with this screen open and the Watch near, otherwise every quarter of a minute. Pause and Finish are pressed on the Watch.";
+"Aspetto il Watch" = "Waiting for the Watch";
+"Il Watch non ha ancora risposto: se la registrazione non parte da sola, apri Ski Apex sul Watch. Qui restano i numeri registrati dall'iPhone; a fine giornata le due parti diventano una sola." = "The Watch has not answered yet: if the recording does not start by itself, open Ski Apex on the Watch. The numbers recorded by the iPhone stay here; at the end of the day the two parts become one.";
+"Il Watch non manda il battito: controlla che Ski Apex possa leggerlo in Impostazioni → Salute → Accesso ai dati e dispositivi." = "The Watch sends no heart rate: check that Ski Apex may read it in Settings → Health → Data Access & Devices.";
+"Continua sul Watch, guarda l'iPhone" = "Go on on the Watch, look at the iPhone";
+"Passi la giornata al Watch, che registra anche il battito, e Registra sull'iPhone resta: velocità, battito e traccia quasi in diretta finché la tieni aperta." = "Pass the day to the Watch, which records your heart rate too, and Record on the iPhone stays: speed, heart rate and track almost live for as long as you keep it open.";
 "Ultimo aggiornamento dal Watch: %@" = "Last update from the Watch: %@";
-"Il Watch anche sull'iPhone" = "The Watch on the iPhone too";
-"Quando registra il Watch, in Registra vedi i suoi numeri e la traccia sulla mappa, aggiornati ogni quarto di minuto." = "When the Watch records, in Record you see its numbers and the track on the map, updated every quarter of a minute.";
 "Frequenza del GPS" = "GPS rate";
 "In Impostazioni → Registrazione scegli un punto ogni secondo, ogni 2 o ogni 5 secondi per risparmiare batteria. Vale anche per il Watch." = "In Settings → Recording choose a point every second, every 2 or every 5 seconds to save battery. It goes for the Watch too.";
 

@@ -25,6 +25,8 @@ final class WatchBridge: NSObject, WCSessionDelegate {
     @MainActor func handOff() async -> String? {
         guard watchReady else { return String(localized: "Non trovo Ski Apex sull'Apple Watch. Installalo dall'app Watch dell'iPhone.") }
         Shared.recorder.handOff()
+        // Until the watch speaks, the screen goes on showing what was recorded here.
+        WatchDay.shared.expect(Shared.recorder.points)
         let session = WCSession.default
         let order: [String: Any] = [WatchLink.commandKey: WatchLink.record, WatchLink.atKey: Date()]
         // Health can open the watch app for a workout: then the order reaches it right away.
@@ -67,7 +69,7 @@ final class WatchBridge: NSObject, WCSessionDelegate {
     func start() {
         guard WCSession.isSupported(), !Demo.isOn else { return }
         // A day the watch was recording when the app was last open, with what the iPhone had.
-        if Shared.recorder.handed { WatchDay.shared.setBefore(Shared.recorder.points) }
+        if Shared.recorder.handed { WatchDay.shared.expect(Shared.recorder.points) }
         WCSession.default.delegate = self
         WCSession.default.activate()
     }
@@ -97,6 +99,15 @@ final class WatchBridge: NSObject, WCSessionDelegate {
                           runs: stats.runs, vertical: Fmt.height(stats.vertical), distance: Fmt.distance(stats.runDistance),
                           maxSpeed: Fmt.speed(stats.maxSpeed), altitude: recorder.lastPoint.map { Fmt.height($0.alt) } ?? "–",
                           every: GPSRate.current.every)
+    }
+
+    /// The screen shows the day the watch is recording: said to the watch, which for half a
+    /// minute tells its beats and its speed as they change. Nothing when it cannot hear now.
+    func look() {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.delegate === self, session.activationState == .activated, session.isReachable else { return }
+        session.sendMessage([WatchLink.commandKey: WatchLink.look, WatchLink.atKey: Date()], replyHandler: nil, errorHandler: nil)
     }
 
     /// Tells the watch again now: a setting it follows changed.
@@ -231,6 +242,12 @@ final class WatchBridge: NSObject, WCSessionDelegate {
             let recorder = Shared.recorder
             WatchDay.shared.take(userInfo, before: recorder.handed ? recorder.points : [])
         }
+    }
+
+    /// The beats and the speed of this moment on the watch, while the screen shows its day.
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        guard message[WatchLink.kindKey] as? String == WatchLink.nowKind else { return }
+        DispatchQueue.main.async { WatchDay.shared.now(message) }
     }
 
     func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {

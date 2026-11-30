@@ -42,7 +42,7 @@ Premi **Inizia** ai piedi della pista, metti l'iPhone in tasca e scia. Ski Apex 
 - **Mappa di calore**: tutte le tue discese in un posto, una sull'altra.
 - **Schermata di blocco e Dynamic Island**: la giornata in corso sempre sott'occhio (Live Activity).
 - **Siri e Comandi Rapidi**: inizia, metti in pausa e finisci la giornata a voce.
-- **Apple Watch**: registra la giornata da solo con il suo GPS, con battito, velocità, discese e dislivello al polso, e la manda all'iPhone quando finisci; oppure fa da telecomando quando registra l'iPhone. Dall'iPhone puoi anche passare la giornata al Watch ("Continua sul Watch") e mettere via il telefono: a fine giornata le due parti diventano una giornata sola (nella versione TestFlight).
+- **Apple Watch**: registra la giornata da solo con il suo GPS, con battito, velocità, discese e dislivello al polso, e la manda all'iPhone quando finisci; oppure fa da telecomando quando registra l'iPhone. Dall'iPhone puoi anche passare la giornata al Watch ("Continua sul Watch") e mettere via il telefono: il Watch registra anche il battito, a fine giornata le due parti diventano una giornata sola, e finché tieni aperta Registra sull'iPhone vedi velocità, battito e traccia quasi in diretta (nella versione TestFlight).
 - **Widget**: la neve in arrivo in una località a scelta, e un tasto per registrare, sulla schermata Home e sulla schermata di blocco; sul Watch una complicazione che apre l'app dal quadrante.
 - **Temi e icone**: sei aspetti per l'app (notte, aurora, alba, bosco, carbone e uno chiaro, neve) e l'icona negli stessi colori.
 - **Foto della giornata** dalla tua libreria, trovate dall'orario.
@@ -120,7 +120,7 @@ Tap **Start** at the bottom of the slope, put your iPhone in your pocket and ski
 - **Heat map**: all your runs in one place, one over the other.
 - **Lock screen and Dynamic Island**: the day under way always in sight (Live Activity).
 - **Siri and Shortcuts**: start, pause and finish the day by voice.
-- **Apple Watch**: records the day by itself with its GPS, with heart rate, speed, runs and vertical on your wrist, and sends it to the iPhone when you finish; or works as a remote when the iPhone records. From the iPhone you can also pass the day to the Watch ("Go on on the Watch") and put the phone away: at the end of the day the two parts become one day (in the TestFlight build).
+- **Apple Watch**: records the day by itself with its GPS, with heart rate, speed, runs and vertical on your wrist, and sends it to the iPhone when you finish; or works as a remote when the iPhone records. From the iPhone you can also pass the day to the Watch ("Go on on the Watch") and put the phone away: the Watch records your heart rate too, at the end of the day the two parts become one day, and for as long as you keep Record open on the iPhone you see speed, heart rate and track almost live (in the TestFlight build).
 - **Widgets**: the snow to come at a place of your choice, and a button to record, on the Home Screen and the Lock Screen; on the Watch a complication that opens the app from the watch face.
 - **Looks and icons**: six looks for the app (night, aurora, sunrise, forest, carbon and a light one, snow) and the icon in the same colors.
 - **Photos of the day** from your library, found by their time.

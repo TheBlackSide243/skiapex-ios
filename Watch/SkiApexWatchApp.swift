@@ -74,6 +74,7 @@ enum Ink {
         let recorder = WatchRecorder.shared
         recorder.deliver = { [weak self] file in self?.queue(file) }
         recorder.live = { [weak self] packet in self?.tell(packet) ?? false }
+        recorder.quick = { [weak self] packet in self?.say(packet) }
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
@@ -87,6 +88,15 @@ enum Ink {
         guard session.activationState == .activated else { return false }
         session.transferUserInfo(packet)
         return true
+    }
+
+    /// The beats and the speed of this moment, while the iPhone's screen shows the day: only
+    /// when it can have them now, a moment later they are old.
+    func say(_ packet: [String: Any]) {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else { return }
+        session.sendMessage(packet, replyHandler: nil, errorHandler: nil)
     }
 
     func send(_ command: WatchCommand) {
@@ -124,6 +134,11 @@ enum Ink {
         if packed[WatchLink.commandKey] as? String == WatchLink.record,
            let at = packed[WatchLink.atKey] as? Date, Date().timeIntervalSince(at) < 600 {
             DispatchQueue.main.async { WatchRecorder.shared.start() }
+        }
+        // "Look": the iPhone's screen shows the day recorded here. Only if it was just said.
+        if packed[WatchLink.commandKey] as? String == WatchLink.look,
+           let at = packed[WatchLink.atKey] as? Date, abs(Date().timeIntervalSince(at)) < 30 {
+            DispatchQueue.main.async { WatchRecorder.shared.looked() }
         }
         guard let state = WatchState(packed: packed) else { return }
         DispatchQueue.main.async { self.take(state) }

@@ -1,9 +1,10 @@
-Ski Apex 0.12.0
+Ski Apex 0.12.1
+- Continua sul Watch: il Watch registra la giornata e il battito, e Registra sull'iPhone resta, con velocita', battito e traccia quasi in diretta finche' la tieni aperta.
 - Sforzo sulla traccia: mentre scii la traccia sulla mappa prende il colore dello sforzo, dal riposo al massimo. Viene dal battito quando registra l'Apple Watch o quando accendi Leggi il battito da Salute; altrimenti e' stimato da velocita' e curve.
 - Dove eri piu' impegnato: ogni giornata ha il riquadro Sforzo e una pagina con la mappa colorata e i momenti piu' intensi; in Statistiche lo sforzo della stagione.
 - Medaglie: sette per stagione, bronzo, argento e oro. Nel tuo profilo, in Statistiche e nel profilo degli amici.
 - Presentazione: al primo avvio quattro pagine per accendere amici in diretta, sfida sulle piste, punti d'incontro, iCloud e notifiche. Si rivede da Impostazioni, Aiuto e prova.
-Da provare: registrare una giornata con l'Apple Watch e guardare la traccia colorata e la pagina Sforzo; aprire il profilo di un amico e guardare le medaglie.
+Da provare: iniziare sull'iPhone, premere Continua sul Watch e guardare Registra sull'iPhone mentre il Watch registra; poi la pagina Sforzo della giornata e le medaglie nel profilo di un amico.
 - Il Watch anche sull'iPhone: quando registra il Watch da solo, in Registra sull'iPhone vedi i suoi numeri e la traccia.
 - Frequenza del GPS: in Impostazioni, Registrazione, un punto ogni 1, 2 o 5 secondi.
 - Corretto: la mappa che ogni tanto spariva mentre si registrava.
@@ -22,5 +23,3 @@ Da provare: registrare una giornata con l'Apple Watch e guardare la traccia colo
 - Punto d'incontro: in Esplora tocca un rifugio, una pista o un impianto e scegli Troviamoci qui. Gli amici lo vedono sulla mappa, con il percorso per arrivarci.
 - Schede da condividere nuove, in formato post o storia.
 - Watch e widget con lo stesso aspetto dell'app, e una complicazione per aprire Ski Apex dal quadrante.
-- Copia su iCloud delle giornate: l'interruttore c'e' in Impostazioni, Copia di sicurezza, ma in questa build iCloud non e' ancora attivo.
-- Il profilo della giornata: su con gli impianti, giu' per le piste nel colore dei cartelli. In ogni giornata dell'elenco e in testa alla sua pagina.

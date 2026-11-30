@@ -213,11 +213,19 @@ enum Demo {
     static func recorder() -> Recorder {
         // The watch records: the iPhone does not.
         if screen == "ready" || screen == "watch" { return Recorder(journal: nil) }
-        return Recorder.preview(underWay())
+        let recorder = Recorder.preview(underWay())
+        // Passed to the watch a moment ago: the watch has not said anything yet.
+        if screen == "handed" { recorder.handOff() }
+        return recorder
     }
 
     /// For `-screen watch`: the day under way on the watch, as it told it.
     static func watchDay() -> WatchDay {
+        if screen == "handed" {
+            let day = WatchDay(directory: nil)
+            day.expect(underWay())
+            return day
+        }
         guard screen == "watch" else { return WatchDay(directory: nil) }
         return WatchDay.preview(underWay(), heart: 132)
     }
