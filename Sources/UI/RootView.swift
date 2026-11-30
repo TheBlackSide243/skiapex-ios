@@ -163,6 +163,10 @@ struct Rail: View {
         Button { tab = 0 } label: {
             ZStack {
                 Circle().fill(Color.white)
+                // The day is on the watch: passed to it from here, or begun there.
+                if recorder.handed || (WatchDay.shared.active && recorder.state == .idle) {
+                    Image(systemName: "applewatch").font(.system(size: 27, weight: .semibold)).foregroundStyle(Self.red)
+                } else {
                 switch recorder.state {
                 case .idle:
                     Circle().fill(Self.red).frame(width: 26, height: 26)
@@ -170,6 +174,7 @@ struct Rail: View {
                     Image(systemName: "figure.skiing.downhill").font(.system(size: 27, weight: .semibold)).foregroundStyle(Self.red)
                 case .paused:
                     Image(systemName: "pause.fill").font(.system(size: 24, weight: .semibold)).foregroundStyle(Self.red)
+                }
                 }
             }
             .frame(width: 66, height: 66)

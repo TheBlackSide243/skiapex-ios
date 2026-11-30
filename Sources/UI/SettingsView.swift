@@ -527,11 +527,11 @@ private struct HelpPage: View {
 /// What came with this version.
 private struct NewsPage: View {
     private static let news: [(symbol: String, title: String, text: String)] = [
+        ("applewatch.radiowaves.left.and.right", "Continua sul Watch, guarda l'iPhone", "Passi la giornata al Watch, che registra anche il battito, e Registra sull'iPhone resta: velocità, battito e traccia quasi in diretta finché la tieni aperta."),
         ("flame.fill", "Lo sforzo sulla mappa", "Mentre scii la traccia prende i colori dello sforzo, dal riposo al massimo: dal battito con l'Apple Watch, altrimenti stimato da velocità e curve. Si cambia in Impostazioni → Registrazione."),
         ("heart.fill", "Dove ti sei impegnato", "Ogni giornata ha la sua pagina Sforzo: il tempo in ogni livello e, sulla mappa, i momenti più intensi. In Statistiche lo sforzo di tutta la stagione."),
         ("medal.fill", "Medaglie", "Sette per stagione, di bronzo, argento e oro. Le vedi in Statistiche e nel tuo profilo, e i tuoi amici nel loro: tocca un amico per aprire il suo."),
         ("play.rectangle.fill", "Presentazione", "All'avvio l'app si presenta e ti fa scegliere cosa accendere: battito, amici in diretta, sfida sulle piste, iCloud. La rivedi da Aiuto e prova."),
-        ("applewatch.radiowaves.left.and.right", "Il Watch anche sull'iPhone", "Quando registra il Watch, in Registra vedi i suoi numeri e la traccia sulla mappa, aggiornati ogni quarto di minuto."),
         ("location.fill", "Frequenza del GPS", "In Impostazioni → Registrazione scegli un punto ogni secondo, ogni 2 o ogni 5 secondi per risparmiare batteria. Vale anche per il Watch."),
         ("signpost.right.fill", "Le tue piste", "Per ogni pista quante volte l'hai fatta, il tuo tempo migliore e la velocità massima. In Statistiche, nella pagina di una stazione e di una discesa."),
         ("flag.checkered", "Sfida sulla pista", "Accendi la sfida e in ogni pista vedi la classifica dei tempi con i tuoi amici."),

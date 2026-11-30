@@ -17,6 +17,10 @@ import Observation
     private(set) var heart: Int?
     /// When the watch last said something.
     private(set) var updated: Date?
+    /// The speed of this moment (meters a second) and when it was told: while the screen shows
+    /// the day, the watch says it every couple of seconds.
+    private(set) var quick: Double?
+    private(set) var quickAt: Date?
     private(set) var analysis = Segmenter.Result.empty
     private(set) var tracks: [MapTrack] = []
     /// The colors of the line on the map are from the heart.
@@ -95,6 +99,8 @@ import Observation
         start = nil
         heart = nil
         updated = nil
+        quick = nil
+        quickAt = nil
         points = []
         before = []
         lastPoint = nil
@@ -104,16 +110,31 @@ import Observation
         if file != nil { UserDefaults.standard.removeObject(forKey: Self.metaKey) }
     }
 
-    /// The points of the iPhone from before, when the day went from the iPhone to the watch.
-    func setBefore(_ points: [TrackPoint]) {
-        guard active, points.count != before.count else { return }
+    /// The day went from the iPhone to the watch: the points recorded here are shown with the
+    /// watch's, and by themselves until the watch says something.
+    func expect(_ points: [TrackPoint]) {
+        guard points.count != before.count || (lastPoint == nil && !points.isEmpty) else { return }
         before = points
         refresh()
     }
 
+    /// The beats and the speed of this moment, told by the watch while the screen shows its day
+    /// (see `WatchRecorder.now()`). Of the day that is here: a new one begins with its points.
+    func now(_ packet: [String: Any]) {
+        guard packet[WatchLink.kindKey] as? String == WatchLink.nowKind, let state, state != .ended else { return }
+        if let begun = packet[WatchLink.startKey] as? Date, begun != start { return }
+        self.state = packet[WatchLink.stateNameKey] as? String == "paused" ? .paused : .recording
+        if let beats = packet[WatchLink.heartKey] as? Int { heart = beats }
+        quick = packet[WatchLink.speedKey] as? Double
+        quickAt = Date()
+        updated = quickAt
+    }
+
     /// The speed now, when the watch said it a moment ago.
     var speed: Double? {
-        guard state == .recording, let point = lastPoint, point.speed >= 0,
+        guard state == .recording else { return nil }
+        if let quick, let quickAt, Date().timeIntervalSince(quickAt) < 8 { return max(0, quick) }
+        guard let point = points.last, point.speed >= 0,
               Demo.isOn || Date().timeIntervalSince(point.t) < 40 else { return nil }
         return point.speed
     }

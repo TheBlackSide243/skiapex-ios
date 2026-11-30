@@ -10,6 +10,7 @@ struct LiveView: View {
     @Environment(Library.self) private var library
     @Environment(Social.self) private var social
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
     @AppStorage(Prefs.sport) private var sport = Sport.ski.rawValue
     @State private var confirmStop = false
     @State private var saving = false
@@ -31,10 +32,8 @@ struct LiveView: View {
                 VStack(spacing: 18) {
                     ErrorBanner(error: $error)
                     MeetingBanner()
-                    if watchDay.active, recorder.handed || recorder.state == .idle {
+                    if onWatch {
                         watchPanel
-                    } else if recorder.handed {
-                        handedPanel
                     } else if recorder.state == .idle {
                         startPanel
                     } else {
@@ -58,6 +57,15 @@ struct LiveView: View {
                     try? await Task.sleep(for: .seconds(30))
                 }
             }
+            // While this screen shows the day on the watch, the watch is told: it answers with its
+            // beats and its speed as they change, not only every quarter of a minute.
+            .task(id: looking) {
+                guard looking else { return }
+                while !Task.isCancelled {
+                    WatchBridge.shared.look()
+                    try? await Task.sleep(for: .seconds(10))
+                }
+            }
             .confirmationDialog("Finita la giornata?", isPresented: $confirmStop, titleVisibility: .visible) {
                 Button("Salva la giornata") { Task { await save() } }
                 Button("Scarta la registrazione", role: .destructive) { recorder.forget() }
@@ -67,6 +75,12 @@ struct LiveView: View {
             }
         }
     }
+
+    /// The day is on the watch: passed to it from here, or begun there.
+    private var onWatch: Bool { recorder.handed || (watchDay.active && recorder.state == .idle) }
+
+    /// This screen is showing the day the watch records.
+    private var looking: Bool { onWatch && watchDay.state != .ended && phase == .active }
 
     // MARK: Pieces
 
@@ -234,25 +248,8 @@ struct LiveView: View {
         .disabled(passing)
     }
 
-    /// The day went on to the watch: what to do now, and the way back.
-    @ViewBuilder private var handedPanel: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: "applewatch.radiowaves.left.and.right").font(.title2.weight(.semibold)).foregroundStyle(Theme.accent)
-                .frame(width: 52, height: 52)
-                .iconBox()
-            VStack(alignment: .leading, spacing: 5) {
-                Text("La giornata continua sul Watch").font(.title3.weight(.heavy)).foregroundStyle(Theme.text)
-                Text("Puoi mettere via l'iPhone. A fine giornata premi Fine sul Watch e apri Ski Apex qui: la giornata arriva da sola, con quello che avevi già registrato.")
-                    .font(.subheadline).foregroundStyle(Theme.sub)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        Button { recorder.takeBack() } label: { Label("Torna a registrare con l'iPhone", systemImage: "iphone") }
-            .buttonStyle(SecondaryButtonStyle())
-    }
-
-    /// The day the watch is recording: its numbers as it tells them, a little at a time.
+    /// The day the watch is recording: its numbers as it tells them. Also right after the day
+    /// was passed to it, with what the iPhone recorded, until the watch speaks.
     @ViewBuilder private var watchPanel: some View {
         let day = watchDay
         HStack(spacing: 8) {
@@ -285,6 +282,13 @@ struct LiveView: View {
         }
         numbers(day.analysis.stats)
         if Effort.onMap { EffortStrip(measured: day.effortMeasured) }
+        if day.state == .recording, day.heart == nil, let start = day.start, Date().timeIntervalSince(start) > 90 {
+            Label("Il Watch non manda il battito: controlla che Ski Apex possa leggerlo in Impostazioni → Salute → Accesso ai dati e dispositivi.",
+                  systemImage: "heart.slash")
+                .font(.caption).foregroundStyle(Theme.warn)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
         Words(watchWords)
         if let updated = day.updated {
             TimelineView(.periodic(from: .now, by: 15)) { _ in
@@ -301,6 +305,7 @@ struct LiveView: View {
 
     private var watchText: String {
         switch watchDay.state {
+        case .none: return "Aspetto il Watch"
         case .paused: return "In pausa sul Watch"
         case .ended: return "Finita sul Watch"
         default:
@@ -314,7 +319,7 @@ struct LiveView: View {
 
     private var watchColor: Color {
         switch watchDay.state {
-        case .paused: return Theme.warn
+        case .none, .paused: return Theme.warn
         case .ended: return Theme.sub
         default:
             switch watchDay.analysis.current {
@@ -326,9 +331,12 @@ struct LiveView: View {
     }
 
     private var watchWords: LocalizedStringKey {
-        watchDay.state == .ended
+        if watchDay.state == nil {
+            return "Il Watch non ha ancora risposto: se la registrazione non parte da sola, apri Ski Apex sul Watch. Qui restano i numeri registrati dall'iPhone; a fine giornata le due parti diventano una sola."
+        }
+        return watchDay.state == .ended
             ? "Il Watch ha finito la giornata: arriva qui da sola appena è vicino all'iPhone, con il resto dei punti."
-            : "Il Watch registra da solo. Qui vedi i suoi numeri e la traccia sulla mappa: arrivano ogni quarto di minuto quando il Watch è vicino all'iPhone. Pausa e Fine si premono sul Watch."
+            : "Il Watch registra la giornata e il battito. Qui vedi i suoi numeri e la traccia sulla mappa: quasi in diretta con questa schermata aperta e il Watch vicino, altrimenti ogni quarto di minuto. Pausa e Fine si premono sul Watch."
     }
 
     private var watchElapsed: TimeInterval {

@@ -121,4 +121,11 @@ enum WatchLink {
     static let heartKey = "heart"
     static let fromKey = "from"
     static let pointsKey = "points"
+    /// From the iPhone: its screen shows the day the watch is recording. For half a minute the
+    /// watch tells it more often; the iPhone says it again while the screen stays open.
+    static let look = "look"
+    /// From the watch, while the iPhone looks: kind "now", the beats and the speed of this moment
+    /// (meters a second), with the start and the state of the day.
+    static let nowKind = "now"
+    static let speedKey = "speed"
 }

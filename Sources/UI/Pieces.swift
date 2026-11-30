@@ -43,7 +43,8 @@ struct FigureText: View {
 
     static func isNumber(_ token: String) -> Bool {
         guard let first = token.first else { return false }
-        if first.isNumber { return true }
+        // A number not known yet, written as a dash: its unit stays a unit.
+        if first.isNumber || token == "–" { return true }
         guard "-−±+".contains(first), let second = token.dropFirst().first else { return false }
         return second.isNumber
     }
