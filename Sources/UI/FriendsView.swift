@@ -56,7 +56,8 @@ struct FriendsView: View {
             .task(id: "\(current.year)-\(social.account?.id ?? "")-\(library.saves)") {
                 await social.refresh(season: current, days: library.days)
             }
-            .task(id: social.pendingCode) { await acceptPending() }
+            // With the code of a link, and again when the account comes after it.
+            .task(id: "\(social.pendingCode ?? "") \(social.account?.id ?? "")") { await acceptPending() }
             // With an account, the notifications of the friends: asked once, here.
             .task(id: social.account?.id) { await Push.register(asking: true) }
             .alert("Codice dell'invito", isPresented: $typingCode) {
@@ -78,9 +79,8 @@ struct FriendsView: View {
 
     /// An invitation opened from a link is accepted as soon as there is an account.
     private func acceptPending() async {
-        guard social.signedIn, let pending = social.pendingCode else { return }
-        social.pendingCode = nil
-        if await social.accept(pending) { await social.refresh(season: current, days: library.days) }
+        let season = current
+        social.acceptPending { await social.refresh(season: season, days: library.days) }
     }
 
     // MARK: The leaderboard

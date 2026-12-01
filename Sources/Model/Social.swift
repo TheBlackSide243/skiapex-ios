@@ -483,6 +483,19 @@ enum SocialError: LocalizedError {
         return done
     }
 
+    /// Accepts the invitation opened from a link, once there is an account; `then` runs when the
+    /// friend is made. The work is a task of its own, given back: who asks is a task of the
+    /// Friends screen that ends the moment the code is taken, and the request made from inside it
+    /// ended with it, without a word, so the link made no friends.
+    @MainActor @discardableResult
+    func acceptPending(then: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
+        guard signedIn, let code = pendingCode else { return nil }
+        pendingCode = nil
+        return Task { @MainActor in
+            if await self.accept(code) { await then() }
+        }
+    }
+
     @MainActor func remove(_ friend: Friend) async {
         await run {
             _ = try await self.call("DELETE", "/v1/friends/\(friend.id)")

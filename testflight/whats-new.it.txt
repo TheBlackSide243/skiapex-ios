@@ -1,10 +1,11 @@
-Ski Apex 0.12.1
+Ski Apex 0.12.2
+- Corretto: il link di invito non aggiungeva l'amico e toccava scrivere il codice a mano. Ora basta aprire il link e premere Apri in Ski Apex, anche se l'account lo crei dopo.
 - Continua sul Watch: il Watch registra la giornata e il battito, e Registra sull'iPhone resta, con velocita', battito e traccia quasi in diretta finche' la tieni aperta.
 - Sforzo sulla traccia: mentre scii la traccia sulla mappa prende il colore dello sforzo, dal riposo al massimo. Viene dal battito quando registra l'Apple Watch o quando accendi Leggi il battito da Salute; altrimenti e' stimato da velocita' e curve.
 - Dove eri piu' impegnato: ogni giornata ha il riquadro Sforzo e una pagina con la mappa colorata e i momenti piu' intensi; in Statistiche lo sforzo della stagione.
 - Medaglie: sette per stagione, bronzo, argento e oro. Nel tuo profilo, in Statistiche e nel profilo degli amici.
 - Presentazione: al primo avvio quattro pagine per accendere amici in diretta, sfida sulle piste, punti d'incontro, iCloud e notifiche. Si rivede da Impostazioni, Aiuto e prova.
-Da provare: iniziare sull'iPhone, premere Continua sul Watch e guardare Registra sull'iPhone mentre il Watch registra; poi la pagina Sforzo della giornata e le medaglie nel profilo di un amico.
+Da provare: mandare a un amico il link di invito da Amici e vedere che aprendolo diventate amici senza scrivere il codice; poi iniziare sull'iPhone, premere Continua sul Watch e guardare Registra sull'iPhone mentre il Watch registra.
 - Il Watch anche sull'iPhone: quando registra il Watch da solo, in Registra sull'iPhone vedi i suoi numeri e la traccia.
 - Frequenza del GPS: in Impostazioni, Registrazione, un punto ogni 1, 2 o 5 secondi.
 - Corretto: la mappa che ogni tanto spariva mentre si registrava.
@@ -20,6 +21,3 @@ Da provare: iniziare sull'iPhone, premere Continua sul Watch e guardare Registra
 - Punto d'incontro: l'invito arriva solo agli amici che quel giorno sciano in quella zona. Rispondono Ci sono o Non vengo, e chi l'ha proposto vede chi ha accettato, chi ha rifiutato e chi non ha ancora risposto. Con un avviso quando un amico propone un posto o risponde al tuo.
 - Le tue piste: per ogni pista quante volte l'hai fatta, il tempo migliore e la velocita' massima. In Giornate, Statistiche, Le tue piste; e nella pagina di una stazione e di una discesa.
 - Sfida sulla pista: accendila in Amici e in ogni pista vedi la classifica dei tempi con gli amici.
-- Punto d'incontro: in Esplora tocca un rifugio, una pista o un impianto e scegli Troviamoci qui. Gli amici lo vedono sulla mappa, con il percorso per arrivarci.
-- Schede da condividere nuove, in formato post o storia.
-- Watch e widget con lo stesso aspetto dell'app, e una complicazione per aprire Ski Apex dal quadrante.
