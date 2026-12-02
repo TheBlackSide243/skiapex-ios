@@ -25,7 +25,7 @@ All under `/v1`, JSON in and out. Signed-in calls carry `Authorization: Bearer <
 | `POST /v1/sessions` `{username, password}` | sign in → `{token, account}` |
 | `DELETE /v1/sessions` | sign this phone out |
 | `GET /v1/me` · `DELETE /v1/me` `{password}` | the account · delete it and what it shared |
-| `POST /v1/me/invite` `{renew?}` | the code of the invitation link, good for a week |
+| `POST /v1/me/invite` `{renew?}` | the code of the invitation link, the same until `renew` (the old one stops working) |
 | `GET /v1/invites/<code>` | who an invitation is from (no sign-in) |
 | `GET /v1/friends` · `POST /v1/friends` `{code}` · `DELETE /v1/friends/<id>` | friends: list, accept an invitation, remove |
 | `PUT /v1/me/seasons/<year>` `{days: [{date, vertical, runs, distance, time, maxSpeed}]}` | the days of a season as the phone has them now; they replace what was there |

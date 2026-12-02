@@ -293,7 +293,10 @@
 "Invita un amico" = "Invite a friend";
 "Sfidami su Ski Apex: apri il link per diventare amici." = "Challenge me on Ski Apex: open the link to become friends.";
 "Manda il link" = "Send the link";
-"Il link vale una settimana e può usarlo più di una persona." = "The link is good for a week and more than one person can use it.";
+"Il link resta valido finché non lo cambi, e può usarlo più di una persona." = "The link stays good until you change it, and more than one person can use it.";
+"Cambia link" = "Change the link";
+"Cambiare il link di invito?" = "Change the invitation link?";
+"Il link e il codice di adesso smettono di funzionare. Gli amici che hai restano." = "The link and the code you have now stop working. The friends you have stay.";
 "Crea il link di invito" = "Make the invitation link";
 "Ho un codice" = "I have a code";
 "I tuoi amici" = "Your friends";

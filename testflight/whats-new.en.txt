@@ -1,11 +1,12 @@
-Ski Apex 0.12.2
+Ski Apex 0.12.3
+- An invitation link that does not expire: it stays good until you change it, so you can put it in a story or a message without it going dead after a week. To close it: Friends, Change the link.
 - Fixed: the invitation link did not add the friend, and the code had to be typed by hand. Now opening the link and pressing Open in Ski Apex is enough, even when you make the account afterwards.
 - Go on on the Watch: the Watch records the day and your heart rate, and Record on the iPhone stays, with speed, heart rate and track almost live for as long as you keep it open.
 - Effort on the track: while you ski, the track on the map takes the color of your effort, from rest to maximum. It comes from your heart rate when the Apple Watch records or when you turn on Read the heart rate from Health; otherwise it is estimated from speed and turns.
 - Where you worked hardest: every day has an Effort panel and a page with the colored map and the hardest moments; in Statistics the effort of the season.
 - Medals: seven per season, bronze, silver and gold. In your profile, in Statistics and in your friends' profiles.
 - Presentation: at first launch four pages to turn on live friends, the challenge on the pistes, meeting points, iCloud and notifications. See it again from Settings, Help and trial.
-To test: send a friend the invitation link from Friends and see that opening it makes you friends without typing the code; then start on the iPhone, press Go on on the Watch and look at Record on the iPhone while the Watch records.
+To test: in Friends send the invitation link and open it from another phone to become friends; then press Change the link and see that the old one is no longer good.
 - The Watch on the iPhone too: when the Watch records by itself, Record on the iPhone shows its numbers and the track.
 - GPS rate: in Settings, Recording, a point every 1, 2 or 5 seconds.
 - Fixed: the map that now and then went blank while recording.
@@ -20,4 +21,3 @@ To test: send a friend the invitation link from Friends and see that opening it 
 - Fixed: the notice "I can't reach the friends server" showed up with the network working, when changing tab while the leaderboard was updating, and stayed in the Profile.
 - Meeting point: the invitation reaches only the friends skiing in that area that day. They answer I'm in or Not coming, and who set it sees who accepted, who refused and who has not answered yet. With a notice when a friend asks to meet or answers yours.
 - Your pistes: for each piste how many times you skied it, your best time and your top speed. In Days, Statistics, Your pistes; and on the page of a ski area and of a run.
-- Challenge on a piste: turn it on in Friends and each piste shows the ranking of the times with your friends.
