@@ -92,7 +92,7 @@ test('an invitation makes two people friends both ways, once', async () => {
   const invite = await call('POST', '/v1/me/invite', { token: a.token, body: {} });
   assert.equal(invite.status, 201);
   assert.match(invite.body.code, /^[A-HJ-NP-Z2-9]{8}$/);
-  assert.equal((await call('POST', '/v1/me/invite', { token: a.token, body: {} })).body.code, invite.body.code, 'the same link for a week');
+  assert.equal((await call('POST', '/v1/me/invite', { token: a.token, body: {} })).body.code, invite.body.code, 'the same link until you change it');
   assert.equal((await call('GET', '/v1/invites/' + invite.body.code.toLowerCase())).body.name, 'Alessio');
   assert.equal((await call('POST', '/v1/friends', { token: a.token, body: { code: invite.body.code } })).status, 409, 'not with yourself');
   assert.equal((await call('POST', '/v1/friends', { token: b.token, body: { code: 'AAAAAAAA' } })).status, 404);
@@ -183,9 +183,26 @@ test('the invitation page opens the app, and says so when the link is old', asyn
   assert.ok(page.body.includes(`skiapex://friend/${body.code}`));
   const english = await call('GET', '/f/' + body.code.toLowerCase());
   assert.ok(english.body.includes('Alessio invites you to Ski Apex'));
+  const pasted = await call('GET', '/f/' + body.code + ').');
+  assert.equal(pasted.status, 200, 'with the bracket and the full stop that came after it');
   const gone = await call('GET', '/f/AAAAAAAA');
   assert.equal(gone.status, 404);
-  assert.ok(gone.body.includes('Invitation expired'));
+  assert.ok(gone.body.includes('Invitation no longer valid'));
+});
+
+test('an invitation link does not run out by itself', async () => {
+  const { call, signUp, data } = server();
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const { body } = await call('POST', '/v1/me/invite', { token: a.token, body: {} });
+  // As the server that gave them a week left it, a day after that week.
+  data.set('invite:' + body.code, { id: a.id, expires: Date.now() - 24 * 3600 * 1000 });
+  assert.equal((await call('GET', '/f/' + body.code)).status, 200, 'the page of a link posted long ago');
+  assert.equal((await call('POST', '/v1/me/invite', { token: a.token, body: {} })).body.code, body.code, 'still the same link');
+  assert.equal((await call('POST', '/v1/friends', { token: b.token, body: { code: body.code } })).status, 201);
+  const changed = await call('POST', '/v1/me/invite', { token: a.token, body: { renew: true } });
+  assert.equal(changed.status, 201);
+  assert.equal((await call('GET', '/f/' + body.code)).status, 404, 'closed by who made it');
 });
 
 test('a position shared live reaches friends only, and does not last', async () => {

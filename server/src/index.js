@@ -33,7 +33,6 @@ const MAX_TOKENS = 20;
 const LOGIN_FAILURES = 10;
 const SIGNUPS_PER_HOUR = 10;
 const INVITE = /^[A-HJ-NP-Z2-9]{8}$/;
-const INVITE_TTL = 7 * 24 * 3600 * 1000;
 const MAX_FRIENDS = 200;
 const MAX_DAYS = 400;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -81,7 +80,8 @@ export default {
     try {
       if (path === '/') return json({ name: 'Ski Apex', api: 1 });
       const invite = path.match(/^\/f\/([^/]+)\/?$/);
-      if (invite) return await invitePage(invite[1].toUpperCase(), request, env);
+      // A link pasted with the full stop or the bracket that came after it still opens.
+      if (invite) return await invitePage(invite[1].toUpperCase().replace(/[^A-Z0-9]+$/, ''), request, env);
       if (path.startsWith('/v1/')) return await accounts(env).fetch(request);
       return json({ error: 'not found' }, 404);
     } catch (e) {
@@ -114,7 +114,7 @@ export class Accounts {
     const invited = path.match(/^\/v1\/invites\/([^/]+)$/);
     if (invited && method === 'GET') {
       const from = await this.invitation(invited[1]);
-      return from ? json({ name: from.user.name, expires: from.expires }) : json({ error: 'no such invitation' }, 404);
+      return from ? json({ name: from.user.name }) : json({ error: 'no such invitation' }, 404);
     }
     if (path === '/v1/accounts' && method === 'POST') return this.signUp(await body(request), ip);
     if (path === '/v1/sessions' && method === 'POST') return this.signIn(await body(request), ip);
@@ -504,34 +504,33 @@ export class Accounts {
 
   // Friends
 
-  /// Your invitation link's code: the same one for a week, so a link sent around keeps working; a
-  /// new one when it has less than a day left, or when you ask (the old one stops working).
+  /// Your invitation link's code: the same one until you ask for a new one (the old one stops
+  /// working then), so a link sent around or posted somewhere keeps working. It used to last a
+  /// week, and a link handed out on its sixth day was dead the day after.
   async invite(user, renew) {
     const storage = this.state.storage;
     const current = user.invite ? await storage.get('invite:' + user.invite) : null;
-    if (current && !renew && current.expires - Date.now() > 24 * 3600 * 1000) {
-      return json({ code: user.invite, expires: current.expires });
-    }
+    if (current && !renew) return json({ code: user.invite });
     for (let i = 0; i < 6; i++) {
       const code = randomCode(8);
       if (await storage.get('invite:' + code)) continue;
-      const expires = Date.now() + INVITE_TTL;
       if (user.invite) await storage.delete('invite:' + user.invite);
       user.invite = code;
-      await storage.put({ ['invite:' + code]: { id: user.id, expires }, ['user:' + user.name.toLowerCase()]: user });
-      return json({ code, expires }, 201);
+      await storage.put({ ['invite:' + code]: { id: user.id }, ['user:' + user.name.toLowerCase()]: user });
+      return json({ code }, 201);
     }
     return json({ error: 'busy' }, 503);
   }
 
-  /// Who an invitation is from, while it is good.
+  /// Who an invitation is from, while it is the one that person has now. The ones made when they
+  /// lasted a week still carry their `expires`: it no longer counts.
   async invitation(raw) {
     const code = typeof raw === 'string' ? raw.toUpperCase() : '';
     if (!INVITE.test(code)) return null;
     const inv = await this.state.storage.get('invite:' + code);
-    if (!inv || inv.expires < Date.now()) return null;
+    if (!inv) return null;
     const user = await this.byID(inv.id);
-    return user && user.invite === code ? { user, expires: inv.expires } : null;
+    return user && user.invite === code ? { user } : null;
   }
 
   /// An invitation accepted: friends both ways, from now.
@@ -983,16 +982,16 @@ const PAGE_TEXT = {
     body: 'Apri l\'invito nell\'app per diventare amici e confrontare le vostre stagioni sugli sci: giorni sulla neve, dislivello, chilometri.',
     open: 'Apri in Ski Apex',
     app: 'Non hai ancora l\'app? Ski Apex è su TestFlight e su GitHub.',
-    goneTitle: 'Invito scaduto',
-    gone: 'Questo invito non è più valido. Chiedi un link nuovo a chi te l\'ha mandato.',
+    goneTitle: 'Invito non più valido',
+    gone: 'Chi te l\'ha mandato ha cambiato link, oppure il link è arrivato incompleto. Chiedigliene uno nuovo.',
   },
   en: {
     title: name => `${name} invites you to Ski Apex`,
     body: 'Open the invitation in the app to become friends and compare your seasons on skis: days on the snow, vertical, distance.',
     open: 'Open in Ski Apex',
     app: 'No app yet? Ski Apex is on TestFlight and on GitHub.',
-    goneTitle: 'Invitation expired',
-    gone: 'This invitation is no longer valid. Ask whoever sent it for a new link.',
+    goneTitle: 'Invitation no longer valid',
+    gone: 'Whoever sent it changed their link, or the link came through incomplete. Ask them for a new one.',
   },
 };
 

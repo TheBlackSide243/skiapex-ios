@@ -8,6 +8,7 @@ struct FriendsView: View {
     @State private var season: Season?
     @State private var metric = BoardMetric.days
     @State private var typingCode = false
+    @State private var changingLink = false
     /// For the pictures: `-screen friend` opens the profile of the first friend.
     @State private var showingFriend = Demo.screen == "friend"
     @State private var code = ""
@@ -172,8 +173,17 @@ struct FriendsView: View {
                     Label("Manda il link", systemImage: "square.and.arrow.up")
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                Text("Il link vale una settimana e può usarlo più di una persona.")
+                Text("Il link resta valido finché non lo cambi, e può usarlo più di una persona.")
                     .prose().font(.caption).foregroundStyle(Theme.sub)
+                // To close a link that went further than it should have.
+                Button("Cambia link") { changingLink = true }
+                    .font(.caption).foregroundStyle(Theme.accent)
+                    .confirmationDialog("Cambiare il link di invito?", isPresented: $changingLink, titleVisibility: .visible) {
+                        Button("Cambia link", role: .destructive) { Task { await social.makeInvite(renew: true) } }
+                        Button("Annulla", role: .cancel) {}
+                    } message: {
+                        Text("Il link e il codice di adesso smettono di funzionare. Gli amici che hai restano.")
+                    }
             } else {
                 Button { Task { await social.makeInvite() } } label: { Label("Crea il link di invito", systemImage: "link") }
                     .buttonStyle(PrimaryButtonStyle())
