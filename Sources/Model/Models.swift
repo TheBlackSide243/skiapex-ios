@@ -85,6 +85,9 @@ struct SkiDay: Codable, Identifiable {
     var weather: DayWeather?
     /// The pistes and lifts of OpenStreetMap were looked up (whether or not any was found).
     var mapped: Bool?
+    /// Looked up with the answers checked (0.12.4): before, a busy server's empty answer was
+    /// kept as "no pistes here".
+    var mapChecked: Bool?
     /// Saved in Apple Health as a workout.
     var inHealth: Bool?
     /// Beats a minute during the day, from Apple Health: the average and the highest.
@@ -141,6 +144,16 @@ struct SkiDay: Codable, Identifiable {
     }
 
     var runs: [Segment] { segments.filter { $0.kind == .run } }
+
+    /// The pistes and lifts are still to be looked up: never asked for, or asked before the
+    /// answers were checked and nothing found, which may have been a busy server (a day at
+    /// Livigno, 6/12, had no piste and no ski area). Asked again once.
+    var needsMap: Bool {
+        if mapped != true { return true }
+        guard mapChecked != true, manual != true, !points.isEmpty, resort == nil else { return false }
+        let runs = runs
+        return !runs.isEmpty && runs.allSatisfy { $0.name == nil && $0.difficulty == nil }
+    }
     /// The name given by hand or the town; the ski area when there is neither.
     var title: String? { place ?? resort }
     var summary: DaySummary {

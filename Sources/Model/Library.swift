@@ -177,14 +177,14 @@ import Observation
     @MainActor func enrich(_ id: UUID) async {
         let allowed = UserDefaults.standard.object(forKey: Prefs.online) as? Bool ?? true
         guard allowed, !Demo.isOn, !enriching.contains(id), let before = day(id), !before.points.isEmpty else { return }
-        guard before.place == nil || before.mapped != true || before.weather == nil else { return }
+        guard before.place == nil || before.needsMap || before.weather == nil else { return }
         enriching.insert(id)
         defer { enriching.remove(id) }
         var place: String?
         var map: ResortMap?
         var weather: DayWeather?
         if before.place == nil { place = await Places.name(for: before) }
-        if before.mapped != true { map = try? await Pistes.fetch(around: before.points) }
+        if before.needsMap { map = try? await Pistes.fetch(around: before.points) }
         if before.weather == nil { weather = try? await Weather.fetch(for: before) }
         // Read again: it may have been renamed, or deleted, in the meantime.
         guard var day = day(id), place != nil || map != nil || weather != nil else { return }
@@ -192,6 +192,7 @@ import Observation
         if let map {
             Pistes.apply(map, to: &day)
             day.mapped = true
+            day.mapChecked = true
         }
         if day.weather == nil, let weather { day.weather = weather }
         try? save(day)

@@ -114,8 +114,12 @@ struct ResortMap {
 /// The names of the pistes and of the lifts of a day, from OpenStreetMap (Overpass API): each run
 /// takes the name of the piste its points are closest to, each lift the name of its line.
 enum Pistes {
+    /// The public Overpass servers, asked in turn. Often one of them is full or broken: on 6/12
+    /// the first said "at capacity", the second answered every question with an error page.
     static let servers = [
         URL(string: "https://overpass-api.de/api/interpreter")!,
+        URL(string: "https://overpass.private.coffee/api/interpreter")!,
+        URL(string: "https://maps.mail.ru/osm/tools/overpass/api/interpreter")!,
         URL(string: "https://overpass.kumi.systems/api/interpreter")!,
     ]
 
@@ -139,25 +143,43 @@ enum Pistes {
         return try parse(try await ask(query))
     }
 
-    /// Sends a question to Overpass: the first server that answers.
-    static func ask(_ query: String) async throws -> Data {
+    /// Sends a question to Overpass: the first good answer, from the servers in turn, and once
+    /// more after a pause when none had one. An answer that is not data does not count: a full
+    /// server answers 429 or 502, a broken one an error page with 200, a busy one data with an
+    /// error remark and nothing in it, which was taken for "no pistes here".
+    static func ask(_ query: String, servers: [URL] = Pistes.servers, rounds: Int = 2,
+                    pause: Duration = .seconds(3)) async throws -> Data {
         var last: Error = URLError(.badServerResponse)
-        for server in servers {
-            var request = URLRequest(url: server, timeoutInterval: 45)
-            request.httpMethod = "POST"
-            request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-            request.setValue("SkiApex iOS app", forHTTPHeaderField: "User-Agent")
-            let encoded = query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
-            request.httpBody = Data(("data=" + encoded).utf8)
-            do {
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-                return data
-            } catch {
-                last = error
+        for round in 0..<rounds {
+            if round > 0 { try await Task.sleep(for: pause) }
+            for server in servers {
+                try Task.checkCancellation()
+                var request = URLRequest(url: server, timeoutInterval: 45)
+                request.httpMethod = "POST"
+                request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
+                request.setValue("SkiApex iOS app", forHTTPHeaderField: "User-Agent")
+                let encoded = query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+                request.httpBody = Data(("data=" + encoded).utf8)
+                do {
+                    let (data, response) = try await URLSession.shared.data(for: request)
+                    guard (response as? HTTPURLResponse)?.statusCode == 200, usable(data) else { throw URLError(.badServerResponse) }
+                    return data
+                } catch let error as URLError where error.code == .cancelled {
+                    throw error
+                } catch {
+                    last = error
+                }
             }
         }
         throw last
+    }
+
+    /// An answer of Overpass with data in it: JSON with its list of elements, and no error in
+    /// its remark (a query that ran out of time or of memory).
+    static func usable(_ data: Data) -> Bool {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any], root["elements"] is [Any] else { return false }
+        if let remark = root["remark"] as? String, remark.localizedCaseInsensitiveContains("error") { return false }
+        return true
     }
 
     static func parse(_ data: Data) throws -> ResortMap {
