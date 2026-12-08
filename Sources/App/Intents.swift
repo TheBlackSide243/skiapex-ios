@@ -20,7 +20,7 @@ enum Session {
             recorder.forget()
             return nil
         }
-        // The town, the names of the pistes and the weather come when the day is opened.
+        // The town, the names of the pistes and the weather are asked for once it is saved.
         let day = SkiDay(points: points, sport: Sport.current)
         do {
             try Shared.library.save(day)
@@ -31,6 +31,7 @@ enum Session {
         recorder.forget()
         // Asked as soon as the app is looked at: how was the snow?
         Shared.library.ask(day.id)
+        Task { await Shared.library.enrich(day.id) }
         // The friends' leaderboard hears about the new day.
         Task { await Shared.social.refresh(season: Season(day.start), days: Shared.library.days) }
         if UserDefaults.standard.bool(forKey: Prefs.healthAuto) {

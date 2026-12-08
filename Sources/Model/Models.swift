@@ -220,6 +220,20 @@ struct DaySummary: Codable, Identifiable, Hashable {
     }
 }
 
+/// A day deleted, kept for a while in "Eliminate di recente".
+struct BinnedDay: Identifiable, Hashable {
+    let day: DaySummary
+    let deleted: Date
+
+    var id: UUID { day.id }
+
+    /// How many days are left before it goes for good: never less than one while it is kept.
+    func daysLeft(now: Date = Date()) -> Int {
+        let left = Double(Library.binDays) * 86_400 - now.timeIntervalSince(deleted)
+        return max(1, Int((left / 86_400).rounded(.up)))
+    }
+}
+
 /// A ski area, from OpenStreetMap.
 struct Resort: Codable, Identifiable, Hashable {
     var id: String

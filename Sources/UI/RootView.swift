@@ -9,29 +9,46 @@ struct RootView: View {
     @Environment(Social.self) private var social
     @Environment(Library.self) private var library
     @State private var tab = Demo.tab
-    @State private var detent = Demo.detent
+    /// How high the sheet stands: 0 low, to look at the map, 1 in the middle, 2 all the way up.
+    @State private var level = Demo.level
     @State private var recenter = 0
 
-    /// How high the sheet can stand: low, to look at the map, in the middle, and all the way up.
-    static let low = PresentationDetent.fraction(0.42)
-    static let middle = PresentationDetent.fraction(0.68)
+    /// How much of the screen the sheet covers when it is low and in the middle. Low is 42% of
+    /// it, but never so little that the buttons on its right edge reach the ones of the bar at
+    /// its top: on a short screen, and more so where the screen keeps a band on the right and
+    /// the buttons of the bar are in it too, the picture covered the "+" of the days.
+    static func stands(height: CGFloat, band: CGFloat) -> (low: CGFloat, middle: CGFloat) {
+        guard height > 0 else { return (0.42, 0.68) }
+        // One button of the bar over the column, or two where they are in the band, one under the other.
+        let bar: CGFloat = band > 0 ? 124 : 60
+        let low = min(0.6, max(0.42, ((bar + Rail.height) / height * 100).rounded(.up) / 100))
+        return (low, max(0.68, min(0.82, low + 0.12)))
+    }
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            Backdrop(tab: tab, covered: detent == Self.low ? 0.42 : 0.68, recenter: recenter)
-                .ignoresSafeArea()
-            MapButton(symbol: "location.fill", label: "Dove sono") { recenter += 1 }
-                .padding(.trailing, 16)
-                .padding(.top, 8)
-        }
-        .sheet(isPresented: .constant(true)) {
-            SheetRoot(tab: $tab)
-                .presentationDetents([Self.low, Self.middle, .large], selection: $detent)
-                .presentationBackgroundInteraction(.enabled(upThrough: Self.middle))
-                .presentationDragIndicator(.visible)
-                .presentationCornerRadius(36)
-                .presentationBackground(Theme.bg)
-                .interactiveDismissDisabled()
+        GeometryReader { box in
+            let stands = Self.stands(height: box.size.height, band: max(box.safeAreaInsets.trailing, Demo.band))
+            let low = PresentationDetent.fraction(stands.low), middle = PresentationDetent.fraction(stands.middle)
+            let detent = Binding<PresentationDetent>(
+                get: { level == 0 ? low : level == 1 ? middle : .large },
+                set: { level = $0 == .large ? 2 : $0 == low ? 0 : 1 })
+            ZStack(alignment: .topTrailing) {
+                Backdrop(tab: tab, covered: level == 0 ? stands.low : stands.middle, recenter: recenter)
+                    .ignoresSafeArea()
+                MapButton(symbol: "location.fill", label: "Dove sono") { recenter += 1 }
+                    .padding(.trailing, 16)
+                    .padding(.top, 8)
+            }
+            .frame(width: box.size.width, height: box.size.height)
+            .sheet(isPresented: .constant(true)) {
+                SheetRoot(tab: $tab)
+                    .presentationDetents([low, middle, .large], selection: detent)
+                    .presentationBackgroundInteraction(.enabled(upThrough: middle))
+                    .presentationDragIndicator(.visible)
+                    .presentationCornerRadius(36)
+                    .presentationBackground(Theme.bg)
+                    .interactiveDismissDisabled()
+            }
         }
         // With an account: the token for the notifications, when they are allowed already.
         .task(id: social.account?.id) { await Push.register() }
@@ -43,7 +60,7 @@ struct RootView: View {
         }
         // A ski area put on the map: the sheet stands lower, to show it.
         .onChange(of: Stage.shared.asks) { _, _ in
-            if detent == .large { detent = Self.middle }
+            if level == 2 { level = 1 }
         }
         .onOpenURL { url in
             guard url.scheme == "skiapex" else { return }
@@ -134,6 +151,8 @@ struct Rail: View {
 
     /// The width of the column of buttons.
     static let width: CGFloat = 64
+    /// How tall the column is: your picture and the three screens, with the room between and under them.
+    static let height: CGFloat = 4 * 50 + 3 * 8 + 6
     /// How much of the bottom of a screen the round button covers: it can be scrolled clear of it.
     static let foot: CGFloat = 84
     /// The red of what records.

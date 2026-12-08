@@ -62,7 +62,10 @@ struct SkiApexApp: App {
                 .environment(Shared.social)
                 .onChange(of: phase) { _, now in
                     recorder.setActive(now == .active)
+                    if now == .active { Task { await library.enrichRecent() } }
                 }
+                // The pistes and the weather of the newest days, without waiting for them to be opened.
+                .task { await library.enrichRecent() }
                 .modifier(Dressed())
         }
     }
@@ -134,7 +137,7 @@ enum Demo {
     /// The tab the screen asked for is in.
     static var tab: Int {
         switch screen {
-        case "days", "day", "timeline", "run", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals": 1
+        case "days", "day", "timeline", "run", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin": 1
         case "guide", "explore", "resort", "meet": 2
         case "friends", "friend": 3
         case "settings", "looks", "profile", "gps": 4
@@ -142,12 +145,15 @@ enum Demo {
         }
     }
 
-    /// How high the sheet stands for the screen asked for: all the way up for the ones with much
-    /// to show, in the middle for the others, so that the map is seen behind.
-    static var detent: PresentationDetent {
+    /// How high the sheet stands for the screen asked for (0 low, 1 in the middle, 2 all the
+    /// way up): up for the ones with much to show, in the middle for the others, so that the map
+    /// is seen behind. `-level <n>` asks for another.
+    static var level: Int {
+        let args = ProcessInfo.processInfo.arguments
+        if isOn, let i = args.firstIndex(of: "-level"), i + 1 < args.count, let asked = Int(args[i + 1]) { return max(0, min(2, asked)) }
         switch screen {
-        case nil, "ready", "live", "days", "guide", "resort", "friends", "empty": RootView.middle
-        default: .large
+        case nil, "ready", "live", "days", "guide", "resort", "friends", "empty": return 1
+        default: return 2
         }
     }
 
@@ -180,6 +186,10 @@ enum Demo {
         if !library.isFavorite(resorts[1]) { library.toggleFavorite(resorts[1]) }
         // For the picture of the question asked at the end of a day.
         if screen == "snow", let last = library.days.first { library.ask(last.id) }
+        // For the picture of the days deleted: one of them, deleted nine days ago.
+        if screen == "bin", let old = library.days.dropFirst().first {
+            library.delete(old.id, at: Date().addingTimeInterval(-9 * 86_400))
+        }
         return library
     }
 
