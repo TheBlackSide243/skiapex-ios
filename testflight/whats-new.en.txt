@@ -1,5 +1,6 @@
 Ski Apex 0.13.0
 - Deleting a day is harder: the button has to be held, and the day stays 30 days in Recently deleted, at the bottom of Days, where you can restore it.
+- The map downloads by itself: when you start a day the app reads where you are and keeps the pistes, lifts and huts of that place on the iPhone, for when there is no signal too. Turn it off in Settings, Downloaded maps.
 - Pistes found by themselves: the names and colors of the pistes arrive as soon as you end the day or open the app again, without opening the day and waiting. When a server is slow the app asks another one at once; the day shows that it is looking, and Look again when it finds none.
 - Fixed: on short screens the buttons on the right covered the + of Days; a temperature could read -0; the map behind stayed off to one side after opening or closing the iPhone.
 - Fixed: Around you stayed on Looking for pistes and lifts, and days had no piste names or colours, when the OpenStreetMap servers were full. Now the app tries other servers and tries again; days left with no pistes look them up again when you open them.
@@ -20,4 +21,3 @@ To test: delete a day and restore it from Recently deleted; end a day and see th
 - Against your best: while you go down a piste you skied before, in Record you see whether you are ahead of your best time or behind.
 - Ski pass and costs: in Prices of the places you write what a day costs at a place, when Snowit publishes no price or when it changed. It applies to all the days there. You can also write what you really paid to activate SnowitPass.
 - Season goals: in Statistics choose a goal of days, vertical or distance and see how far along you are.
-- Ski pass and costs: in Statistics say whether you have a season pass, day passes or SnowitPass and see what each day and each run cost you. With SnowitPass the app estimates the charges from the tariffs published by Snowit and follows the spending goals; the real charge you write yourself by touching the day.

@@ -133,6 +133,38 @@ final class SaferDaysTests: XCTestCase {
         XCTAssertEqual(unknown.low, 0.42, accuracy: 0.001)
     }
 
+    /// The map of where a day is recorded is asked for once a place: not where a map kept covers
+    /// it, not again for the same place, again after a while when it failed, and after moving on.
+    @MainActor func testTheMapOfTheDayIsAskedForOnceAPlace() {
+        let now = Date()
+        let start = (lat: 46.53, lon: 10.14)
+        XCTAssertTrue(AutoMap.shouldAsk(lat: 46.53, lon: 10.14, covered: false, checked: nil, failed: false, tried: nil, now: now))
+        XCTAssertFalse(AutoMap.shouldAsk(lat: 46.53, lon: 10.14, covered: true, checked: nil, failed: false, tried: nil, now: now))
+        XCTAssertFalse(AutoMap.shouldAsk(lat: 46.531, lon: 10.141, covered: false, checked: start, failed: false, tried: now, now: now))
+        XCTAssertFalse(AutoMap.shouldAsk(lat: 46.531, lon: 10.141, covered: false, checked: start, failed: true,
+                                         tried: now.addingTimeInterval(-60), now: now))
+        XCTAssertTrue(AutoMap.shouldAsk(lat: 46.531, lon: 10.141, covered: false, checked: start, failed: true,
+                                        tried: now.addingTimeInterval(-180), now: now))
+        XCTAssertTrue(AutoMap.shouldAsk(lat: 46.56, lon: 10.14, covered: false, checked: start, failed: false, tried: now, now: now),
+                      "three kilometers on")
+        XCTAssertEqual(AutoMap.id(lat: 46.531, lon: 10.138), "auto-4653-1014")
+        XCTAssertEqual(AutoMap.id(lat: 39.6, lon: -106.37), "auto-3960-m10637")
+    }
+
+    /// A map kept by itself covers the place around it, and is there when the app opens again.
+    func testAMapKeptCoversThePlaceAroundIt() throws {
+        let dir = folder()
+        let store = Terrains(directory: dir)
+        XCTAssertNil(store.savedMap(lat: 46.53, lon: 10.14))
+        let id = "auto-4653-1014"
+        try store.save(Terrain.demo(lat: 46.53, lon: 10.14), id: id, name: "Livigno", lat: 46.53, lon: 10.14)
+        XCTAssertEqual(store.savedMap(lat: 46.55, lon: 10.14)?.id, id, "two kilometers away")
+        XCTAssertNil(store.savedMap(lat: 46.60, lon: 10.14), "eight kilometers away")
+        let again = Terrains(directory: dir)
+        XCTAssertEqual(again.saved.map(\.name), ["Livigno"])
+        XCTAssertNotNil(again.known(lat: 46.54, lon: 10.15))
+    }
+
     /// A little under zero is zero: a day had "-4° / -0°".
     func testNoMinusZero() {
         XCTAssertEqual(Fmt.number(-0.3), Fmt.number(0))

@@ -1,5 +1,6 @@
 Ski Apex 0.13.0
 - Eliminare una giornata e' piu' difficile: il pulsante va tenuto premuto, e la giornata resta 30 giorni in Eliminate di recente, in fondo alle Giornate, da dove la ripristini.
+- La mappa si scarica da sola: quando inizi una giornata l'app legge dove sei e tiene sull'iPhone piste, impianti e rifugi di li', anche per quando non c'e' campo. Si spegne in Impostazioni, Mappe scaricate.
 - Piste trovate da sole: nomi e colori delle piste arrivano appena finisci la giornata o riapri l'app, senza aprirla e aspettare. Se un server e' lento l'app ne chiede subito un altro; nella giornata vedi che li sta cercando, e se non li trova c'e' Cerca di nuovo.
 - Corretto: su schermi corti i pulsanti a destra coprivano il + delle Giornate; una temperatura poteva essere -0; la mappa dietro restava spostata dopo aver aperto o chiuso l'iPhone.
 - Corretto: Intorno a te restava su Cerco piste e impianti e le giornate restavano senza nomi e colori delle piste quando i server di OpenStreetMap erano pieni. Ora l'app prova altri server e riprova; le giornate rimaste senza piste le ricerca quando le apri.
@@ -20,4 +21,3 @@ Da provare: eliminare una giornata e ripristinarla da Eliminate di recente; fini
 - Contro il tuo migliore: mentre scendi una pista gia' fatta, in Registra vedi se sei avanti o indietro rispetto al tuo tempo migliore.
 - Skipass e costi: in Prezzi dei posti scrivi tu quanto costa una giornata in un posto, quando Snowit non pubblica il prezzo o quando e' cambiato. Vale per tutte le giornate li'. Puoi scrivere anche quanto hai pagato davvero l'attivazione di SnowitPass.
 - Obiettivi della stagione: in Statistiche scegli un traguardo di giornate, dislivello o chilometri e vedi a che punto sei.
-- Skipass e costi: in Statistiche dici se hai lo stagionale, i giornalieri o SnowitPass e vedi quanto ti costa ogni giornata e ogni discesa. Con SnowitPass l'app stima gli addebiti dalle tariffe pubblicate da Snowit e segue i traguardi di spesa; l'addebito vero lo scrivi tu toccando la giornata.

@@ -110,6 +110,8 @@ enum Prefs {
     static let heartLive = "heartLive"
     /// The presentation of the app was seen, with this number: shown again when a new one asks more.
     static let welcomed = "welcomed"
+    /// Keep the pistes of where a day is recorded on the iPhone, by themselves. On unless set off.
+    static let autoMap = "autoMap"
 }
 
 /// Launched with `-demo`: made-up days and a day under way, for the screenshots. `-screen <name>`

@@ -315,6 +315,12 @@ import Observation
         pointCount = points.count
         lastPoint = point
         journal?.append(point)
+        // The pistes of here kept on the iPhone, for a real day: at its first point, and now and
+        // then as it moves on.
+        if journal != nil, !Demo.isOn, pointCount % 20 == 1 {
+            let lat = point.lat, lon = point.lon
+            Task { @MainActor in AutoMap.shared.cover(lat: lat, lon: lon) }
+        }
         // On screen the numbers follow closely; in a pocket, often enough for the lock screen.
         if Date().timeIntervalSince(lastRefresh) >= (appIsActive ? 5 : 30) {
             refresh()

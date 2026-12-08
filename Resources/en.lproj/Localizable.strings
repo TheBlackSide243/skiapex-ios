@@ -63,6 +63,12 @@
 "Eliminare questa giornata?" = "Delete this day?";
 "Resta %lld giorni in «Eliminate di recente», in fondo alle Giornate: da lì la puoi ripristinare." = "It stays %lld days in \"Recently deleted\", at the bottom of Days: you can restore it from there.";
 "Tieni premuto per eliminare" = "Hold to delete";
+"Mappa di oggi" = "Today's map";
+"Scarico la mappa di qui…" = "Downloading the map of this place…";
+"Mappa di %@ scaricata: funziona anche senza campo" = "Map of %@ downloaded: it works with no signal too";
+"Da sola" = "By itself";
+"Scarica la mappa quando inizi" = "Download the map when you start";
+"Quando inizi una giornata Ski Apex legge dove sei e tiene sull'iPhone piste, impianti e rifugi di lì; se ti sposti in un'altra zona scarica anche quella. Serve «Nomi delle piste e meteo» acceso, in Integrazioni." = "When you start a day Ski Apex reads where you are and keeps the pistes, lifts and huts of that place on the iPhone; if you move to another area it downloads that one too. It needs \"Piste names and weather\" on, in Integrations.";
 "Tieni premuto finché si riempie" = "Keep it pressed until it fills";
 "Eliminate di recente" = "Recently deleted";
 "Le giornate eliminate restano qui %lld giorni, poi vanno via da sole." = "Deleted days stay here %lld days, then they go by themselves.";

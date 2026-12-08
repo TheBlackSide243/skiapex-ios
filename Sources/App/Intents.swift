@@ -32,6 +32,7 @@ enum Session {
         // Asked as soon as the app is looked at: how was the snow?
         Shared.library.ask(day.id)
         Task { await Shared.library.enrich(day.id) }
+        Task { @MainActor in AutoMap.shared.rest() }
         // The friends' leaderboard hears about the new day.
         Task { await Shared.social.refresh(season: Season(day.start), days: Shared.library.days) }
         if UserDefaults.standard.bool(forKey: Prefs.healthAuto) {

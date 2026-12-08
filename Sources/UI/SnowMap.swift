@@ -573,6 +573,8 @@ struct Backdrop: View {
     @Environment(Social.self) private var social
     @State private var terrain: Terrain?
     @State private var asked: CLLocationCoordinate2D?
+    /// Where the map is looking, and from how close.
+    @State private var looking: (center: CLLocationCoordinate2D, span: Double)?
 
     var body: some View {
         let pins = PlacePin.of(library.days)
@@ -600,6 +602,11 @@ struct Backdrop: View {
                     onMove: { center, span in moved(to: center, span: span) })
         }
         .accessibilityLabel(Text("Mappa"))
+        // A map kept just now (by itself, as a day began): its pistes go on the map at once.
+        .onChange(of: Terrains.shared.saved.count) { _, _ in
+            asked = nil
+            if let looking { moved(to: looking.center, span: looking.span) }
+        }
     }
 
     private func region(pins: [PlacePin], live: Bool, here: TrackPoint?) -> MKCoordinateRegion {
@@ -612,6 +619,7 @@ struct Backdrop: View {
     /// Close enough to see pistes, and somewhere new: the ones around, downloaded or from
     /// OpenStreetMap when the internet is allowed.
     private func moved(to center: CLLocationCoordinate2D, span: Double) {
+        looking = (center, span)
         guard span < 0.12 else { return }
         if let asked, Geo.distance(lat1: asked.latitude, lon1: asked.longitude, lat2: center.latitude, lon2: center.longitude) < 3000 { return }
         asked = center

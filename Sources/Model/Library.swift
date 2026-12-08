@@ -366,7 +366,11 @@ import Observation
 enum Places {
     static func name(for day: SkiDay) async -> String? {
         guard let top = day.points.max(by: { $0.alt < $1.alt }) else { return nil }
-        let location = CLLocation(latitude: top.lat, longitude: top.lon)
+        return await name(lat: top.lat, lon: top.lon)
+    }
+
+    static func name(lat: Double, lon: Double) async -> String? {
+        let location = CLLocation(latitude: lat, longitude: lon)
         guard let mark = try? await CLGeocoder().reverseGeocodeLocation(location).first else { return nil }
         return mark.locality ?? mark.subAdministrativeArea ?? mark.administrativeArea ?? mark.name
     }
