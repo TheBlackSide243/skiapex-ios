@@ -159,10 +159,14 @@ struct BinView: View {
                     } catch {
                         self.error = error.localizedDescription
                     }
-                } label: { Label("Ripristina", systemImage: "arrow.uturn.backward") }
+                } label: { Label("Ripristina", systemImage: "arrow.uturn.backward").lineLimit(1).minimumScaleFactor(0.7) }
                     .buttonStyle(PrimaryButtonStyle())
-                Button { erasing = item } label: { Label("Elimina", systemImage: "trash") }
-                    .buttonStyle(SecondaryButtonStyle(color: Theme.bad))
+                Button { erasing = item } label: {
+                    Image(systemName: "trash").frame(width: 28)
+                }
+                .buttonStyle(SecondaryButtonStyle(color: Theme.bad))
+                .fixedSize()
+                .accessibilityLabel(Text("Elimina per sempre"))
             }
         }
         .padding(18)
