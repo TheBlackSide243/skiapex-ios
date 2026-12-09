@@ -357,8 +357,27 @@ struct LiveView: View {
         }
     }
 
+    /// The map of here, kept by itself when the day began: said while it comes and once it is there.
+    @ViewBuilder private var mapNote: some View {
+        switch AutoMap.shared.state {
+        case .loading:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Scarico la mappa di qui…").font(.caption).foregroundStyle(Theme.sub)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        case .kept(let name):
+            Label("Mappa di \(name) scaricata: funziona anche senza campo", systemImage: "checkmark.circle.fill")
+                .font(.caption).foregroundStyle(Theme.good).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .idle, .failed:
+            EmptyView()
+        }
+    }
+
     @ViewBuilder private var livePanel: some View {
         status
+        mapNote
         ghostLine
         HStack(alignment: .lastTextBaseline) {
             FigureText("\(currentSpeed) \(Fmt.speedUnit)", big: .system(size: 84, weight: .heavy, design: .rounded), small: .system(size: 18, weight: .bold, design: .rounded))

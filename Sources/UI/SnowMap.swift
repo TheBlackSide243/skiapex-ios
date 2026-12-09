@@ -177,6 +177,20 @@ final class StyledLine: MKPolyline {
     var dash: [NSNumber]?
 }
 
+/// The map view, which tells when its size changes after the first time it is laid out.
+final class SizedMap: MKMapView {
+    var onResize: (() -> Void)?
+    private var laid = CGSize.zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.size != laid else { return }
+        let first = laid == .zero
+        laid = bounds.size
+        if !first { onResize?() }
+    }
+}
+
 /// The map of the app: Apple's names over the map drawn by `Relief` (the mountain in winter up
 /// close, the mountains at night from far away), with the pistes in their colors, the lifts, the
 /// places skied, the friends and the line of the day.
@@ -222,7 +236,14 @@ struct SnowMap: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> MKMapView {
-        let map = MKMapView()
+        let map = SizedMap()
+        let coordinator = context.coordinator
+        map.onResize = { [weak map, weak coordinator] in
+            // After the layout that told of it, not in the middle of it.
+            DispatchQueue.main.async {
+                if let map { coordinator?.resized(map) }
+            }
+        }
         let style = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
         style.pointOfInterestFilter = .excludingAll
         map.preferredConfiguration = style
@@ -254,6 +275,8 @@ struct SnowMap: UIViewRepresentable {
         private var day: [StyledLine] = []
         private var extra: [StyledLine] = []
         private var regionKey: String?
+        /// Where the map was last told to look.
+        private var wanted: MKCoordinateRegion?
         private var recenter = 0
         private var dot: MovingDot?
         private var followed: CLLocationCoordinate2D?
@@ -314,6 +337,7 @@ struct SnowMap: UIViewRepresentable {
             if regionKey != view.regionKey {
                 let first = regionKey == nil
                 regionKey = view.regionKey
+                wanted = view.region
                 map.setRegion(view.region, animated: !first)
             }
             if let center = view.center, center.latitude != followed?.latitude || center.longitude != followed?.longitude {
@@ -326,6 +350,14 @@ struct SnowMap: UIViewRepresentable {
                 recenter = view.recenter
                 map.setUserTrackingMode(.follow, animated: true)
             }
+        }
+
+        /// The map changed size (an iPhone that opens was opened or closed): it looks again at
+        /// what it was told to, which would otherwise be left to one side. Not while it follows
+        /// a day played again, or where you are.
+        func resized(_ map: MKMapView) {
+            guard followed == nil, map.userTrackingMode == .none, let wanted else { return }
+            map.setRegion(wanted, animated: false)
         }
 
         /// What tells one set of pistes from another.
@@ -541,6 +573,8 @@ struct Backdrop: View {
     @Environment(Social.self) private var social
     @State private var terrain: Terrain?
     @State private var asked: CLLocationCoordinate2D?
+    /// Where the map is looking, and from how close.
+    @State private var looking: (center: CLLocationCoordinate2D, span: Double)?
 
     var body: some View {
         let pins = PlacePin.of(library.days)
@@ -568,6 +602,11 @@ struct Backdrop: View {
                     onMove: { center, span in moved(to: center, span: span) })
         }
         .accessibilityLabel(Text("Mappa"))
+        // A map kept just now (by itself, as a day began): its pistes go on the map at once.
+        .onChange(of: Terrains.shared.saved.count) { _, _ in
+            asked = nil
+            if let looking { moved(to: looking.center, span: looking.span) }
+        }
     }
 
     private func region(pins: [PlacePin], live: Bool, here: TrackPoint?) -> MKCoordinateRegion {
@@ -580,6 +619,7 @@ struct Backdrop: View {
     /// Close enough to see pistes, and somewhere new: the ones around, downloaded or from
     /// OpenStreetMap when the internet is allowed.
     private func moved(to center: CLLocationCoordinate2D, span: Double) {
+        looking = (center, span)
         guard span < 0.12 else { return }
         if let asked, Geo.distance(lat1: asked.latitude, lon1: asked.longitude, lat2: center.latitude, lon2: center.longitude) < 3000 { return }
         asked = center

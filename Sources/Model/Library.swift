@@ -23,8 +23,17 @@ import Observation
         if keepsAsking { UserDefaults.standard.set(id?.uuidString, forKey: "askSnow") }
     }
 
-    /// The days being looked up on the internet right now.
-    @ObservationIgnored private var enriching: Set<UUID> = []
+    /// The days being looked up on the internet right now: an open day says so.
+    private(set) var looking: Set<UUID> = []
+    /// The days whose answer had no piste and no lift in it, since the app was opened: asked
+    /// again the next time, not at every look.
+    @ObservationIgnored private var bare: Set<UUID> = []
+    /// When each of the newest days was last looked up without being opened.
+    @ObservationIgnored private var tried: [UUID: Date] = [:]
+    /// The days deleted, kept for a while to take back: the newest first.
+    private(set) var bin: [BinnedDay] = []
+    /// How long a deleted day is kept.
+    static let binDays = 30
     private let dir: URL
     private var index: URL { dir.appendingPathComponent("indice.json") }
     private var tripsFile: URL { dir.appendingPathComponent("viaggi.json") }
@@ -56,6 +65,7 @@ import Observation
             FileManager.default.createFile(atPath: marker.path, contents: nil)
         }
         if old { rebuildIndex() }
+        readBin()
         // Only the library of the app remembers what to ask: the ones made for a test or the demo do not.
         if directory == nil {
             keepsAsking = true
@@ -174,37 +184,126 @@ import Observation
     /// pistes and of the lifts (OpenStreetMap), the weather (Open-Meteo). Each is asked once; what
     /// fails is asked again the next time the day is opened. Nothing is asked when "Nomi delle
     /// piste e meteo" is off in Settings.
-    @MainActor func enrich(_ id: UUID) async {
+    @MainActor func enrich(_ id: UUID, again: Bool = false) async {
         let allowed = UserDefaults.standard.object(forKey: Prefs.online) as? Bool ?? true
-        guard allowed, !Demo.isOn, !enriching.contains(id), let before = day(id), !before.points.isEmpty else { return }
-        guard before.place == nil || before.needsMap || before.weather == nil else { return }
-        enriching.insert(id)
-        defer { enriching.remove(id) }
+        guard allowed, !Demo.isOn, !looking.contains(id), let before = day(id), !before.points.isEmpty else { return }
+        let wantsMap = before.needsMap && (again || !bare.contains(id))
+        guard before.place == nil || wantsMap || before.weather == nil else { return }
+        looking.insert(id)
+        defer { looking.remove(id) }
         var place: String?
         var map: ResortMap?
         var weather: DayWeather?
         if before.place == nil { place = await Places.name(for: before) }
-        if before.needsMap { map = try? await Pistes.fetch(around: before.points) }
+        if wantsMap { map = try? await Pistes.fetch(around: before.points) }
         if before.weather == nil { weather = try? await Weather.fetch(for: before) }
         // Read again: it may have been renamed, or deleted, in the meantime.
         guard var day = day(id), place != nil || map != nil || weather != nil else { return }
         if day.place == nil, let place { day.place = place }
         if let map {
             Pistes.apply(map, to: &day)
-            day.mapped = true
-            day.mapChecked = true
+            if map.ways.isEmpty {
+                // Not one piste and not one lift around a day on the snow: more likely a server
+                // with half its data than a mountain with nothing on it. Asked again another time.
+                bare.insert(id)
+            } else {
+                day.mapped = true
+                day.mapChecked = true
+            }
         }
         if day.weather == nil, let weather { day.weather = weather }
         try? save(day)
     }
 
-    func delete(_ id: UUID) {
-        try? FileManager.default.removeItem(at: file(id))
+    /// Whether a day in the list still lacks what the internet knows, as far as the list tells:
+    /// no town, or not one piste with its color.
+    static func lacksNames(_ day: DaySummary) -> Bool {
+        guard day.manual != true, day.lat != nil else { return false }
+        if day.place == nil { return true }
+        if day.resort != nil || day.pistes?.isEmpty == false { return false }
+        return !(day.shape ?? []).contains { $0.k == 0 && $0.d != nil }
+    }
+
+    /// The newest days are looked up without being opened: a day ended where there was no
+    /// signal gets its pistes the next time the app is looked at. Each at most every ten minutes.
+    @MainActor func enrichRecent(_ count: Int = 4, within: TimeInterval = 21 * 86_400, now: Date = Date()) async {
+        let wanted = days.prefix(count).filter { $0.start > now.addingTimeInterval(-within) && Self.lacksNames($0) }
+        for day in wanted {
+            if let last = tried[day.id], now.timeIntervalSince(last) < 600 { continue }
+            tried[day.id] = now
+            await enrich(day.id)
+        }
+    }
+
+    // MARK: Deleting, and taking back
+
+    private var binDir: URL { dir.appendingPathComponent("Eliminate", isDirectory: true) }
+
+    /// A day deleted is not thrown away at once: it goes to "Eliminate di recente" and stays
+    /// there for thirty days (a friend deleted a day by mistake, and it was gone).
+    func delete(_ id: UUID, at date: Date = Date()) {
+        let fm = FileManager.default
+        let source = file(id), target = binDir.appendingPathComponent(file(id).lastPathComponent)
+        try? fm.createDirectory(at: binDir, withIntermediateDirectories: true)
+        try? fm.removeItem(at: target)
+        if (try? fm.moveItem(at: source, to: target)) != nil {
+            // The date of the file is the day it was deleted.
+            try? fm.setAttributes([.modificationDate: date], ofItemAtPath: target.path)
+            if let summary = days.first(where: { $0.id == id }) {
+                bin.removeAll { $0.id == id }
+                bin.insert(BinnedDay(day: summary, deleted: date), at: 0)
+            }
+        } else {
+            try? fm.removeItem(at: source)
+        }
         // Remembered, so that a copy in iCloud does not bring it back.
-        CloudCopy.bury(id, in: dir)
+        CloudCopy.bury(id, in: dir, at: date)
         days.removeAll { $0.id == id }
         writeIndex()
         saves += 1
+    }
+
+    /// A deleted day back among the others, as it was.
+    func takeBack(_ id: UUID) throws {
+        let kept = binDir.appendingPathComponent("\(id.uuidString).json")
+        var day = try JSONDecoder().decode(SkiDay.self, from: Data(contentsOf: kept))
+        // What was told of it to who skis there was taken back when it was deleted.
+        day.told = nil
+        try save(day)
+        // The copy in iCloud keeps a day saved after it was deleted: taken back in the same
+        // moment it was deleted, its file is dated a moment later.
+        if let deleted = bin.first(where: { $0.id == id })?.deleted, Date().timeIntervalSince(deleted) < 3 {
+            try? FileManager.default.setAttributes([.modificationDate: deleted.addingTimeInterval(3)], ofItemAtPath: file(id).path)
+        }
+        try? FileManager.default.removeItem(at: kept)
+        bin.removeAll { $0.id == id }
+    }
+
+    /// A deleted day gone for good.
+    func erase(_ id: UUID) {
+        try? FileManager.default.removeItem(at: binDir.appendingPathComponent("\(id.uuidString).json"))
+        bin.removeAll { $0.id == id }
+    }
+
+    func emptyBin() {
+        for day in bin { erase(day.id) }
+    }
+
+    /// The deleted days still kept; the ones deleted more than thirty days ago go for good.
+    func readBin(now: Date = Date()) {
+        let fm = FileManager.default
+        let decoder = JSONDecoder()
+        var found: [BinnedDay] = []
+        for url in (try? fm.contentsOfDirectory(at: binDir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
+            guard url.pathExtension == "json", UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil else { continue }
+            let deleted = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
+            if now.timeIntervalSince(deleted) > Double(Self.binDays) * 86_400 {
+                try? fm.removeItem(at: url)
+            } else if let day = try? decoder.decode(SkiDay.self, from: Data(contentsOf: url)) {
+                found.append(BinnedDay(day: day.summary, deleted: deleted))
+            }
+        }
+        bin = found.sorted { $0.deleted > $1.deleted }
     }
 
     func rename(_ id: UUID, to place: String) {
@@ -267,7 +366,11 @@ import Observation
 enum Places {
     static func name(for day: SkiDay) async -> String? {
         guard let top = day.points.max(by: { $0.alt < $1.alt }) else { return nil }
-        let location = CLLocation(latitude: top.lat, longitude: top.lon)
+        return await name(lat: top.lat, lon: top.lon)
+    }
+
+    static func name(lat: Double, lon: Double) async -> String? {
+        let location = CLLocation(latitude: lat, longitude: lon)
         guard let mark = try? await CLGeocoder().reverseGeocodeLocation(location).first else { return nil }
         return mark.locality ?? mark.subAdministrativeArea ?? mark.administrativeArea ?? mark.name
     }

@@ -20,6 +20,9 @@ import Observation
 
     private(set) var saved: [Saved] = []
     @ObservationIgnored private var memory: [String: Terrain] = [:]
+    /// The places being asked for right now: the map behind, the day under way and the map
+    /// kept by itself ask for the same square at the same moment, and it is asked for once.
+    @ObservationIgnored private var asking: [(lat: Double, lon: Double, task: Task<Terrain, Error>)] = []
     private let dir: URL
     private var index: URL { dir.appendingPathComponent("indice.json") }
 
@@ -98,10 +101,18 @@ import Observation
     }
 
     /// The pistes around a place: the ones here already, or from OpenStreetMap.
-    func terrain(lat: Double, lon: Double) async throws -> Terrain {
+    @MainActor func terrain(lat: Double, lon: Double) async throws -> Terrain {
         if let kept = known(lat: lat, lon: lon) { return kept }
-        let loaded = try await Terrain.load(lat: lat, lon: lon)
-        await MainActor.run { memory[Self.key(lat, lon)] = loaded }
+        if let same = asking.first(where: { Geo.distance(lat1: $0.lat, lon1: $0.lon, lat2: lat, lon2: lon) < 1500 }) {
+            let loaded = try await same.task.value
+            memory[Self.key(lat, lon)] = loaded
+            return loaded
+        }
+        let task = Task { try await Terrain.load(lat: lat, lon: lon) }
+        asking.append((lat, lon, task))
+        defer { asking.removeAll { $0.task == task } }
+        let loaded = try await task.value
+        memory[Self.key(lat, lon)] = loaded
         return loaded
     }
 

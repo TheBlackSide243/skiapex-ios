@@ -36,6 +36,8 @@ final class OverpassTests: XCTestCase {
                 body = "<html><body>Error: runtime error: open64: 2 No such file or directory</body></html>"
             case "busy.overpass.test":
                 body = #"{"version":0.6,"elements":[],"remark":"runtime error: Query timed out in \"query\" at line 2 after 31 seconds."}"#
+            case "slow.overpass.test":
+                body = #"{"version":0.6,"elements":[{"type":"way","id":2,"tags":{"piste:type":"downhill","name":"Lenta"},"geometry":[{"lat":46.53,"lon":10.14},{"lat":46.52,"lon":10.15}]}]}"#
             default:
                 body = #"{"version":0.6,"elements":[{"type":"way","id":1,"tags":{"piste:type":"downhill","name":"Federia"},"geometry":[{"lat":46.53,"lon":10.14},{"lat":46.52,"lon":10.15}]}]}"#
             }
@@ -45,12 +47,23 @@ final class OverpassTests: XCTestCase {
             }
             guard let url = request.url,
                   let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": type]) else { return }
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Data(body.utf8))
-            client?.urlProtocolDidFinishLoading(self)
+            let answer = { [self] in
+                guard !Self.lock.withLock({ stopped }) else { return }
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data(body.utf8))
+                client?.urlProtocolDidFinishLoading(self)
+            }
+            // The slow server has the data, but takes its time.
+            if host == "slow.overpass.test" {
+                DispatchQueue.global().asyncAfter(deadline: .now() + 4, execute: answer)
+            } else {
+                answer()
+            }
         }
 
-        override func stopLoading() {}
+        private var stopped = false
+
+        override func stopLoading() { Self.lock.withLock { stopped = true } }
     }
 
     private func server(_ name: String) -> URL { URL(string: "https://\(name).overpass.test/api/interpreter")! }
@@ -89,6 +102,24 @@ final class OverpassTests: XCTestCase {
         let data = try await Pistes.ask("q", servers: [server("full"), server("good")], rounds: 2, pause: .milliseconds(10))
         XCTAssertTrue(Pistes.usable(data))
         XCTAssertEqual(FakeOverpass.asked, ["full.overpass.test", "good.overpass.test", "full.overpass.test", "good.overpass.test"])
+    }
+
+    /// A server that takes long is not waited for: the next one is asked too, and the first
+    /// with data is the answer (8/12: one server in four worked, and took 27 seconds).
+    func testASlowServerIsNotWaitedFor() async throws {
+        let began = Date()
+        let data = try await Pistes.ask("q", servers: [server("slow"), server("good")], rounds: 1, patience: .milliseconds(150))
+        XCTAssertEqual(try Pistes.parse(data).ways.map(\.name), ["Federia"])
+        XCTAssertLessThan(Date().timeIntervalSince(began), 3, "the slow server was waited for")
+        XCTAssertEqual(FakeOverpass.asked, ["slow.overpass.test", "good.overpass.test"])
+    }
+
+    /// A server that says no at once is not waited for either: the next is asked right away.
+    func testTheNextServerIsAskedAsSoonAsOneFails() async throws {
+        let began = Date()
+        let data = try await Pistes.ask("q", servers: [server("full"), server("broken"), server("good")], rounds: 1, patience: .seconds(30))
+        XCTAssertTrue(Pistes.usable(data))
+        XCTAssertLessThan(Date().timeIntervalSince(began), 10)
     }
 
     /// A day looked up before the answers were checked, with no piste and no ski area, is looked

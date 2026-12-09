@@ -375,8 +375,17 @@ private struct IntegrationsPage: View {
 
 /// The ski areas kept on the iPhone.
 private struct MapsPage: View {
+    @AppStorage(Prefs.autoMap) private var auto = true
+
     var body: some View {
         SettingsPageBody(title: "Mappe scaricate") {
+            Panel("Da sola") {
+                Toggle(isOn: $auto) {
+                    Text("Scarica la mappa quando inizi").font(.subheadline).foregroundStyle(Theme.text)
+                }
+                .tint(Theme.accent)
+                Words("Quando inizi una giornata Ski Apex legge dove sei e tiene sull'iPhone piste, impianti e rifugi di lì; se ti sposti in un'altra zona scarica anche quella. Serve «Nomi delle piste e meteo» acceso, in Integrazioni.", small: true)
+            }
             SavedMapsPanel()
             Words("La mappa di sfondo resta quella di Apple, che tiene in memoria solo le zone già guardate: prima di partire apri la mappa della stazione una volta con il campo.", small: true)
         }

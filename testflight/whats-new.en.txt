@@ -1,4 +1,8 @@
-Ski Apex 0.12.4
+Ski Apex 0.13.0
+- Deleting a day is harder: the button has to be held, and the day stays 30 days in Recently deleted, at the bottom of Days, where you can restore it.
+- The map downloads by itself: when you start a day the app reads where you are and keeps the pistes, lifts and huts of that place on the iPhone, for when there is no signal too. Turn it off in Settings, Downloaded maps.
+- Pistes found by themselves: the names and colors of the pistes arrive as soon as you end the day or open the app again, without opening the day and waiting. When a server is slow the app asks another one at once; the day shows that it is looking, and Look again when it finds none.
+- Fixed: on short screens the buttons on the right covered the + of Days; a temperature could read -0; the map behind stayed off to one side after opening or closing the iPhone.
 - Fixed: Around you stayed on Looking for pistes and lifts, and days had no piste names or colours, when the OpenStreetMap servers were full. Now the app tries other servers and tries again; days left with no pistes look them up again when you open them.
 - An invitation link that does not expire: it stays good until you change it, so you can put it in a story or a message without it going dead after a week. To close it: Friends, Change the link.
 - Fixed: the invitation link did not add the friend, and the code had to be typed by hand. Now opening the link and pressing Open in Ski Apex is enough, even when you make the account afterwards.
@@ -7,7 +11,7 @@ Ski Apex 0.12.4
 - Where you worked hardest: every day has an Effort panel and a page with the colored map and the hardest moments; in Statistics the effort of the season.
 - Medals: seven per season, bronze, silver and gold. In your profile, in Statistics and in your friends' profiles.
 - Presentation: at first launch four pages to turn on live friends, the challenge on the pistes, meeting points, iCloud and notifications. See it again from Settings, Help and trial.
-To test: open Around you at a ski area and see the pistes and lifts appear; open a day left with no piste names and see it get them.
+To test: delete a day and restore it from Recently deleted; end a day and see the colors of the pistes arrive without opening it.
 - The Watch on the iPhone too: when the Watch records by itself, Record on the iPhone shows its numbers and the track.
 - GPS rate: in Settings, Recording, a point every 1, 2 or 5 seconds.
 - Fixed: the map that now and then went blank while recording.
@@ -17,7 +21,3 @@ To test: open Around you at a ski area and see the pistes and lifts appear; open
 - Against your best: while you go down a piste you skied before, in Record you see whether you are ahead of your best time or behind.
 - Ski pass and costs: in Prices of the places you write what a day costs at a place, when Snowit publishes no price or when it changed. It applies to all the days there. You can also write what you really paid to activate SnowitPass.
 - Season goals: in Statistics choose a goal of days, vertical or distance and see how far along you are.
-- Ski pass and costs: in Statistics say whether you have a season pass, day passes or SnowitPass and see what each day and each run cost you. With SnowitPass the app estimates the charges from the tariffs published by Snowit and follows the spending goals; the real charge you write yourself by touching the day.
-- Notifications from friends: the invitation to a meeting point, the answers and new friends arrive as a notification, also with the app closed.
-- Fixed: the notice "I can't reach the friends server" showed up with the network working, when changing tab while the leaderboard was updating, and stayed in the Profile.
-- Meeting point: the invitation reaches only the friends skiing in that area that day. They answer I'm in or Not coming, and who set it sees who accepted, who refused and who has not answered yet. With a notice when a friend asks to meet or answers yours.

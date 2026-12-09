@@ -13,6 +13,7 @@ struct DaysView: View {
     @State private var trip: Trip?
     @State private var newTrip: Trip?
     @State private var error: String?
+    @State private var showingBin = Demo.screen == "bin"
     @State private var numbers = ["stats", "heat", "recap", "pistes", "piste", "pass", "goals", "trophies", "medals"].contains(Demo.screen ?? "")
 
     var body: some View {
@@ -32,6 +33,7 @@ struct DaysView: View {
                                 .buttonStyle(PressStyle())
                         }
                     }
+                    if !library.bin.isEmpty { binned }
                 }
                 .padding(16)
             }
@@ -39,6 +41,7 @@ struct DaysView: View {
             .navigationTitle("Giornate")
             .navigationDestination(for: UUID.self) { DayDetailView(id: $0) }
             .navigationDestination(isPresented: $numbers) { StatsView() }
+            .navigationDestination(isPresented: $showingBin) { BinView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -60,10 +63,28 @@ struct DaysView: View {
             .onAppear {
                 if season == nil { season = library.seasons.first }
                 // The screenshots of a day open the newest one.
-                let inside = ["day", "timeline", "run", "replay", "share", "story", "film", "effort"]
+                let inside = ["day", "timeline", "run", "replay", "share", "story", "film", "effort", "delete"]
                 if inside.contains(Demo.screen ?? ""), path.isEmpty, let first = library.days.first { path = [first.id] }
             }
         }
+    }
+
+    /// The way to the days deleted in the last month, shown while there are some.
+    private var binned: some View {
+        Button { showingBin = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "trash").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.sub)
+                Text("Eliminate di recente").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                Spacer(minLength: 4)
+                Text("\(library.bin.count)").font(.subheadline).monospacedDigit().foregroundStyle(Theme.sub)
+                Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundStyle(Theme.sub)
+            }
+            .padding(.vertical, 16)
+            .padding(.horizontal, 18)
+            .card()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
     }
 
     private var blankTrip: Trip {

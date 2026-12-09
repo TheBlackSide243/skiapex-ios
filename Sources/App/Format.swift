@@ -31,8 +31,13 @@ enum MapLook: String, CaseIterable, Identifiable {
 enum Fmt {
     private static var metric: Bool { Units.current == .metric }
 
-    private static func number(_ x: Double, decimals: Int = 0) -> String {
-        x.formatted(.number.precision(.fractionLength(decimals)))
+    static func number(_ x: Double, decimals: Int = 0) -> String {
+        let text = x.formatted(.number.precision(.fractionLength(decimals)))
+        // A little under zero is zero, not "-0": a day at Livigno had "-4° / -0°".
+        if x < 0, !text.contains(where: { ($0.wholeNumberValue ?? 0) != 0 }) {
+            return 0.0.formatted(.number.precision(.fractionLength(decimals)))
+        }
+        return text
     }
 
     /// The number alone, for the big speed on screen.

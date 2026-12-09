@@ -143,35 +143,78 @@ enum Pistes {
         return try parse(try await ask(query))
     }
 
-    /// Sends a question to Overpass: the first good answer, from the servers in turn, and once
-    /// more after a pause when none had one. An answer that is not data does not count: a full
+    /// Sends a question to Overpass: the first good answer among the servers, and once more
+    /// after a pause when none had one. An answer that is not data does not count: a full
     /// server answers 429 or 502, a broken one an error page with 200, a busy one data with an
     /// error remark and nothing in it, which was taken for "no pistes here".
     static func ask(_ query: String, servers: [URL] = Pistes.servers, rounds: Int = 2,
-                    pause: Duration = .seconds(3)) async throws -> Data {
-        var last: Error = URLError(.badServerResponse)
+                    pause: Duration = .seconds(3), patience: Duration = .seconds(4)) async throws -> Data {
         for round in 0..<rounds {
             if round > 0 { try await Task.sleep(for: pause) }
-            for server in servers {
-                try Task.checkCancellation()
-                var request = URLRequest(url: server, timeoutInterval: 45)
-                request.httpMethod = "POST"
-                request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-                request.setValue("SkiApex iOS app", forHTTPHeaderField: "User-Agent")
-                let encoded = query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
-                request.httpBody = Data(("data=" + encoded).utf8)
-                do {
-                    let (data, response) = try await URLSession.shared.data(for: request)
-                    guard (response as? HTTPURLResponse)?.statusCode == 200, usable(data) else { throw URLError(.badServerResponse) }
-                    return data
-                } catch let error as URLError where error.code == .cancelled {
-                    throw error
-                } catch {
-                    last = error
+            try Task.checkCancellation()
+            if let data = await first(query, among: servers, patience: patience) { return data }
+        }
+        try Task.checkCancellation()
+        throw URLError(.badServerResponse)
+    }
+
+    /// The first good answer among the servers. They are asked in turn, but a slow one is not
+    /// waited for: after `patience` the next is asked as well, and whichever answers first with
+    /// data is taken. On 8/12 three servers out of four were broken and the fourth took 27
+    /// seconds: asked one after the other, a day could wait minutes for its pistes.
+    static func first(_ query: String, among servers: [URL], patience: Duration) async -> Data? {
+        enum Event {
+            case answer(Data?)
+            case waited
+        }
+        return await withTaskGroup(of: Event.self, returning: Data?.self) { group in
+            var next = 0
+            var asking = 0
+            func askNext(_ group: inout TaskGroup<Event>) {
+                guard next < servers.count, !Task.isCancelled else { return }
+                let server = servers[next]
+                next += 1
+                asking += 1
+                group.addTask { .answer(await answer(to: query, from: server)) }
+                if next < servers.count {
+                    group.addTask {
+                        try? await Task.sleep(for: patience)
+                        return .waited
+                    }
                 }
             }
+            askNext(&group)
+            while let event = await group.next() {
+                switch event {
+                case .answer(let data?):
+                    group.cancelAll()
+                    return data
+                case .answer(nil):
+                    asking -= 1
+                    askNext(&group)
+                    if asking == 0 {
+                        group.cancelAll()
+                        return nil
+                    }
+                case .waited:
+                    askNext(&group)
+                }
+            }
+            return nil
         }
-        throw last
+    }
+
+    /// What one server answers, when it is data.
+    static func answer(to query: String, from server: URL) async -> Data? {
+        var request = URLRequest(url: server, timeoutInterval: 45)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.setValue("SkiApex iOS app", forHTTPHeaderField: "User-Agent")
+        let encoded = query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        request.httpBody = Data(("data=" + encoded).utf8)
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200, usable(data) else { return nil }
+        return data
     }
 
     /// An answer of Overpass with data in it: JSON with its list of elements, and no error in

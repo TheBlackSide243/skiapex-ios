@@ -36,6 +36,8 @@ struct DayDetailView: View {
     @State private var canAskPhotos = DayPhotos.canAsk
     @State private var error: String?
     @State private var busy = false
+    /// The internet was asked about this day, and answered or gave up.
+    @State private var lookedUp = false
     /// Everything that happened, or the runs alone.
     @State private var everything = Demo.screen == "timeline"
 
@@ -95,7 +97,7 @@ struct DayDetailView: View {
         }
         .task(id: id) {
             load()
-            await library.enrich(id)
+            lookUp()
         }
         .onChange(of: library.saves) { _, _ in load() }
         .alert("Nome della giornata", isPresented: $renaming) {
@@ -103,18 +105,18 @@ struct DayDetailView: View {
             Button("Salva") { library.rename(id, to: newName) }
             Button("Annulla", role: .cancel) {}
         }
-        .confirmationDialog("Eliminare questa giornata?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Elimina", role: .destructive) {
-                // What was told of it to who skis there goes with it.
-                if let day, day.told == true {
-                    let summary = day.summary
-                    Task { await social.untell(summary) }
+        .sheet(isPresented: $confirmDelete) {
+            if let day {
+                DeleteDaySheet(day: day.summary) {
+                    // What was told of it to who skis there goes with it.
+                    if day.told == true {
+                        let summary = day.summary
+                        Task { await social.untell(summary) }
+                    }
+                    library.delete(id)
+                    dismiss()
                 }
-                library.delete(id)
-                dismiss()
             }
-        } message: {
-            Text("Non si può annullare.")
         }
         .navigationDestination(item: $run) { seg in
             if let day { RunDetailView(day: day, run: seg) }
@@ -132,6 +134,16 @@ struct DayDetailView: View {
             if let day { FilmSheet(day: day) }
         }
         .fullScreenCover(item: $viewing) { PhotoViewer(asset: $0.asset) }
+    }
+
+    /// The town, the pistes and the weather of the day, asked for apart from this page: on a
+    /// slow day the answer takes half a minute, and leaving the page threw it away.
+    private func lookUp(again: Bool = false) {
+        lookedUp = false
+        Task {
+            await library.enrich(id, again: again)
+            lookedUp = true
+        }
     }
 
     private func load() {
@@ -153,6 +165,7 @@ struct DayDetailView: View {
         case "share", "story": sharing = true
         case "film": filming = true
         case "effort": showingEffort = true
+        case "delete": confirmDelete = true
         default: break
         }
     }
@@ -175,6 +188,18 @@ struct DayDetailView: View {
                 PlaceMap(tracks: tracks)
                     .frame(height: 300)
                     .id(tracks.count)
+            }
+            if day.needsMap, !day.points.isEmpty, UserDefaults.standard.object(forKey: Prefs.online) as? Bool ?? true {
+                if library.looking.contains(id) {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Cerco i nomi e i colori delle piste…").font(.caption).foregroundStyle(Theme.sub)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else if lookedUp {
+                    Button { lookUp(again: true) } label: { Label("Piste non trovate: cerca di nuovo", systemImage: "arrow.clockwise") }
+                        .buttonStyle(SecondaryButtonStyle())
+                }
             }
 
             VStack(alignment: .leading, spacing: 8) {
