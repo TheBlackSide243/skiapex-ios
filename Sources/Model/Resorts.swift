@@ -52,13 +52,19 @@ enum Resorts {
     // MARK: Around a place
 
     static func near(lat: Double, lon: Double, radius: Double = 100_000) async throws -> [Resort] {
-        let around = String(format: "around:%.0f,%.4f,%.4f", radius, lat, lon)
-        let query = """
+        try parseOverpass(try await Pistes.ask(query(lat: lat, lon: lon, radius: radius)), lat: lat, lon: lon)
+    }
+
+    /// The question for the ski areas around a place: from the nearest tenth of a degree, and
+    /// as much farther as that can be from the place, so that who is in the same valley asks
+    /// the same question, word for word (see `Pistes.box`).
+    static func query(lat: Double, lon: Double, radius: Double) -> String {
+        let around = String(format: "around:%.0f,%.1f,%.1f", radius + 8000, (lat * 10).rounded() / 10 + 0.0, (lon * 10).rounded() / 10 + 0.0)
+        return """
         [out:json][timeout:30];
         (nwr["landuse"="winter_sports"]["name"](\(around));relation["site"="piste"]["name"](\(around)););
         out tags center 120;
         """
-        return try parseOverpass(try await Pistes.ask(query), lat: lat, lon: lon)
     }
 
     /// The ski areas of an Overpass answer, nearest first, each name once.

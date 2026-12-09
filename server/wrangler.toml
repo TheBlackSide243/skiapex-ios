@@ -12,10 +12,19 @@ routes = [{ pattern = "skiapex.tbsgaming.win", custom_domain = true }]
 name = "ACCOUNTS"
 class_name = "Accounts"
 
+# The pistes of OpenStreetMap with a copy kept: what the app asks at /osm/interpreter.
+[[durable_objects.bindings]]
+name = "MAPS"
+class_name = "Maps"
+
 # A SQLite-backed object, the kind the Workers free plan has.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Accounts"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Maps"]
 
 [observability]
 enabled = true

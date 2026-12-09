@@ -343,7 +343,7 @@ private struct IntegrationsPage: View {
                     Text("Nomi delle piste e meteo").font(.subheadline).foregroundStyle(Theme.text)
                 }
                 .tint(Theme.accent)
-                Words("Quando apri una giornata, Ski Apex chiede a OpenStreetMap i nomi delle piste e degli impianti della zona e a Open-Meteo il meteo di quel giorno. Viene inviata solo la zona della giornata, senza account e senza il tuo nome. Spento, non esce niente dall'iPhone.", small: true)
+                Words("Quando apri una giornata, Ski Apex chiede a OpenStreetMap i nomi delle piste e degli impianti della zona, attraverso il server di Ski Apex che tiene una copia della mappa, e a Open-Meteo il meteo di quel giorno. Viene inviata solo la zona della giornata, senza account e senza il tuo nome. Spento, non esce niente dall'iPhone.", small: true)
             }
             if HealthSync.available {
                 Panel("Salute") {
@@ -606,7 +606,7 @@ private struct PrivacyPage: View {
                 Words("Le giornate, con le tracce e i posti, restano sul tuo iPhone, e nel tuo iCloud se accendi la copia. Nessuno le vede se non le condividi tu.")
             }
             Panel("Quello che esce") {
-                Words("Nomi delle piste e meteo: la zona della giornata, a OpenStreetMap e Open-Meteo, senza il tuo nome. Si spegne da Integrazioni.")
+                Words("Nomi delle piste e meteo: la zona della giornata, a OpenStreetMap (attraverso il server di Ski Apex, che tiene una copia della mappa e non di chi la chiede) e a Open-Meteo, senza il tuo nome. Si spegne da Integrazioni.")
                 Words("Mappa invernale: i riquadri della zona che guardi, chiesti come quote a un archivio pubblico (AWS Open Data), senza il tuo nome. Si spegne con lo stesso interruttore, e resta la mappa di Apple.")
                 Words("Amici: il nome, la foto se la metti, i totali della stagione e le medaglie che hai vinto. Se accedi con Apple o Google, al server arriva solo un identificativo: niente email.")
                 Words("Battito: resta nella giornata, sul tuo iPhone (e nel tuo iCloud se accendi la copia). Agli amici e al server non arriva.")

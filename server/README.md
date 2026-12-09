@@ -1,7 +1,8 @@
 # Ski Apex server
 
-Accounts, friends and the leaderboards among friends, for the **Amici** tab of the app. A Cloudflare
-Worker with one Durable Object (SQLite-backed: it runs on the free plan).
+Accounts, friends and the leaderboards among friends, for the **Amici** tab of the app, and the
+pistes of OpenStreetMap with a copy kept. A Cloudflare Worker with two Durable Objects (SQLite-backed:
+it runs on the free plan).
 
 ## What it keeps
 
@@ -14,6 +15,28 @@ It never receives the tracks or the places of the days. A position shared live (
 the app, sent only while a day is recorded) is held **in memory only**: the last one, never written to
 storage, forgotten ten minutes after its last update or as soon as the app takes it back. Deleting the
 account from the app deletes all of it.
+
+## The pistes, with a copy kept
+
+The app asks OpenStreetMap for the pistes, the lifts, the ski areas and the huts of a place through
+the public Overpass servers, which are often full or broken. So it asks here first, at
+`POST /osm/interpreter` (the question as Overpass takes it, `data=<query>`; no account):
+
+- a question already answered is given from the copy, at once;
+- a new one is asked to the public servers (in turn; when one fails or takes more than four seconds
+  the next is asked as well) and what they say is kept. The asking goes on when the phone has left,
+  so the next time the answer is here;
+- a copy is good for a week. Older, it is still given, and renewed meanwhile: with every public
+  server down, a place asked about once still has its pistes. "Nothing here" is believed for six
+  hours only;
+- anything that is not one of the questions of the app (pistes, lifts, ski areas, huts and places to
+  eat, around one place) is refused: this is not an Overpass server for whoever passes by. One
+  address may send forty new questions an hour.
+
+Kept are the question, as its hash, and the answer: map data. Not who asked, not when they were
+there, no address. The answer says where it came from in `X-Copy`: `new`, `kept` or `old`. The
+copies nobody asked for in 200 days are deleted. When this server does not answer, the app asks the
+public ones itself, as before.
 
 ## API
 

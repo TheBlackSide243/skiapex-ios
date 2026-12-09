@@ -37,9 +37,16 @@ struct Terrain {
     /// Half the side of the square asked for, in degrees of latitude: about 5.5 km.
     static let reach = 0.05
 
+    /// The question for the square around a place. It is the square around the nearest corner
+    /// of a grid of two hundredths of a degree, as much wider: it holds the square around the
+    /// place itself, and who is within a kilometer or two asks the same question, word for
+    /// word (see `Pistes.box`).
     static func query(lat: Double, lon: Double) -> String {
-        let dLon = reach / max(0.3, cos(lat * .pi / 180))
-        let box = String(format: "%.5f,%.5f,%.5f,%.5f", lat - reach, lon - dLon, lat + reach, lon + dLon)
+        let step = 0.02
+        let midLat = (lat / step).rounded() * step, midLon = (lon / step).rounded() * step
+        let dLat = reach + step / 2
+        let dLon = reach / max(0.3, cos(midLat * .pi / 180)) + step / 2
+        let box = Pistes.box(minLat: midLat - dLat, minLon: midLon - dLon, maxLat: midLat + dLat, maxLon: midLon + dLon, step: 0.01)
         return """
         [out:json][timeout:40];
         (way["piste:type"="downhill"](\(box));way["aerialway"](\(box)););

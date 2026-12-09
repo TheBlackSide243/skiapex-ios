@@ -114,21 +114,41 @@ struct ResortMap {
 /// The names of the pistes and of the lifts of a day, from OpenStreetMap (Overpass API): each run
 /// takes the name of the piste its points are closest to, each lift the name of its line.
 enum Pistes {
-    /// The public Overpass servers, asked in turn. Often one of them is full or broken: on 6/12
-    /// the first said "at capacity", the second answered every question with an error page.
+    /// The server of Ski Apex (see server/): it asks the public ones and keeps a copy of what
+    /// they say, so a place asked about once is answered at once, also when they are down.
+    /// `-server <url>` for a server of one's own, as for the accounts.
+    static let own: URL = {
+        let args = ProcessInfo.processInfo.arguments
+        let custom = args.firstIndex(of: "-server").flatMap { $0 + 1 < args.count ? URL(string: args[$0 + 1]) : nil }
+        return (custom ?? URL(string: "https://skiapex.tbsgaming.win")!).appendingPathComponent("osm/interpreter")
+    }()
+
+    /// Who is asked, in turn: the server of Ski Apex, then the public Overpass servers. Often
+    /// one of those is full or broken: on 6/12 the first said "at capacity", the second answered
+    /// every question with an error page.
     static let servers = [
+        own,
         URL(string: "https://overpass-api.de/api/interpreter")!,
         URL(string: "https://overpass.private.coffee/api/interpreter")!,
         URL(string: "https://maps.mail.ru/osm/tools/overpass/api/interpreter")!,
         URL(string: "https://overpass.kumi.systems/api/interpreter")!,
     ]
 
+    /// A box as Overpass wants it, widened to the lines of a grid of `step` degrees. Two days
+    /// in the same place ask the same question, word for word: the server of Ski Apex, which
+    /// keeps a copy of the answers, has that one already.
+    static func box(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double, step: Double = 0.02) -> String {
+        func down(_ x: Double) -> Double { (x / step + 1e-6).rounded(.down) * step + 0.0 }
+        func up(_ x: Double) -> Double { (x / step - 1e-6).rounded(.up) * step + 0.0 }
+        return String(format: "%.2f,%.2f,%.2f,%.2f", down(minLat), down(minLon), up(maxLat), up(maxLon))
+    }
+
     /// The Overpass question for the box around the points, with 300 m to spare.
     static func query(for points: [TrackPoint]) -> String? {
         guard let minLat = points.map(\.lat).min(), let maxLat = points.map(\.lat).max(),
               let minLon = points.map(\.lon).min(), let maxLon = points.map(\.lon).max() else { return nil }
         let pad = 0.003
-        let box = String(format: "%.5f,%.5f,%.5f,%.5f", minLat - pad, minLon - pad * 1.4, maxLat + pad, maxLon + pad * 1.4)
+        let box = Pistes.box(minLat: minLat - pad, minLon: minLon - pad * 1.4, maxLat: maxLat + pad, maxLon: maxLon + pad * 1.4)
         return """
         [out:json][timeout:30];
         (way["piste:type"="downhill"](\(box));way["aerialway"](\(box)););
