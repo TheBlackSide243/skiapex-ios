@@ -1,9 +1,9 @@
-Ski Apex 0.13.0
+Ski Apex 0.13.1
+- Pistes when the OpenStreetMap servers do not answer too: the app asks the Ski Apex server first, which keeps a copy of the map of the places already asked about and answers at once. When it has none, it asks for it and keeps it for the next time.
 - Deleting a day is harder: the button has to be held, and the day stays 30 days in Recently deleted, at the bottom of Days, where you can restore it.
 - The map downloads by itself: when you start a day the app reads where you are and keeps the pistes, lifts and huts of that place on the iPhone, for when there is no signal too. Turn it off in Settings, Downloaded maps.
 - Pistes found by themselves: the names and colors of the pistes arrive as soon as you end the day or open the app again, without opening the day and waiting. When a server is slow the app asks another one at once; the day shows that it is looking, and Look again when it finds none.
 - Fixed: on short screens the buttons on the right covered the + of Days; a temperature could read -0; the map behind stayed off to one side after opening or closing the iPhone.
-- Fixed: Around you stayed on Looking for pistes and lifts, and days had no piste names or colours, when the OpenStreetMap servers were full. Now the app tries other servers and tries again; days left with no pistes look them up again when you open them.
 - An invitation link that does not expire: it stays good until you change it, so you can put it in a story or a message without it going dead after a week. To close it: Friends, Change the link.
 - Fixed: the invitation link did not add the friend, and the code had to be typed by hand. Now opening the link and pressing Open in Ski Apex is enough, even when you make the account afterwards.
 - Go on on the Watch: the Watch records the day and your heart rate, and Record on the iPhone stays, with speed, heart rate and track almost live for as long as you keep it open.
@@ -11,7 +11,7 @@ Ski Apex 0.13.0
 - Where you worked hardest: every day has an Effort panel and a page with the colored map and the hardest moments; in Statistics the effort of the season.
 - Medals: seven per season, bronze, silver and gold. In your profile, in Statistics and in your friends' profiles.
 - Presentation: at first launch four pages to turn on live friends, the challenge on the pistes, meeting points, iCloud and notifications. See it again from Settings, Help and trial.
-To test: delete a day and restore it from Recently deleted; end a day and see the colors of the pistes arrive without opening it.
+To test: open the map of a place you have never been to and open it again, the second time it must come at once; delete a day and restore it from Recently deleted.
 - The Watch on the iPhone too: when the Watch records by itself, Record on the iPhone shows its numbers and the track.
 - GPS rate: in Settings, Recording, a point every 1, 2 or 5 seconds.
 - Fixed: the map that now and then went blank while recording.

@@ -23,6 +23,10 @@
 // keeps the tokens Apple gives the iPhones of an account, a few for each, until the account signs
 // out there. They are sent through Apple (APNs) only when the secrets APNS_KEY, APNS_KEY_ID and
 // APNS_TEAM_ID are set: without them nothing is sent and the app says so itself when it asks.
+//
+// It also answers the questions the app asks OpenStreetMap about the pistes, the lifts and the
+// huts of a place (see `Maps`, at the bottom): it asks the public servers and keeps a copy of
+// what they say, for when they are full or broken. Of who asked nothing is kept.
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const USERNAME = /^[A-Za-z0-9_.-]{3,20}$/;
@@ -72,6 +76,32 @@ const APPLE_AUDIENCES = ['win.shadowbyte.skiapex', 'com.local.skiapex'];
 const APNS_HOST = 'https://api.push.apple.com';
 const APNS_TOPIC = 'win.shadowbyte.skiapex';
 const MAX_DEVICES = 4;
+// The public Overpass servers, asked in turn: the ones the app asks by itself when this one fails.
+const OSM_SERVERS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
+// A slow server is not waited for: after this long the next is asked as well.
+const OSM_PATIENCE = 4000;
+const OSM_TIMEOUT = 45000;
+// A copy is good for a week; older, it is still given while a new one is asked for. "Nothing
+// here" is believed for six hours only: it may have been a server on a bad day.
+const OSM_FRESH = 7 * 24 * 3600 * 1000;
+const OSM_EMPTY = 6 * 3600 * 1000;
+// A copy is kept in pieces of a megabyte, and not at all beyond six.
+const OSM_PIECE = 1024 * 1024;
+const OSM_MAX_BYTES = 6 * OSM_PIECE;
+// The copies nobody asked for in 200 days go, and the oldest beyond this many.
+const OSM_MAX_COPIES = 1500;
+const OSM_KEEP = 200 * 24 * 3600 * 1000;
+// The questions one address may have asked to the public servers within an hour.
+const OSM_ASKS_PER_HOUR = 40;
+// A box may be this many degrees tall and wide, a circle this many meters around.
+const OSM_MAX_LAT = 0.6;
+const OSM_MAX_LON = 1.2;
+const OSM_MAX_AROUND = 120000;
 
 export default {
   async fetch(request, env) {
@@ -83,6 +113,7 @@ export default {
       // A link pasted with the full stop or the bracket that came after it still opens.
       if (invite) return await invitePage(invite[1].toUpperCase().replace(/[^A-Z0-9]+$/, ''), request, env);
       if (path.startsWith('/v1/')) return await accounts(env).fetch(request);
+      if (path === '/osm/interpreter' && env.MAPS) return await maps(env).fetch(request);
       return json({ error: 'not found' }, 404);
     } catch (e) {
       console.error(e);
@@ -92,6 +123,7 @@ export default {
 };
 
 const accounts = env => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('accounts'));
+const maps = env => env.MAPS.get(env.MAPS.idFromName('maps'));
 
 /// Every account, its friends and the seasons it shares.
 export class Accounts {
@@ -1126,4 +1158,244 @@ function list(value) {
 
 function base64url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// MARK: The pistes of OpenStreetMap, with a copy kept
+
+const OSM_NUMBER = '-?\\d{1,3}(?:\\.\\d{1,6})?';
+const OSM_BOX = `${OSM_NUMBER},${OSM_NUMBER},${OSM_NUMBER},${OSM_NUMBER}`;
+const OSM_AROUND = `around:\\d{1,6},${OSM_NUMBER},${OSM_NUMBER}`;
+const OSM_TAG = '\\["(?:piste:type|aerialway|site|landuse|tourism|amenity|name)"(?:="[a-z_]{1,30}"|~"\\^\\([a-z_|]{1,80}\\)\\$")?\\]';
+const OSM_LINE = `(?:way|node|relation|nwr)(?:${OSM_TAG}){1,3}\\((?:${OSM_BOX}|${OSM_AROUND})\\);`;
+const OSM_PART = `\\((?:${OSM_LINE}){1,4}\\);out(?:tags)?(?:geom|center)(?:\\d{1,4})?;`;
+const OSM_QUESTION = new RegExp(`^\\[out:json\\]\\[timeout:\\d{1,2}\\];(?:${OSM_PART}){1,3}$`);
+const OSM_PLACE = new RegExp(`\\((?:(${OSM_NUMBER}),(${OSM_NUMBER}),(${OSM_NUMBER}),(${OSM_NUMBER})|around:(\\d{1,6}),(${OSM_NUMBER}),(${OSM_NUMBER}))\\)`, 'g');
+
+/// A question of the app about the pistes of a place, without its spaces; null for anything
+/// else. This is not an Overpass server for whoever passes by: only pistes, lifts, ski areas,
+/// huts and places to eat, and only around one place.
+export function mapQuestion(query) {
+  if (typeof query !== 'string' || query.length > 2000) return null;
+  const asked = query.replace(/\s+/g, '');
+  if (!OSM_QUESTION.test(asked)) return null;
+  for (const place of asked.matchAll(OSM_PLACE)) {
+    if (place[5] !== undefined) {
+      const lat = Number(place[6]), lon = Number(place[7]);
+      if (Number(place[5]) > OSM_MAX_AROUND || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    } else {
+      const [south, west, north, east] = place.slice(1, 5).map(Number);
+      if (!(south < north && west < east) || Math.abs(south) > 90 || Math.abs(north) > 90 || Math.abs(west) > 180 || Math.abs(east) > 180) return null;
+      if (north - south > OSM_MAX_LAT || east - west > OSM_MAX_LON) return null;
+    }
+  }
+  return asked;
+}
+
+/// What an answer of Overpass is: null when it is not data (the error page of a broken server,
+/// a question that ran out of time, half an answer), else whether it has anything in it. A long
+/// one is judged by its two ends, not to read megabytes twice.
+export function mapAnswer(bytes) {
+  if (!bytes || bytes.length < 20) return null;
+  const text = new TextDecoder();
+  if (bytes.length <= 256 * 1024) {
+    try {
+      const root = JSON.parse(text.decode(bytes));
+      if (!root || !Array.isArray(root.elements)) return null;
+      if (typeof root.remark === 'string' && /error/i.test(root.remark)) return null;
+      return { empty: root.elements.length === 0 };
+    } catch {
+      return null;
+    }
+  }
+  const head = text.decode(bytes.subarray(0, 2000));
+  const tail = text.decode(bytes.subarray(bytes.length - 2000));
+  if (!head.trimStart().startsWith('{') || !/"elements"\s*:\s*\[/.test(head) || !tail.trimEnd().endsWith('}')) return null;
+  const failed = /"remark"\s*:\s*"[^"]*error/i;
+  if (failed.test(head) || failed.test(tail)) return null;
+  return { empty: false };
+}
+
+/// The first good answer among the servers: asked in turn, but when one fails or is slow the
+/// next is asked as well, and whichever answers first with data is taken.
+function firstAnswer(servers, patience, ask) {
+  return new Promise(resolve => {
+    const stops = [];
+    let next = 0, asking = 0, done = false, timer;
+    const finish = found => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      for (const stop of stops) stop.abort();
+      resolve(found);
+    };
+    const askNext = () => {
+      if (done || next >= servers.length) return;
+      const server = servers[next++];
+      const stop = new AbortController();
+      stops.push(stop);
+      asking++;
+      clearTimeout(timer);
+      if (next < servers.length) timer = setTimeout(askNext, patience);
+      ask(server, stop).catch(() => null).then(found => {
+        asking--;
+        if (found) finish(found);
+        else if (next < servers.length) askNext();
+        else if (asking === 0) finish(null);
+      });
+    };
+    if (servers.length) askNext();
+    else finish(null);
+  });
+}
+
+/// The pistes as OpenStreetMap has them, with a copy kept: the app asks here first. A question
+/// already answered is given from the copy; a new one is asked to the public servers and what
+/// they say is kept. Kept are the question, as its hash, and the answer: not who asked, not when
+/// they were there. The public servers see this server, not the phone.
+export class Maps {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env || {};
+    this.servers = OSM_SERVERS;
+    this.patience = OSM_PATIENCE;
+    this.timeout = OSM_TIMEOUT;
+    this.now = () => Date.now();
+    // The questions on their way to the public servers, each once; who asked how many, in
+    // memory only; how many copies were made since the object woke up.
+    this.asking = new Map();
+    this.asks = new Map();
+    this.made = 0;
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname !== '/osm/interpreter' || request.method !== 'POST') return json({ error: 'not found' }, 404);
+    const form = await request.text().catch(() => '');
+    if (form.length > 8000) return json({ error: 'too long' }, 413);
+    const query = new URLSearchParams(form).get('data');
+    const asked = mapQuestion(query);
+    if (!asked) return json({ error: 'not a map question' }, 400);
+    const key = await sha256(asked);
+    const ip = request.headers.get('CF-Connecting-IP') || '';
+    const now = this.now();
+    const copy = await this.read(key);
+    if (copy) {
+      if (now - copy.about.used > 24 * 3600 * 1000) await this.state.storage.put('osmi:' + key, { ...copy.about, used: now });
+      if (now - copy.about.at < (copy.about.empty ? OSM_EMPTY : OSM_FRESH)) return mapData(copy.bytes, 'kept', copy.about.at);
+      if (!copy.about.empty) {
+        // Old, but better than waiting: it is given now, and a new one asked for meanwhile.
+        if (this.mayAsk(key, ip)) this.ask(key, query).catch(() => null);
+        return mapData(copy.bytes, 'old', copy.about.at);
+      }
+    }
+    if (!this.mayAsk(key, ip)) return json({ error: 'too many questions' }, 429);
+    const bytes = await this.ask(key, query);
+    return bytes ? mapData(bytes, 'new', now) : json({ error: 'no answer' }, 502);
+  }
+
+  /// Whether this address may send one more question to the public servers; one already on
+  /// its way costs nothing.
+  mayAsk(key, ip) {
+    if (this.asking.has(key)) return true;
+    const now = this.now();
+    if (this.asks.size > 5000) this.asks.clear();
+    const recent = (this.asks.get(ip) || []).filter(t => now - t < 3600 * 1000);
+    if (recent.length >= OSM_ASKS_PER_HOUR) return false;
+    this.asks.set(ip, [...recent, now]);
+    return true;
+  }
+
+  /// Asks the public servers and keeps what they say. It goes on when who asked has left.
+  ask(key, query) {
+    let going = this.asking.get(key);
+    if (!going) {
+      going = firstAnswer(this.servers, this.patience, (server, stop) => this.answer(server, query, stop))
+        .then(async found => {
+          if (!found) return null;
+          try {
+            await this.keep(key, found.bytes, found.empty);
+          } catch (e) {
+            console.error(e);
+          }
+          return found.bytes;
+        })
+        .finally(() => this.asking.delete(key));
+      this.asking.set(key, going);
+      if (this.state.waitUntil) this.state.waitUntil(going);
+    }
+    return going;
+  }
+
+  /// What one public server says, when it is data.
+  async answer(server, query, stop) {
+    const late = setTimeout(() => stop.abort(), this.timeout);
+    try {
+      const res = await fetch(server, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8', 'User-Agent': 'SkiApex server' },
+        body: 'data=' + encodeURIComponent(query),
+        signal: stop.signal,
+      });
+      if (res.status !== 200) return null;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      const what = mapAnswer(bytes);
+      return what ? { bytes, empty: what.empty } : null;
+    } finally {
+      clearTimeout(late);
+    }
+  }
+
+  /// The copy of an answer, put back together; null when there is none, or a piece is missing.
+  async read(key) {
+    const about = await this.state.storage.get('osmi:' + key);
+    if (!about) return null;
+    const bytes = new Uint8Array(about.bytes);
+    let at = 0;
+    for (let i = 0; i < about.pieces; i++) {
+      const piece = await this.state.storage.get(`osmd:${key}:${about.at}:${i}`);
+      if (!piece || at + piece.length > bytes.length) return null;
+      bytes.set(piece, at);
+      at += piece.length;
+    }
+    return at === bytes.length ? { about, bytes } : null;
+  }
+
+  /// Keeps an answer: its pieces first, then what says they are there, then the old ones go.
+  async keep(key, bytes, empty) {
+    if (bytes.length > OSM_MAX_BYTES) return;
+    const storage = this.state.storage;
+    const before = await storage.get('osmi:' + key);
+    const now = this.now();
+    const at = before && before.at >= now ? before.at + 1 : now;
+    const pieces = Math.max(1, Math.ceil(bytes.length / OSM_PIECE));
+    for (let i = 0; i < pieces; i++) await storage.put(`osmd:${key}:${at}:${i}`, bytes.slice(i * OSM_PIECE, (i + 1) * OSM_PIECE));
+    await storage.put('osmi:' + key, { at, used: now, bytes: bytes.length, pieces, empty });
+    if (before) await storage.delete(Array.from({ length: before.pieces }, (_, i) => `osmd:${key}:${before.at}:${i}`));
+    else if (this.made++ % 25 === 0) await this.tidy(now);
+  }
+
+  /// The copies nobody asked for in a long time go, and the least asked for beyond the most kept.
+  async tidy(now) {
+    const storage = this.state.storage;
+    const all = [...(await storage.list({ prefix: 'osmi:' }))].map(([name, about]) => ({ key: name.slice(5), ...about }));
+    all.sort((a, b) => a.used - b.used);
+    const over = Math.max(0, all.length - OSM_MAX_COPIES);
+    for (const [i, copy] of all.entries()) {
+      if (i >= over && now - copy.used <= OSM_KEEP) continue;
+      await storage.delete(['osmi:' + copy.key, ...Array.from({ length: copy.pieces }, (_, n) => `osmd:${copy.key}:${copy.at}:${n}`)]);
+    }
+  }
+}
+
+/// An answer of OpenStreetMap as the app expects it, with where it came from: `new` from a
+/// public server just now, `kept` from the copy, `old` from a copy past its week.
+function mapData(bytes, copy, at) {
+  return new Response(bytes, {
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'X-Copy': copy,
+      'X-Copy-Date': new Date(at).toISOString(),
+    },
+  });
 }

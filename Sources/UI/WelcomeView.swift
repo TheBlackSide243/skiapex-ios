@@ -197,7 +197,7 @@ struct WelcomeView: View {
             symbol("sparkles")
             title("Ancora due cose", "Poi si scia.")
             WelcomeSwitch(symbol: "signpost.right.fill", title: "Nomi delle piste e meteo",
-                          detail: "L'app chiede a OpenStreetMap e a Open-Meteo le piste e il meteo della zona di una giornata. Senza account e senza il tuo nome.",
+                          detail: "L'app chiede a OpenStreetMap, attraverso il server di Ski Apex, e a Open-Meteo le piste e il meteo della zona di una giornata. Senza account e senza il tuo nome.",
                           isOn: $online)
             WelcomeSwitch(symbol: "icloud.fill", title: "Copia le giornate su iCloud",
                           detail: "Per ritrovarle se cambi iPhone. Dove iCloud è disponibile: con l'app di TestFlight.",

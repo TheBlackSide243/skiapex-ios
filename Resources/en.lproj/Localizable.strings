@@ -189,7 +189,7 @@
 "Le nuove giornate vengono salvate così. Puoi cambiarlo per ogni giornata dal suo menu." = "New days are saved as this. You can change it for each day from its menu.";
 "Internet" = "Internet";
 "Nomi delle piste e meteo" = "Piste names and weather";
-"Quando apri una giornata, Ski Apex chiede a OpenStreetMap i nomi delle piste e degli impianti della zona e a Open-Meteo il meteo di quel giorno. Viene inviata solo la zona della giornata, senza account e senza il tuo nome. Spento, non esce niente dall'iPhone." = "When you open a day, Ski Apex asks OpenStreetMap for the names of the pistes and lifts of the area and Open-Meteo for the weather of that day. Only the area of the day is sent, with no account and without your name. When off, nothing leaves the iPhone.";
+"Quando apri una giornata, Ski Apex chiede a OpenStreetMap i nomi delle piste e degli impianti della zona, attraverso il server di Ski Apex che tiene una copia della mappa, e a Open-Meteo il meteo di quel giorno. Viene inviata solo la zona della giornata, senza account e senza il tuo nome. Spento, non esce niente dall'iPhone." = "When you open a day, Ski Apex asks OpenStreetMap for the names of the pistes and lifts of the area, through the Ski Apex server which keeps a copy of the map, and Open-Meteo for the weather of that day. Only the area of the day is sent, with no account and without your name. When off, nothing leaves the iPhone.";
 "Nomi di piste e impianti: © i contributori di OpenStreetMap (ODbL). Meteo: Open-Meteo.com." = "Piste and lift names: © OpenStreetMap contributors (ODbL). Weather: Open-Meteo.com.";
 
 /* Siri, photos, Health, backup */
@@ -464,7 +464,7 @@
 "Quello che esce" = "What leaves it";
 "Mai" = "Never";
 "Le giornate, con le tracce e i posti, restano sul tuo iPhone. Nessuno le vede se non le condividi tu." = "The days, with their tracks and places, stay on your iPhone. Nobody sees them unless you share them.";
-"Nomi delle piste e meteo: la zona della giornata, a OpenStreetMap e Open-Meteo, senza il tuo nome. Si spegne da Integrazioni." = "Names of the pistes and weather: the area of the day, to OpenStreetMap and Open-Meteo, without your name. Turned off from Integrations.";
+"Nomi delle piste e meteo: la zona della giornata, a OpenStreetMap (attraverso il server di Ski Apex, che tiene una copia della mappa e non di chi la chiede) e a Open-Meteo, senza il tuo nome. Si spegne da Integrazioni." = "Names of the pistes and weather: the area of the day, to OpenStreetMap (through the Ski Apex server, which keeps a copy of the map and not of who asks for it) and to Open-Meteo, without your name. Turned off from Integrations.";
 "Amici: il nome, la foto se la metti e i totali della stagione. Se accedi con Apple o Google, al server arriva solo un identificativo: niente email." = "Friends: your name, your picture if you set one and the totals of the season. If you sign in with Apple or Google, the server gets only an identifier: no email.";
 "Posizione in diretta: solo se la accendi e solo mentre registri. Il server tiene l'ultima, non la salva e la dimentica dopo dieci minuti." = "Live position: only if you turn it on and only while you record. The server holds the last one, does not store it and forgets it after ten minutes.";
 "Bluetooth: solo se lo accendi. Passa un codice che cambia ogni giorno, non la posizione." = "Bluetooth: only if you turn it on. A code that changes every day is exchanged, not your position.";
@@ -982,7 +982,7 @@
 "Ricevi i \"troviamoci qui\" degli amici che sciano nella tua zona: per questo l'app dice al server in che zona sei, al chilometro." = "Get the \"let's meet here\" of the friends skiing in your area: for that the app tells the server which area you are in, to the kilometer.";
 "Ancora due cose" = "Two more things";
 "Poi si scia." = "Then off to ski.";
-"L'app chiede a OpenStreetMap e a Open-Meteo le piste e il meteo della zona di una giornata. Senza account e senza il tuo nome." = "The app asks OpenStreetMap and Open-Meteo for the pistes and the weather of the area of a day. With no account and without your name.";
+"L'app chiede a OpenStreetMap, attraverso il server di Ski Apex, e a Open-Meteo le piste e il meteo della zona di una giornata. Senza account e senza il tuo nome." = "The app asks OpenStreetMap, through the Ski Apex server, and Open-Meteo for the pistes and the weather of the area of a day. With no account and without your name.";
 "Per ritrovarle se cambi iPhone. Dove iCloud è disponibile: con l'app di TestFlight." = "To find them again if you change iPhone. Where iCloud is available: with the TestFlight app.";
 "Consenti le notifiche" = "Allow notifications";
 "Per l'amico vicino, gli inviti a un punto d'incontro e le nuove amicizie. Le medaglie e i trofei li trovi in Giornate → Statistiche e nel tuo profilo." = "For a friend nearby, the invitations to a meeting point and new friends. Medals and trophies are in Days → Statistics and on your profile.";
