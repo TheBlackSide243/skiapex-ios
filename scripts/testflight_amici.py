@@ -74,6 +74,46 @@ def patient(method, path, body, what, tries=40, pause=30):
     return status, data
 
 
+def describe(build_id):
+    """What App Store Connect says of a build, for the log: nothing here is secret."""
+    status, data = call("GET", f"builds/{build_id}?include=buildBetaDetail,betaGroups&fields[betaGroups]=name")
+    if status >= 300:
+        print(f"The build as App Store Connect has it: {status}", "; ".join(e.get("detail", "") for e in data.get("errors", [])))
+        return
+    a = data["data"]["attributes"]
+    print("The build as App Store Connect has it:", ", ".join(
+        f"{k}={a.get(k)}" for k in ("version", "processingState", "expired", "usesNonExemptEncryption", "uploadedDate")), flush=True)
+    for item in data.get("included", []):
+        if item["type"] == "buildBetaDetails":
+            b = item["attributes"]
+            print("  for testers:", ", ".join(f"{k}={b.get(k)}" for k in ("internalBuildState", "externalBuildState", "autoNotifyEnabled")), flush=True)
+        elif item["type"] == "betaGroups":
+            print("  in group:", item["attributes"].get("name"), flush=True)
+
+
+def add_to_group(group_id, build_id, tries=40, pause=30):
+    """Puts a build in a group, asking both ends of that tie.
+
+    The group can go on answering 404 "There is no resource of type 'builds'" for a build that is
+    VALID (9/12/2026: for more than an hour, three runs). The same tie can be made from the
+    build, which is asked right after; both are tried again for twenty minutes.
+    """
+    ways = (
+        (f"betaGroups/{group_id}/relationships/builds", {"data": [{"type": "builds", "id": build_id}]}),
+        (f"builds/{build_id}/relationships/betaGroups", {"data": [{"type": "betaGroups", "id": group_id}]}),
+    )
+    for attempt in range(tries):
+        for path, body in ways:
+            status, data = call("POST", path, body)
+            if status != 404:
+                return status, data
+        if attempt == tries - 1:
+            break
+        print("add to group: App Store Connect does not know the build yet, waiting…", flush=True)
+        time.sleep(pause)
+    return status, data
+
+
 def main():
     bundle, build_number = os.environ["BUNDLE"], os.environ["BUILD"]
     group_name = os.environ.get("GROUP") or "Amici"
@@ -118,8 +158,11 @@ def main():
     group = next((g for g in groups if g["attributes"]["name"] == group_name), None)
     if not group:
         sys.exit(f"No group named {group_name}")
-    need(*patient("POST", f"betaGroups/{group['id']}/relationships/builds",
-                  {"data": [{"type": "builds", "id": build_id}]}, "add to group"), "add to group")
+    describe(build_id)
+    status, data = add_to_group(group["id"], build_id)
+    if status >= 300:
+        describe(build_id)
+    need(status, data, "add to group")
     print(f"Added to {group_name}")
 
     # A build that is already in review answers 422 to a second submission, so look first.
