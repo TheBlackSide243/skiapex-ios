@@ -1,10 +1,36 @@
-# Ski Apex
+<p align="center">
+  <img src="docs/readme/hero.svg" width="100%" alt="Ski Apex: il diario delle tue giornate sugli sci, per iPhone e Apple Watch · the diary of your days on skis">
+</p>
 
-**🇮🇹 Il diario delle tue giornate sugli sci, per iPhone.** · **🇬🇧 The diary of your days on skis, for iPhone.**
+<p align="center">
+  <img src="docs/readme/ticker.svg" width="100%" alt="SwiftUI · iPhone · Apple Watch · GPS · barometro · MapKit · widget · iCloud · OpenStreetMap · Cloudflare Workers">
+</p>
 
----
+<p align="center">
+  <b>Il diario delle tue giornate sugli sci, per iPhone.</b><br>
+  <i>The diary of your days on skis, for iPhone.</i>
+</p>
 
-## Italiano
+<p align="center">
+  <a href="https://github.com/TheBlackSide243/skiapex-ios/releases/latest"><img alt="Ski%20Apex" src="https://img.shields.io/github/v/release/TheBlackSide243/skiapex-ios?style=flat-square&label=Ski%20Apex&labelColor=0b0c18&color=5CCFFF"></a>
+  <img alt="iPhone iOS 17+" src="https://img.shields.io/badge/iPhone-iOS%2017%2B-5CCFFF?style=flat-square&labelColor=0b0c18&logo=apple&logoColor=white">
+  <img alt="Apple Watch watchOS 10+" src="https://img.shields.io/badge/Apple%20Watch-watchOS%2010%2B-5CCFFF?style=flat-square&labelColor=0b0c18&logo=apple&logoColor=white">
+  <img alt="Italiano e inglese" src="https://img.shields.io/badge/lingue-IT%20%7C%20EN-5CCFFF?style=flat-square&labelColor=0b0c18">
+</p>
+
+<p align="center">
+  <a href="https://testflight.apple.com/join/Kszu8FAj"><img src="docs/readme/btn-testflight.svg" width="270" alt="TestFlight"></a>
+  <a href="https://github.com/TheBlackSide243/skiapex-ios/releases/latest"><img src="docs/readme/btn-download.svg" width="270" alt="Download .ipa"></a>
+</p>
+
+<p align="center">
+  <a href="#italiano"><b>Italiano</b></a> · <a href="#english"><b>English</b></a>
+</p>
+
+<a name="italiano"></a>
+<p align="center">
+  <img src="docs/readme/h-it.svg" width="100%" alt="Italiano">
+</p>
 
 Premi **Inizia** ai piedi della pista, metti l'iPhone in tasca e scia. Ski Apex registra il GPS anche a schermo spento, misura la quota con il barometro e riconosce da sola **discese** e **risalite**: niente da toccare durante la giornata.
 
@@ -82,7 +108,10 @@ Premi **Inizia** ai piedi della pista, metti l'iPhone in tasca e scia. Ski Apex 
 
 Richiede iOS 17 o successivo. Velocità, distanze e quote sono stime del GPS e del barometro: non usarle per la sicurezza.
 
-## English
+<a name="english"></a>
+<p align="center">
+  <img src="docs/readme/h-en.svg" width="100%" alt="English">
+</p>
 
 Tap **Start** at the bottom of the slope, put your iPhone in your pocket and ski. Ski Apex records the GPS with the screen off, measures altitude with the barometer and recognizes **runs** and **lifts** on its own: nothing to touch during the day.
 
@@ -138,10 +167,16 @@ Tap **Start** at the bottom of the slope, put your iPhone in your pocket and ski
 
 Requires iOS 17 or later. Speeds, distances and altitudes are estimates from GPS and the barometer: do not rely on them for safety.
 
----
+<p align="center"><img src="docs/readme/rule.svg" width="100%" alt=""></p>
 
 ### Build
 
 SwiftUI, no dependencies. `xcodegen generate`, then open `SkiApex.xcodeproj`. The friends' server (a Cloudflare Worker) is in [`server`](server). The `.ipa` is built by GitHub Actions (`.github/workflows/ipa.yml`); the tests run with `unittests.yml`, the pictures above come from `screenshots.yml`.
 
 © 2026 TheBlackSide243. All rights reserved: see [LICENSE](LICENSE).
+
+<p align="center"><img src="docs/readme/footer.svg" width="100%" alt=""></p>
+
+<p align="center">
+  <sub>Le altre mie app · More of my apps: <a href="https://github.com/TheBlackSide243"><b>github.com/TheBlackSide243</b></a> · <a href="https://link.tbsgaming.win">link.tbsgaming.win</a></sub>
+</p>
