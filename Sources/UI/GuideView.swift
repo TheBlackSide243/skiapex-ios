@@ -14,7 +14,7 @@ struct GuideView: View {
     @State private var searching = false
     @State private var noResults = false
     @State private var exploring = ["explore", "meet"].contains(Demo.screen ?? "")
-    @State private var showingResort = ["resort", "safety"].contains(Demo.screen ?? "")
+    @State private var showingResort = ["resort", "safety", "bulletin"].contains(Demo.screen ?? "")
 
     var body: some View {
         NavigationStack {
@@ -321,7 +321,7 @@ struct ResortDetailView: View {
                     if let now { TodayPanel(now: now) }
                     if let lifts { LiftsPanel(report: lifts).id("safety") }
                     if case .report(let report)? = bulletin {
-                        AvalanchePanel(report: report)
+                        AvalanchePanel(report: report).id("bulletin")
                     } else if bulletin == .silent {
                         NoBulletinNote()
                     }
@@ -402,11 +402,11 @@ struct ResortDetailView: View {
                 }
                 .padding(16)
             }
-            // For the pictures: the page already at the lifts and the bulletin.
+            // For the pictures: the page already at the lifts, or at the bulletin.
             .task(id: lifts != nil && bulletin != nil) {
-                guard Demo.screen == "safety", lifts != nil, bulletin != nil else { return }
+                guard let screen = Demo.screen, ["safety", "bulletin"].contains(screen), lifts != nil, bulletin != nil else { return }
                 try? await Task.sleep(for: .milliseconds(500))
-                reader.scrollTo("safety", anchor: .top)
+                reader.scrollTo(screen, anchor: .top)
             }
         }
         .screen()

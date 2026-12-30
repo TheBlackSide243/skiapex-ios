@@ -21,6 +21,9 @@ struct SettingsView: View {
         case "profile": [.profile]
         case "gps": [.recording]
         case "integrations": [.integrations]
+        case "news": [.news]
+        case "privacy": [.privacy]
+        case "credits": [.credits]
         default: []
         }
     }

@@ -135,8 +135,9 @@ enum Prefs {
 /// Launched with `-demo`: made-up days and a day under way, for the screenshots. `-screen <name>`
 /// opens one screen: ready, live, days, day, timeline, run, replay, share, manual, stats, heat,
 /// recap, snow, guide, resort, explore, friends, settings, looks, profile, empty, pistes, piste,
-/// story, meet, pass, goals, trophies, film, effort, medals, friend, gear, integrations, welcome
-/// (welcome2…4 for its other pages).
+/// story, meet, pass, goals, trophies, film, effort, medals, friend, gear, gearedit, turns,
+/// numbers, integrations, safety, bulletin, news, privacy, credits, welcome (welcome2…4 for its
+/// other pages).
 enum Demo {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-demo")
 
@@ -157,10 +158,10 @@ enum Demo {
     /// The tab the screen asked for is in.
     static var tab: Int {
         switch screen {
-        case "days", "day", "timeline", "run", "turns", "numbers", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin", "gear": 1
-        case "guide", "explore", "resort", "safety", "meet": 2
+        case "days", "day", "timeline", "run", "turns", "numbers", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin", "gear", "gearedit": 1
+        case "guide", "explore", "resort", "safety", "bulletin", "meet": 2
         case "friends", "friend": 3
-        case "settings", "looks", "profile", "gps", "integrations": 4
+        case "settings", "looks", "profile", "gps", "integrations", "news", "privacy", "credits": 4
         default: 0
         }
     }
@@ -173,7 +174,7 @@ enum Demo {
         if isOn, let i = args.firstIndex(of: "-level"), i + 1 < args.count, let asked = Int(args[i + 1]) { return max(0, min(2, asked)) }
         switch screen {
         // The page of a ski area puts it on the map behind, and the sheet stands in the middle for it.
-        case nil, "ready", "live", "days", "guide", "resort", "safety", "friends", "empty": return 1
+        case nil, "ready", "live", "days", "guide", "resort", "safety", "bulletin", "friends", "empty": return 1
         default: return 2
         }
     }

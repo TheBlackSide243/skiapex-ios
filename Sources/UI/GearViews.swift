@@ -55,6 +55,12 @@ struct GearView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { GearEditor(item: $0) }
         .sheet(item: $adding) { GearEditor(item: $0, isNew: true) }
+        // For the pictures: the page of the first one, open.
+        .task {
+            guard Demo.screen == "gearedit" else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            editing = library.gear.first { $0.retired != true }
+        }
     }
 
     private var blank: GearItem { GearItem(name: "", sport: Sport.current) }

@@ -14,7 +14,7 @@ struct DaysView: View {
     @State private var newTrip: Trip?
     @State private var error: String?
     @State private var showingBin = Demo.screen == "bin"
-    @State private var showingGear = Demo.screen == "gear"
+    @State private var showingGear = ["gear", "gearedit"].contains(Demo.screen ?? "")
     @State private var numbers = ["stats", "heat", "recap", "pistes", "piste", "pass", "goals", "trophies", "medals"].contains(Demo.screen ?? "")
 
     var body: some View {
