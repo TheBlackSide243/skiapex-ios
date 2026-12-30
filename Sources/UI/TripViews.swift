@@ -58,6 +58,7 @@ struct TripEditor: View {
     var isNew = false
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmDelete = false
 
     var body: some View {
         NavigationStack {
@@ -96,11 +97,16 @@ struct TripEditor: View {
                         .buttonStyle(PrimaryButtonStyle())
                         .disabled(trip.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if !isNew {
-                        Button {
-                            library.deleteTrip(trip.id)
-                            dismiss()
-                        } label: { Label("Elimina il viaggio", systemImage: "trash") }
+                        Button { confirmDelete = true } label: { Label("Elimina il viaggio", systemImage: "trash") }
                             .buttonStyle(SecondaryButtonStyle(color: Theme.bad))
+                            // Asked once more: it is right under "Salva il viaggio".
+                            .alert("Eliminare il viaggio?", isPresented: $confirmDelete) {
+                                Button("Elimina", role: .destructive) {
+                                    library.deleteTrip(trip.id)
+                                    dismiss()
+                                }
+                                Button("Annulla", role: .cancel) {}
+                            }
                     }
                 }
                 .padding(16)

@@ -1167,3 +1167,10 @@
 "Bollettini valanghe: i servizi valanghe europei (EAWS), dai dati aperti di avalanche.report; ogni bollettino porta il nome del servizio che l'ha scritto." = "Avalanche bulletins: the European avalanche warning services (EAWS), from the open data of avalanche.report; each bulletin carries the name of the service that wrote it.";
 "Impianti e piste aperti: Open Data Hub dell'Alto Adige, con i dati di Dolomiti Superski (licenza CC0)." = "Open lifts and pistes: the Open Data Hub of South Tyrol, with the data of Dolomiti Superski (CC0 licence).";
 "Le calorie sono stimate con i valori del Compendium of Physical Activities per lo sci e lo snowboard." = "The calories are estimated with the values of the Compendium of Physical Activities for skiing and snowboarding.";
+
+/* Asked once more before taking away (0.14.0) */
+"Togliere %@ dagli amici?" = "Remove %@ from your friends?";
+"Non vi vedrete più in classifica e sulla mappa, e con il tuo link di adesso non potrà rientrare. Per tornare amici, apri un suo invito o cambia il link e mandagli quello nuovo." = "You will no longer see each other in the leaderboards and on the map, and they cannot come back with the link you have now. To be friends again, open an invitation of theirs or change the link and send them the new one.";
+"Eliminare la mappa di %@?" = "Delete the map of %@?";
+"Piste, impianti e rifugi di qui non saranno più sull'iPhone: senza campo non potrai riscaricarli." = "The pistes, lifts and huts of this place will no longer be on the iPhone: without signal you cannot download them again.";
+"Eliminare il viaggio?" = "Delete the trip?";

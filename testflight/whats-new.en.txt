@@ -4,7 +4,7 @@ Ski Apex 0.14.0
 - Gear: your skis and boards with the days, distance and vertical done on each, and a reminder for wax and edges. In Stats, and from the menu of a day.
 - Estimated calories in every day, from the weight you set in Settings, Integrations. In Health the workout now has the runs one by one, the distance and the calories.
 - Avalanches and lifts: on the page of a ski area the avalanche bulletin of its region and, for now in the Dolomiti Superski area only, how many lifts and pistes are open now.
-- Fixed: the app could close in Ski pass and costs with a price of 0; after a pause the altitude started off wrong; with the Watch off the iPhone would not record, and the other way round; Discard the recording now asks first; a day recorded in two parts counts as one.
+- Fixed: the app could close in Ski pass and costs with a price of 0; after a pause the altitude started off wrong; with the Watch off the iPhone would not record, and the other way round; Discard the recording now asks first; a day recorded in two parts counts as one. The name of the piste under your skis follows the day far from where it started too. The app asks before removing a friend, a trip or a downloaded map.
 To test: a run with the iPhone in your pocket, then Turns and jumps in the run; the Lock Screen while you go down; a ski area in South Tyrol, to see the bulletin and the lifts.
 - Pistes when the OpenStreetMap servers do not answer too: the app asks the Ski Apex server first, which keeps a copy of the map of the places already asked about and answers at once. When it has none, it asks for it and keeps it for the next time.
 - Deleting a day is harder: the button has to be held, and the day stays 30 days in Recently deleted, at the bottom of Days, where you can restore it.
@@ -17,4 +17,3 @@ To test: a run with the iPhone in your pocket, then Turns and jumps in the run; 
 - Effort on the track: while you ski, the track on the map takes the color of your effort, from rest to maximum. It comes from your heart rate when the Apple Watch records or when you turn on Read the heart rate from Health; otherwise it is estimated from speed and turns.
 - Where you worked hardest: every day has an Effort panel and a page with the colored map and the hardest moments; in Statistics the effort of the season.
 - Medals: seven per season, bronze, silver and gold. In your profile, in Statistics and in your friends' profiles.
-- Presentation: at first launch four pages to turn on live friends, the challenge on the pistes, meeting points, iCloud and notifications. See it again from Settings, Help and trial.

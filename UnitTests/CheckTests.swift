@@ -259,4 +259,28 @@ final class CheckTests: XCTestCase {
         XCTAssertEqual(out.down, 1)
         XCTAssertNotNil(CloudCopy.deleted(in: local)[c.uuidString], "not written over by the list read at the start")
     }
+
+    // MARK: The pistes around a day that moves
+
+    /// The pistes around are read at the start of a day and again after moving well away: a
+    /// day that crosses to another valley leaves the square of the first map, and the name of
+    /// the piste under the skis was lost for the rest of it.
+    func testThePistesAroundFollowADayThatMoves() {
+        let start = date(2027, 1, 10, 9)
+        func point(_ lat: Double, _ lon: Double) -> TrackPoint {
+            TrackPoint(t: start, lat: lat, lon: lon, alt: 1800, speed: 8, hAcc: 5, sAcc: 1)
+        }
+        let village = point(46.2580, 10.5090)
+        // About two kilometers east, and about seven.
+        let near = point(46.2580, 10.5350), far = point(46.2580, 10.6000)
+        XCTAssertTrue(LiveView.readsAround(has: false, readAt: nil, here: village, tried: nil, now: start), "none yet")
+        XCTAssertTrue(LiveView.readsAround(has: false, readAt: village, here: village, tried: start, now: start), "none came: asked again")
+        XCTAssertFalse(LiveView.readsAround(has: true, readAt: village, here: village, tried: start, now: start.addingTimeInterval(3600)))
+        XCTAssertFalse(LiveView.readsAround(has: true, readAt: village, here: near, tried: start, now: start.addingTimeInterval(3600)), "the map reaches there")
+        XCTAssertTrue(LiveView.readsAround(has: true, readAt: village, here: far, tried: start, now: start.addingTimeInterval(3600)))
+        // Without signal over there: not at every turn of the half minute.
+        let tried = start.addingTimeInterval(3600)
+        XCTAssertFalse(LiveView.readsAround(has: true, readAt: village, here: far, tried: tried, now: tried.addingTimeInterval(30)))
+        XCTAssertTrue(LiveView.readsAround(has: true, readAt: village, here: far, tried: tried, now: tried.addingTimeInterval(121)))
+    }
 }

@@ -16,8 +16,11 @@ struct LiveView: View {
     @State private var saving = false
     @State private var saved: DaySummary?
     @State private var error: String?
-    /// The pistes and the lifts around, to say which one is under the skis.
+    /// The pistes and the lifts around, to say which one is under the skis; where they were
+    /// read for, and when they were last asked for.
     @State private var around: Terrain?
+    @State private var aroundAt: TrackPoint?
+    @State private var aroundTried: Date?
     @State private var passing = false
     @State private var confirmDiscard = false
     /// Your best runs on the pistes around, to measure the run under way against, and where they
@@ -197,15 +200,31 @@ struct LiveView: View {
         line(at: point, doing: kind, in: terrain)?.label
     }
 
-    /// The pistes around the day under way: the ones downloaded, or asked once to OpenStreetMap
-    /// when the internet is allowed.
+    /// Whether the pistes around are to be read: while there are none, and again after moving
+    /// well away from where they were read for (a map reaches about five kilometers). Once
+    /// there is a map, not more often than every two minutes: without signal each try costs
+    /// battery, and the map of before may still reach.
+    static func readsAround(has: Bool, readAt: TrackPoint?, here: TrackPoint, tried: Date?, now: Date) -> Bool {
+        guard has, let readAt else { return true }
+        guard Geo.distance(readAt, here) >= 3000 else { return false }
+        guard let tried else { return true }
+        return now.timeIntervalSince(tried) >= 120
+    }
+
+    /// The pistes around the day under way: the ones downloaded, or asked to OpenStreetMap when
+    /// the internet is allowed. Once for a place, and again after moving well away from it.
     private func loadAround() async {
-        guard around == nil, !Demo.isOn, let point = recorder.lastPoint else { return }
-        if let kept = Terrains.shared.known(lat: point.lat, lon: point.lon) {
-            around = kept
-        } else if UserDefaults.standard.object(forKey: Prefs.online) as? Bool ?? true {
-            around = try? await Terrains.shared.terrain(lat: point.lat, lon: point.lon)
+        guard !Demo.isOn, let point = recorder.lastPoint else { return }
+        guard Self.readsAround(has: around != nil, readAt: aroundAt, here: point, tried: aroundTried, now: Date()) else { return }
+        aroundTried = Date()
+        var found = Terrains.shared.known(lat: point.lat, lon: point.lon)
+        if found == nil, UserDefaults.standard.object(forKey: Prefs.online) as? Bool ?? true {
+            found = try? await Terrains.shared.terrain(lat: point.lat, lon: point.lon)
         }
+        // With no map of the new place the one of before stays: its edge may still reach here.
+        guard let found else { return }
+        around = found
+        aroundAt = point
     }
 
     @ViewBuilder private var startPanel: some View {
