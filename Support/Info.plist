@@ -57,7 +57,7 @@
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSMotionUsageDescription</key>
-	<string>Per misurare il dislivello con il barometro dell'iPhone, molto più preciso del GPS.</string>
+	<string>Per misurare il dislivello con il barometro dell'iPhone, molto più preciso del GPS, e per contare curve e salti mentre scendi.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

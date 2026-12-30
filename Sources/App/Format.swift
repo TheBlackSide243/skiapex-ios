@@ -75,6 +75,14 @@ enum Fmt {
 
     static func percent(_ x: Double) -> String { "\(number(x)) %" }
 
+    /// Seconds in the air: "0,8 s".
+    static func air(_ s: Double) -> String { "\(number(s, decimals: 1)) s" }
+
+    /// How high a jump went, from meters: "0,7 m".
+    static func jump(_ m: Double) -> String {
+        metric ? "\(number(m, decimals: 1)) m" : "\(number(m * 3.280_84, decimals: 1)) ft"
+    }
+
     /// Euros: "74,50 €", "412 €".
     static func money(_ x: Double) -> String {
         x.formatted(.currency(code: "EUR").precision(.fractionLength(abs(x - x.rounded()) < 0.005 ? 0 : 2)))

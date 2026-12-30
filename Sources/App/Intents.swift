@@ -21,7 +21,9 @@ enum Session {
             return nil
         }
         // The town, the names of the pistes and the weather are asked for once it is saved.
-        let day = SkiDay(points: points, sport: Sport.current)
+        var day = SkiDay(points: points, sport: Sport.current)
+        // The turns and the jumps the motion sensors counted: the ones made during a run.
+        if let moves = recorder.moves?.kept(in: day.segments), !moves.isEmpty { day.motion = moves }
         do {
             try Shared.library.save(day)
         } catch {

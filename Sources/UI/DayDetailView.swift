@@ -21,6 +21,8 @@ struct DayDetailView: View {
     @State private var tracks: [MapTrack] = []
     /// How hard the day was, worked out when it is read.
     @State private var effort: EffortSheet?
+    /// Its turns and jumps, when the motion sensors counted them.
+    @State private var moves: MotionStats?
     @State private var showingEffort = false
     @State private var gpx: URL?
     @State private var confirmDelete = false
@@ -156,6 +158,8 @@ struct DayDetailView: View {
         day = loaded
         tracks = MapTrack.build(points: loaded.points, segments: loaded.segments)
         effort = EffortSheet(loaded)
+        let counted = loaded.motion?.stats(in: loaded.segments)
+        moves = counted?.isEmpty == false ? counted : nil
         gpx = loaded.points.isEmpty ? nil : (try? GPX.file(loaded))
         if !Demo.isOn { photos = DayPhotos.assets(from: loaded.start, to: loaded.end).map { PhotoItem(asset: $0) } }
         guard first else { return }
@@ -291,6 +295,8 @@ struct DayDetailView: View {
                     StatTile(value: "\(Int(top.rounded())) bpm", label: "Battito max", symbol: "heart.fill")
                 }
             }
+
+            if let moves { MotionPanel(stats: moves) }
 
             if let effort, effort.total > 0 {
                 EffortPanel(sheet: effort) { showingEffort = true }

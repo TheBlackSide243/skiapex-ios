@@ -239,6 +239,15 @@ struct StatsView: View {
         add("Discesa più lunga", "point.topleft.down.to.point.bottomright.curvepath", { $0.longestRun }, { Fmt.distance($0.longestRun) })
         add("Più chilometri in un giorno", "road.lanes", { $0.runDistance }, { Fmt.distance($0.runDistance) })
         add("Quota più alta", "mountain.2", { $0.topAlt }, { Fmt.height($0.topAlt) })
+        // What the motion sensors counted, for the days that have it.
+        func addMoves(_ label: String, _ symbol: String, _ key: (MoveNote) -> Double, _ text: (MoveNote) -> String) {
+            let counted = days.compactMap { day in day.moves.map { (day: day, note: $0) } }
+            guard let best = counted.max(by: { key($0.note) < key($1.note) }), key(best.note) > 0 else { return }
+            out.append(Record(id: label, symbol: symbol, day: best.day, value: text(best.note)))
+        }
+        addMoves("Più curve in un giorno", "arrow.left.arrow.right", { Double($0.c) }, { "\($0.c)" })
+        addMoves("Piega più profonda", "angle", { $0.l }, { "\(Fmt.number($0.l))°" })
+        addMoves("Salto più lungo", "arrow.up.forward", { $0.a }, { "\(Fmt.air($0.a)) · \(Fmt.jump($0.highest))" })
         return out
     }
 

@@ -253,6 +253,10 @@ private struct RecordingPage: View {
     @AppStorage(GPSRate.key) private var rate = GPSRate.best.rawValue
     @AppStorage(Prefs.effortTrack) private var effortTrack = true
     @AppStorage(Prefs.heartTop) private var heartTop = 185.0
+    @AppStorage(Prefs.motion) private var motion = true
+    @AppStorage(Prefs.motionLog) private var motionLog = false
+    /// Bytes of readings of the motion sensors kept in Documents/Sensori.
+    @State private var readings = MotionReadings.size
 
     var body: some View {
         SettingsPageBody(title: "Registrazione") {
@@ -305,6 +309,30 @@ private struct RecordingPage: View {
                     WatchBridge.shared.retell()
                 }
                 Words(LocalizedStringKey(rateWords), small: true)
+            }
+            if MotionTracker.available || Demo.isOn {
+                Panel("Curve e salti") {
+                    Toggle(isOn: $motion) {
+                        Text("Conta curve e salti").font(.subheadline).foregroundStyle(Theme.text)
+                    }
+                    .tint(Theme.accent)
+                    Words("Mentre scendi, Ski Apex legge i sensori di movimento dell'iPhone e conta le curve, quanto pieghi e i salti con il tempo in aria: li trovi nella discesa e nella giornata. Sono stime, e cambiano con la tasca in cui tieni l'iPhone. In risalita e da fermo i sensori riposano. Non vale per le giornate registrate dal Watch.", small: true)
+                    if motion {
+                        Toggle(isOn: $motionLog) {
+                            Text("Tieni le letture dei sensori").font(.subheadline).foregroundStyle(Theme.text)
+                        }
+                        .tint(Theme.accent)
+                        Words("Per mettere a punto il conteggio sulla tua sciata: le letture delle discese vanno in un file al giorno nella cartella Sensori di Ski Apex, nell'app File. Circa 5 MB per ogni ora di discesa. Restano sul tuo iPhone finché non le elimini.", small: true)
+                    }
+                    if readings > 0 {
+                        InfoRow("Letture tenute", ByteCountFormatter.string(fromByteCount: Int64(readings), countStyle: .file))
+                        Button {
+                            MotionReadings.erase()
+                            readings = MotionReadings.size
+                        } label: { Label("Elimina le letture", systemImage: "trash") }
+                            .buttonStyle(SecondaryButtonStyle(color: Theme.bad))
+                    }
+                }
             }
             Panel("Sensori") {
                 InfoRow("Posizione", permission)
@@ -519,6 +547,7 @@ private struct HelpPage: View {
                                      place: String(localized: "Giornata di prova"), sport: Sport.current)
                     // Made up: there is nothing to look for on the internet.
                     day.mapped = true
+                    day.motion = SkiSim.moves(in: day.segments, seed: UInt64.random(in: 1...1_000_000))
                     day.weather = DayWeather(tempMin: -6, tempMax: -1, snowfall: 8, windMax: 15, code: 71)
                     try? library.save(day)
                     made = true

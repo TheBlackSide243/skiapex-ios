@@ -44,6 +44,8 @@ import Observation
     private let manager = CLLocationManager()
     private let altimeter = CMAltimeter()
     private let journal: Journal?
+    /// Counts the turns and the jumps with the motion sensors: for a real recording only.
+    private let motion: MotionTracker?
     /// The barometer's change of altitude since it was started.
     @ObservationIgnored private var baro: Double?
     /// GPS altitude minus barometer: the barometer is precise from one moment to the next, the
@@ -59,6 +61,7 @@ import Observation
     /// `journal` nil: nothing on disk (the demo, the tests).
     init(journal: Journal? = Journal()) {
         self.journal = journal
+        motion = journal.map { MotionTracker(directory: $0.folder) }
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
@@ -76,6 +79,9 @@ import Observation
             handed = UserDefaults.standard.bool(forKey: Self.handedKey)
             journal?.reopen()
             refresh()
+        } else {
+            // Turns counted in a day that is no more.
+            motion?.forget()
         }
     }
 
@@ -148,6 +154,7 @@ import Observation
         startDate = Date()
         recovered = false
         journal?.begin()
+        motion?.begin()
         resume()
     }
 
@@ -225,8 +232,13 @@ import Observation
         handed = false
         UserDefaults.standard.removeObject(forKey: Self.handedKey)
         journal?.finish()
+        motion?.forget()
         if journal != nil { LiveStatus.end() }
     }
+
+    /// The turns and the jumps counted so far by the motion sensors. nil when they are not
+    /// read at all (the demo, the tests).
+    var moves: MotionLog? { motion?.all }
 
     /// From the scene: on screen or not.
     func setActive(_ active: Bool) {
@@ -281,6 +293,7 @@ import Observation
         background?.invalidate()
         background = nil
         Pulse.shared.stop()
+        motion?.rest()
     }
 
     /// The altitude of a fix: the barometer brought to the GPS's level when there is one.
@@ -315,6 +328,7 @@ import Observation
         pointCount = points.count
         lastPoint = point
         journal?.append(point)
+        steerMotion(speed: fix.speed)
         // The pistes of here kept on the iPhone, for a real day: at its first point, and now and
         // then as it moves on.
         if journal != nil, !Demo.isOn, pointCount % 20 == 1 {
@@ -329,6 +343,22 @@ import Observation
             lastToWatch = Date()
             WatchBridge.shared.push(WatchBridge.state(of: self))
         }
+    }
+
+    /// The motion sensors are read only while a run may be going on: moving, and not going up.
+    /// On the lifts and standing they rest, for the battery.
+    private func steerMotion(speed: Double) {
+        guard let motion else { return }
+        guard MotionTracker.isOn, let last = points.last else {
+            motion.rest()
+            return
+        }
+        motion.follow(speed: speed)
+        let recent = points.suffix(12).filter { last.t.timeIntervalSince($0.t) <= 12 }
+        let seconds = last.t.timeIntervalSince(recent.first?.t ?? last.t)
+        let climbing = seconds >= 4 && (last.alt - (recent.first?.alt ?? last.alt)) / seconds > 0.3
+        let moving = recent.contains { $0.speed >= MotionDetector.minSpeed }
+        if moving && !climbing { motion.wake() } else { motion.rest() }
     }
 
     // MARK: CLLocationManagerDelegate
@@ -356,6 +386,8 @@ import Observation
 /// The points of the day under way, one JSON per line in Documents/Registrazione: written as
 /// they come, read back if the app is started again before the day is saved.
 final class Journal {
+    /// Where the day under way is kept.
+    let folder: URL
     private let file: URL
     private var handle: FileHandle?
     private let encoder = JSONEncoder()
@@ -364,6 +396,7 @@ final class Journal {
         let base = directory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Registrazione", isDirectory: true)
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        folder = base
         file = base.appendingPathComponent("punti.jsonl")
     }
 

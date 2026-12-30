@@ -11,6 +11,8 @@ struct RunDetailView: View {
     @State private var tracks: [MapTrack] = []
     @State private var chunks: [SpeedChunk] = []
     @State private var profile: [ProfilePoint] = []
+    /// Where it jumped, when the motion sensors counted.
+    @State private var jumps: [MapMark] = []
 
     private var look: MapLook { MapLook(rawValue: mapLook) ?? .standard }
     private var title: String { run.name ?? String(localized: "Discesa \(run.number)") }
@@ -20,7 +22,8 @@ struct RunDetailView: View {
             VStack(spacing: 14) {
                 VStack(spacing: 10) {
                     PlaceMap(tracks: tracks, dimmed: true,
-                             lines: chunks.map { MapLine(coordinates: $0.coordinates, color: UIColor(Theme.speedColors[$0.bucket]), width: 6) })
+                             lines: chunks.map { MapLine(coordinates: $0.coordinates, color: UIColor(Theme.speedColors[$0.bucket]), width: 6) },
+                             marks: jumps)
                         .frame(height: 300)
                         .id(chunks.count)
                     HStack(spacing: 8) {
@@ -61,6 +64,10 @@ struct RunDetailView: View {
                     StatTile(value: Fmt.height(run.bottomAlt), label: "Arrivo", symbol: "arrow.down.to.line")
                 }
 
+                if let moves = day.motion?.stats(from: run.startTime, to: run.endTime), !moves.isEmpty {
+                    MotionPanel(stats: moves)
+                }
+
                 if profile.count > 2 {
                     Panel("Velocità") {
                         SpeedChart(points: profile, start: run.startTime)
@@ -79,6 +86,7 @@ struct RunDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             tracks = MapTrack.build(points: day.points, segments: day.segments).filter { $0.id != run.id }
+            jumps = MotionMarks.jumps(of: day, in: run.start...run.end)
             chunks = SpeedChunk.make(day.points[run.start...run.end], top: run.maxSpeed)
             profile = ProfilePoint.make(day, in: run.start...run.end, maxPoints: 300)
         }

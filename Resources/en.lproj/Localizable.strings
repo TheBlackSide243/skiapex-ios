@@ -994,3 +994,26 @@
 "Salta" = "Skip";
 "Avanti" = "Next";
 "Inizia" = "Start";
+
+/* Turns and jumps (0.14.0) */
+"Curve e salti" = "Turns and jumps";
+"Curve" = "Turns";
+"Piega massima" = "Deepest lean";
+"Piega media" = "Average lean";
+"Forza massima" = "Peak force";
+"Salti" = "Jumps";
+"Più a lungo in aria" = "Longest air time";
+"Salto più alto" = "Highest jump";
+"In aria in tutto" = "Total air time";
+"Stime dai sensori di movimento dell'iPhone: cambiano con la tasca in cui lo tieni." = "Estimates from the iPhone's motion sensors: they change with the pocket you carry it in.";
+"A sinistra %lld" = "Left %lld";
+"A destra %lld" = "Right %lld";
+"Più curve in un giorno" = "Most turns in a day";
+"Piega più profonda" = "Deepest lean";
+"Salto più lungo" = "Longest jump";
+"Conta curve e salti" = "Count turns and jumps";
+"Mentre scendi, Ski Apex legge i sensori di movimento dell'iPhone e conta le curve, quanto pieghi e i salti con il tempo in aria: li trovi nella discesa e nella giornata. Sono stime, e cambiano con la tasca in cui tieni l'iPhone. In risalita e da fermo i sensori riposano. Non vale per le giornate registrate dal Watch." = "While you ski down, Ski Apex reads the iPhone's motion sensors and counts your turns, how far you lean and your jumps with their air time: you find them in the run and in the day. They are estimates, and they change with the pocket you carry the iPhone in. On lifts and when you stand still the sensors rest. Not for days recorded by the Watch.";
+"Tieni le letture dei sensori" = "Keep the sensor readings";
+"Per mettere a punto il conteggio sulla tua sciata: le letture delle discese vanno in un file al giorno nella cartella Sensori di Ski Apex, nell'app File. Circa 5 MB per ogni ora di discesa. Restano sul tuo iPhone finché non le elimini." = "To tune the counting on your own skiing: the readings of the runs go into one file a day in the Sensori folder of Ski Apex, in the Files app. About 5 MB for every hour of runs. They stay on your iPhone until you delete them.";
+"Letture tenute" = "Readings kept";
+"Elimina le letture" = "Delete the readings";

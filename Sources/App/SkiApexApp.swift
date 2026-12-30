@@ -112,6 +112,10 @@ enum Prefs {
     static let welcomed = "welcomed"
     /// Keep the pistes of where a day is recorded on the iPhone, by themselves. On unless set off.
     static let autoMap = "autoMap"
+    /// Count turns and jumps with the motion sensors while a run is skied. On unless set off.
+    static let motion = "motion"
+    /// Keep what the motion sensors say in a file, to tune the counting. Off unless set on.
+    static let motionLog = "motionLog"
 }
 
 /// Launched with `-demo`: made-up days and a day under way, for the screenshots. `-screen <name>`
@@ -174,6 +178,7 @@ enum Demo {
             let points = i == 2 ? raw : SkiSim.withPulse(raw, seed: UInt64(3 + i))
             var day = SkiDay(points: points, place: place, sport: i == 1 ? .snowboard : .ski)
             name(&day)
+            day.motion = SkiSim.moves(in: day.segments, seed: UInt64(21 + i))
             day.weather = DayWeather(tempMin: -8 + Double(i), tempMax: -2 + Double(i), snowfall: i == 0 ? 12 : 0,
                                      windMax: 14 + Double(i * 9), code: i == 0 ? 71 : i == 1 ? 0 : 2)
             day.mapped = true

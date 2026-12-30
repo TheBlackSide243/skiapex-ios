@@ -101,6 +101,40 @@ enum SkiSim {
         return out
     }
 
+    /// Made-up turns and jumps for the runs of a day, as the motion sensors would count them: a
+    /// turn every couple of seconds, to one side and then to the other, and a jump now and then.
+    static func moves(in segments: [Segment], seed: UInt64 = 9) -> MotionLog {
+        var rng = Random(state: seed)
+        var log = MotionLog()
+        func hundredth(_ x: Double) -> Double { (x * 100).rounded() / 100 }
+        for run in segments where run.kind == .run && run.duration > 20 {
+            var t = run.startTime.timeIntervalSinceReferenceDate + 4
+            let end = run.endTime.timeIntervalSinceReferenceDate - 4
+            var side = rng.next() < 0.5 ? -1 : 1
+            // Every third run goes over a bump or two.
+            var jumpsLeft = run.number % 3 == 0 ? 1 + Int(rng.next() * 2) : 0
+            let jumpEvery = (end - t) / Double(jumpsLeft + 1)
+            var nextJump = t + jumpEvery
+            while t < end {
+                if jumpsLeft > 0, t >= nextJump {
+                    let air = 0.4 + rng.next() * 0.6
+                    log.jumps.append(JumpMark(t: Date(timeIntervalSinceReferenceDate: hundredth(t)), a: hundredth(air),
+                                              g: hundredth(2 + rng.next() * 1.5)))
+                    jumpsLeft -= 1
+                    nextJump += jumpEvery
+                    t += air + 1.5
+                    continue
+                }
+                let long = 1.3 + rng.next() * 2.2
+                log.turns.append(TurnMark(t: Date(timeIntervalSinceReferenceDate: hundredth(t + long / 2)), s: side,
+                                          d: hundredth(long), g: hundredth(1.15 + rng.next() * 0.75)))
+                side = -side
+                t += long + rng.next() * 0.6
+            }
+        }
+        return log
+    }
+
     /// The same points with a made-up heart: it climbs with the speed going down, and comes
     /// back down on the lifts and standing, slowly as a real one does.
     static func withPulse(_ raw: [TrackPoint], seed: UInt64 = 3) -> [TrackPoint] {
