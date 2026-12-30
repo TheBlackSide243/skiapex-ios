@@ -117,11 +117,7 @@ enum Pistes {
     /// The server of Ski Apex (see server/): it asks the public ones and keeps a copy of what
     /// they say, so a place asked about once is answered at once, also when they are down.
     /// `-server <url>` for a server of one's own, as for the accounts.
-    static let own: URL = {
-        let args = ProcessInfo.processInfo.arguments
-        let custom = args.firstIndex(of: "-server").flatMap { $0 + 1 < args.count ? URL(string: args[$0 + 1]) : nil }
-        return (custom ?? URL(string: "https://skiapex.tbsgaming.win")!).appendingPathComponent("osm/interpreter")
-    }()
+    static let own = Server.base.appendingPathComponent("osm/interpreter")
 
     /// Who is asked, in turn: the server of Ski Apex, then the public Overpass servers. Often
     /// one of those is full or broken: on 6/12 the first said "at capacity", the second answered

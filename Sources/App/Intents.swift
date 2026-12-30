@@ -44,6 +44,10 @@ enum Session {
         if UserDefaults.standard.bool(forKey: Prefs.healthAuto) {
             Task { _ = try? await HealthSync.save(day.id) }
         }
+        // To Strava by itself, for who asked for it.
+        if Strava.auto, Strava.shared.connected {
+            Task { _ = try? await Strava.shared.upload(day.id) }
+        }
         return day.summary
     }
 }

@@ -213,6 +213,10 @@ final class WatchBridge: NSObject, WCSessionDelegate {
             Self.announce()
             // The friends' leaderboard hears about the new day.
             Task { await Shared.social.refresh(season: Season(start), days: Shared.library.days) }
+            // To Strava by itself, for who asked for it.
+            Task { @MainActor in
+                if Strava.auto, Strava.shared.connected { _ = try? await Strava.shared.upload(id) }
+            }
         }
     }
 

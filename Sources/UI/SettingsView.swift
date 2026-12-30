@@ -20,6 +20,7 @@ struct SettingsView: View {
         case "looks": [.look]
         case "profile": [.profile]
         case "gps": [.recording]
+        case "integrations": [.integrations]
         default: []
         }
     }
@@ -363,6 +364,25 @@ private struct IntegrationsPage: View {
     @AppStorage(Prefs.online) private var online = true
     @AppStorage(Prefs.healthAuto) private var healthAuto = false
     @AppStorage(Prefs.heartLive) private var heartLive = false
+    @AppStorage(Prefs.weight) private var weight = Energy.usualWeight
+    @AppStorage(Prefs.stravaAuto) private var stravaAuto = false
+    @State private var stravaError: String?
+    @State private var stravaBusy = false
+
+    /// Opens the page of Strava. Closed without connecting, there is nothing to say.
+    private func connectStrava() {
+        stravaBusy = true
+        Task { @MainActor in
+            defer { stravaBusy = false }
+            do {
+                try await Strava.shared.connect()
+            } catch Strava.Failure.canceled {
+                // Nothing to say.
+            } catch {
+                stravaError = error.localizedDescription
+            }
+        }
+    }
 
     var body: some View {
         SettingsPageBody(title: "Integrazioni") {
@@ -373,13 +393,20 @@ private struct IntegrationsPage: View {
                 .tint(Theme.accent)
                 Words("Quando apri una giornata, Ski Apex chiede a OpenStreetMap i nomi delle piste e degli impianti della zona, attraverso il server di Ski Apex che tiene una copia della mappa, e a Open-Meteo il meteo di quel giorno. Viene inviata solo la zona della giornata, senza account e senza il tuo nome. Spento, non esce niente dall'iPhone.", small: true)
             }
+            Panel("Calorie") {
+                // A kilogram at a time, or a pound.
+                Stepper(value: $weight, in: Energy.weights, step: Units.current == .metric ? 1 : 0.453_592_37) {
+                    Text("Peso: \(Fmt.weight(weight))").font(.subheadline).monospacedDigit().foregroundStyle(Theme.text)
+                }
+                Words("Serve a stimare le calorie di una giornata, da quanto è durata e da quanto andavi: il numero che vedi nella giornata e quello che va in Salute con l'allenamento. Resta su questo iPhone.", small: true)
+            }
             if HealthSync.available {
                 Panel("Salute") {
                     Toggle(isOn: $healthAuto) {
                         Text("Salva le giornate in Salute").font(.subheadline).foregroundStyle(Theme.text)
                     }
                     .tint(Theme.accent)
-                    Words("Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, e se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata. Con l'app installata da Feather può non essere disponibile.", small: true)
+                    Words("Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, le discese una per una e le calorie stimate; se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata. Con l'app installata da Feather può non essere disponibile.", small: true)
                     Toggle(isOn: $heartLive) {
                         Text("Leggi il battito da Salute").font(.subheadline).foregroundStyle(Theme.text)
                     }
@@ -390,6 +417,34 @@ private struct IntegrationsPage: View {
                     Words("Mentre registri con l'iPhone e quando la giornata finisce, Ski Apex legge da Salute il battito che un Apple Watch o una fascia ci scrivono: lo sforzo sulla mappa è allora quello vero. Non scrive niente e il battito resta nella giornata, sul tuo iPhone.", small: true)
                 }
             }
+            if Strava.shared.offered {
+                Panel("Strava") {
+                    ErrorBanner(error: $stravaError)
+                    if let name = Strava.shared.athlete {
+                        if name.isEmpty {
+                            Words("Collegato a Strava.")
+                        } else {
+                            Words("Collegato a Strava come \(name).")
+                        }
+                        Toggle(isOn: $stravaAuto) {
+                            Text("Carica ogni giornata finita").font(.subheadline).foregroundStyle(Theme.text)
+                        }
+                        .tint(Theme.accent)
+                        Words("Dal menu di una giornata la carichi su Strava come attività, con la traccia e, se c'è, il battito. Il file va dall'iPhone a Strava; il server di Ski Apex serve solo al collegamento e non tiene niente.", small: true)
+                        Button {
+                            Task { await Strava.shared.disconnect() }
+                        } label: { Label("Scollega Strava", systemImage: "xmark.circle") }
+                            .buttonStyle(SecondaryButtonStyle(color: Theme.bad))
+                    } else {
+                        Words("Collega Strava per caricarci le giornate come attività, con la traccia e, se c'è, il battito. Ski Apex chiede solo il permesso di caricare: non legge niente del tuo account.", small: true)
+                        // The words Strava asks for, as they are.
+                        Button { connectStrava() } label: { Text(verbatim: "Connect with Strava").foregroundStyle(.white) }
+                            .buttonStyle(PrimaryButtonStyle(color: Color(hex: StravaLink.orange)))
+                            .disabled(stravaBusy)
+                            .opacity(stravaBusy ? 0.5 : 1)
+                    }
+                }
+            }
             Panel("Apple Watch") {
                 Words("Sul Watch, Ski Apex registra la giornata da sola con il GPS dell'orologio: l'iPhone può restare in tasca o a casa. Quando finisci, la giornata arriva qui in Giornate appena i due sono vicini.")
                 Words("Se invece registri con l'iPhone, il Watch ne mostra i numeri e fa da telecomando: pausa, riprendi, fine. L'app per il Watch arriva con la versione TestFlight.", small: true)
@@ -398,6 +453,8 @@ private struct IntegrationsPage: View {
                 Words("\"Inizia la giornata con Ski Apex\", \"Metti in pausa Ski Apex\", \"Finisci la giornata con Ski Apex\": li trovi anche nell'app Comandi Rapidi. I widget \"Registra\" e \"Neve in arrivo\" si aggiungono dalla schermata Home tenendo premuto.", small: true)
             }
         }
+        // Whether the server has a Strava application: Strava is shown only then.
+        .task { await Strava.shared.look() }
     }
 }
 

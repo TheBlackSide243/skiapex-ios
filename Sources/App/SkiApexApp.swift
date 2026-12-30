@@ -118,13 +118,17 @@ enum Prefs {
     static let motion = "motion"
     /// Keep what the motion sensors say in a file, to tune the counting. Off unless set on.
     static let motionLog = "motionLog"
+    /// Kilograms, for the energy a day is estimated to take. 75 until set.
+    static let weight = "weight"
+    /// Send each day to Strava when it ends. Off unless set on.
+    static let stravaAuto = "stravaAuto"
 }
 
 /// Launched with `-demo`: made-up days and a day under way, for the screenshots. `-screen <name>`
 /// opens one screen: ready, live, days, day, timeline, run, replay, share, manual, stats, heat,
 /// recap, snow, guide, resort, explore, friends, settings, looks, profile, empty, pistes, piste,
-/// story, meet, pass, goals, trophies, film, effort, medals, friend, gear, welcome (welcome2…4
-/// for its other pages).
+/// story, meet, pass, goals, trophies, film, effort, medals, friend, gear, integrations, welcome
+/// (welcome2…4 for its other pages).
 enum Demo {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-demo")
 
@@ -148,7 +152,7 @@ enum Demo {
         case "days", "day", "timeline", "run", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin", "gear": 1
         case "guide", "explore", "resort", "meet": 2
         case "friends", "friend": 3
-        case "settings", "looks", "profile", "gps": 4
+        case "settings", "looks", "profile", "gps", "integrations": 4
         default: 0
         }
     }

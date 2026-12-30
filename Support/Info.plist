@@ -49,7 +49,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Per mostrarti nella giornata le foto che hai scattato sulla neve. Restano nella tua libreria.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Per salvare le tue giornate sugli sci in Salute come allenamenti, con il percorso.</string>
+	<string>Per salvare le tue giornate sugli sci in Salute come allenamenti, con il percorso e le calorie stimate.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Per mostrarti il battito cardiaco delle tue giornate sugli sci.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>

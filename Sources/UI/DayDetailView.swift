@@ -110,6 +110,18 @@ struct DayDetailView: View {
                             Label(LocalizedStringKey(day?.inHealth == true ? "Aggiorna il battito da Salute" : "Salva in Salute"), systemImage: "heart")
                         }
                     }
+                    if let number = day?.strava, let page = StravaLink.activity(number) {
+                        // The words Strava asks for, as they are.
+                        Link(destination: page) {
+                            Label {
+                                Text(verbatim: "View on Strava")
+                            } icon: {
+                                Image(systemName: "arrow.up.forward.square")
+                            }
+                        }
+                    } else if Strava.shared.connected, day?.points.isEmpty == false {
+                        Button { Task { await toStrava() } } label: { Label("Carica su Strava", systemImage: "arrow.up.circle") }
+                    }
                     Button(role: .destructive) { confirmDelete = true } label: { Label("Elimina", systemImage: "trash") }
                 } label: {
                     Label("Altro", systemImage: "ellipsis")
@@ -205,6 +217,19 @@ struct DayDetailView: View {
         }
     }
 
+    /// To Strava as an activity: its number there is kept with the day.
+    @MainActor private func toStrava() async {
+        busy = true
+        defer { busy = false }
+        do {
+            try await Strava.shared.upload(id)
+        } catch Strava.Failure.canceled {
+            // Nothing to say.
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
     @ViewBuilder private func content(_ day: SkiDay) -> some View {
         VStack(spacing: 14) {
             ErrorBanner(error: $error)
@@ -254,6 +279,9 @@ struct DayDetailView: View {
                         }
                         if day.inHealth == true {
                             Chip(symbol: "heart.fill", text: String(localized: "In Salute"), color: Theme.bad)
+                        }
+                        if day.strava != nil {
+                            Chip(symbol: "arrow.up.forward.square", text: "Strava", color: Color(hex: StravaLink.orange))
                         }
                         if busy { ProgressView().controlSize(.small) }
                     }
@@ -316,6 +344,10 @@ struct DayDetailView: View {
                 if let average = day.heartAvg, let top = day.heartMax {
                     StatTile(value: "\(Int(average.rounded())) bpm", label: "Battito medio", symbol: "heart")
                     StatTile(value: "\(Int(top.rounded())) bpm", label: "Battito max", symbol: "heart.fill")
+                }
+                if !day.segments.isEmpty {
+                    StatTile(value: "\(s.lifts)", label: "Risalite", symbol: "arrow.up.right")
+                    StatTile(value: "\(Int(Energy.active(day, weight: Energy.weight).rounded())) kcal", label: "Calorie stimate", symbol: "flame")
                 }
             }
 

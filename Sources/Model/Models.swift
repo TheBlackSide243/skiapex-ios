@@ -104,6 +104,8 @@ struct SkiDay: Codable, Identifiable {
     var motion: MotionLog?
     /// What was on the feet: one of the skis or boards kept in the app (see `Gears`).
     var gear: UUID?
+    /// The number of its activity at Strava, once it was sent there.
+    var strava: Int64?
 
     /// A day made of the points recorded: cleaned up, then cut into runs and lifts.
     init(id: UUID = UUID(), points raw: [TrackPoint], place: String? = nil, sport: Sport? = nil) {

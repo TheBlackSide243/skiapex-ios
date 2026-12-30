@@ -217,7 +217,7 @@
 "Battito medio" = "Average heart rate";
 "Battito max" = "Top heart rate";
 "Salva le giornate in Salute" = "Save days to Health";
-"Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, e se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata. Con l'app installata da Feather può non essere disponibile." = "Every finished day is saved to Health as a skiing or snowboarding workout, with its route, and if you wore an Apple Watch its heart rate is read. You can also do it by hand from the menu of a day. With the app installed from Feather it may not be available.";
+"Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, le discese una per una e le calorie stimate; se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata. Con l'app installata da Feather può non essere disponibile." = "Every finished day is saved to Health as a skiing or snowboarding workout, with its route, its runs one by one and the estimated calories; if you wore an Apple Watch its heart rate is read. You can also do it by hand from the menu of a day. With the app installed from Feather it may not be available.";
 "Salute non è disponibile su questo dispositivo." = "Health is not available on this device.";
 "Non sono riuscito a usare Salute. Con l'app installata da Feather può non essere disponibile: usa la versione di TestFlight. (%@)" = "Couldn't use Health. With the app installed from Feather it may not be available: use the TestFlight version. (%@)";
 
@@ -1058,3 +1058,23 @@
 "%@: %@ sulla neve dall'ultima volta." = "%1$@: %2$@ on the snow since the last time.";
 "Gestisci l'attrezzatura" = "Manage gear";
 "Quanto hanno fatto sci e tavole, promemoria per sciolina e lamine" = "How far skis and boards have gone, reminders for wax and edges";
+
+/* Calories and Strava (0.14.0) */
+"Calorie" = "Calories";
+"Peso: %@" = "Weight: %@";
+"Serve a stimare le calorie di una giornata, da quanto è durata e da quanto andavi: il numero che vedi nella giornata e quello che va in Salute con l'allenamento. Resta su questo iPhone." = "Used to estimate the calories of a day, from how long it lasted and how fast you went: the number you see in the day and the one that goes to Health with the workout. It stays on this iPhone.";
+"Calorie stimate" = "Estimated calories";
+"Collegato a Strava." = "Connected to Strava.";
+"Collegato a Strava come %@." = "Connected to Strava as %@.";
+"Carica ogni giornata finita" = "Upload every finished day";
+"Dal menu di una giornata la carichi su Strava come attività, con la traccia e, se c'è, il battito. Il file va dall'iPhone a Strava; il server di Ski Apex serve solo al collegamento e non tiene niente." = "From the menu of a day you upload it to Strava as an activity, with its track and, when there is one, the heart rate. The file goes from the iPhone to Strava; the Ski Apex server is only used to connect and keeps nothing.";
+"Scollega Strava" = "Disconnect Strava";
+"Collega Strava per caricarci le giornate come attività, con la traccia e, se c'è, il battito. Ski Apex chiede solo il permesso di caricare: non legge niente del tuo account." = "Connect Strava to upload your days there as activities, with the track and, when there is one, the heart rate. Ski Apex only asks for permission to upload: it reads nothing of your account.";
+"Carica su Strava" = "Upload to Strava";
+"A Strava serve il permesso di caricare le attività: riprova lasciando la casella spuntata." = "Strava needs permission to upload activities: try again leaving the box ticked.";
+"Strava chiede di collegarti di nuovo: fallo da Impostazioni, Integrazioni." = "Strava asks you to connect again: do it from Settings, Integrations.";
+"Strava non risponde ora. Riprova tra poco." = "Strava is not answering right now. Try again shortly.";
+"Strava sta ancora leggendo la giornata: tra poco la trovi lì." = "Strava is still reading the day: you will find it there shortly.";
+"Strava non ha accettato la giornata. %@" = "Strava did not accept the day. %@";
+"C'è già un'attività uguale." = "There is already an identical activity.";
+"%lld discese · %@ di dislivello · %@ max · Ski Apex" = "%lld runs · %@ vertical · %@ max · Ski Apex";

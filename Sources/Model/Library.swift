@@ -449,9 +449,13 @@ enum Places {
 enum GPX {
     static func document(_ day: SkiDay) -> String {
         let iso = ISO8601DateFormatter()
+        // The heart, where the points have it, as Garmin's extension writes it: Strava and the
+        // other apps read it from there.
+        let withHeart = day.points.contains { $0.hr != nil }
+        let space = withHeart ? " xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"" : ""
         var s = """
         <?xml version="1.0" encoding="UTF-8"?>
-        <gpx version="1.1" creator="Ski Apex" xmlns="http://www.topografix.com/GPX/1/1">
+        <gpx version="1.1" creator="Ski Apex" xmlns="http://www.topografix.com/GPX/1/1"\(space)>
         <metadata><name>\(escape(title(day)))</name><time>\(iso.string(from: day.start))</time></metadata>
         <trk><name>\(escape(title(day)))</name><type>skiing</type>
 
@@ -468,8 +472,9 @@ enum GPX {
                 s += "<trkseg>\n"
                 open = true
             }
-            s += String(format: "<trkpt lat=\"%.7f\" lon=\"%.7f\"><ele>%.1f</ele><time>%@</time></trkpt>\n",
-                        p.lat, p.lon, p.alt, iso.string(from: p.t))
+            let heart = p.hr.map { "<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>\($0)</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>" } ?? ""
+            s += String(format: "<trkpt lat=\"%.7f\" lon=\"%.7f\"><ele>%.1f</ele><time>%@</time>%@</trkpt>\n",
+                        p.lat, p.lon, p.alt, iso.string(from: p.t), heart)
             previous = p
         }
         if open { s += "</trkseg>\n" }

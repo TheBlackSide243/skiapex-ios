@@ -16,8 +16,9 @@ enum HealthError: LocalizedError {
     }
 }
 
-/// A day in Apple Health: saved as a skiing or snowboarding workout with its route, and the heart
-/// rate of those hours read back (from an Apple Watch, if one was worn).
+/// A day in Apple Health: saved as a skiing or snowboarding workout with its route, its runs
+/// one by one and the energy it is estimated to have taken, and the heart rate of those hours
+/// read back (from an Apple Watch, if one was worn).
 enum HealthSync {
     private static let store = HKHealthStore()
 
@@ -30,23 +31,31 @@ enum HealthSync {
         guard available else { throw HealthError.unavailable }
         guard let day = Shared.library.day(id) else { return }
         let distanceType = HKQuantityType(.distanceDownhillSnowSports)
+        let energyType = HKQuantityType(.activeEnergyBurned)
         let heartType = HKQuantityType(.heartRate)
         do {
-            let share: Set<HKSampleType> = workout ? [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), distanceType] : []
+            let share: Set<HKSampleType> = workout
+                ? [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), distanceType, energyType] : []
             try await store.requestAuthorization(toShare: share, read: [heartType])
             var saved = day.inHealth == true
             if workout, !saved {
                 let configuration = HKWorkoutConfiguration()
-                configuration.activityType = day.sport == .snowboard ? .snowboarding : .downhillSkiing
+                configuration.activityType = activity(day.sport)
                 configuration.locationType = .outdoor
                 let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
                 try await builder.beginCollection(at: day.start)
-                if day.stats.runDistance > 0 {
-                    let distance = HKQuantitySample(type: distanceType,
-                                                    quantity: HKQuantity(unit: .meter(), doubleValue: day.stats.runDistance),
-                                                    start: day.start, end: day.end)
-                    try await builder.addSamples([distance])
+                let skied = distances(of: day, type: distanceType)
+                if !skied.isEmpty { try await builder.addSamples(skied) }
+                // The energy, the runs one by one and the numbers of the day are extra: the
+                // workout is saved also if Health does not take them. The energy only where
+                // Health lets it be written: asked for since 0.14.0, it may be refused.
+                if store.authorizationStatus(for: energyType) == .sharingAuthorized {
+                    let burned = energies(of: day, type: energyType, weight: Energy.weight)
+                    if !burned.isEmpty { try? await builder.addSamples(burned) }
                 }
+                let runs = events(of: day)
+                if !runs.isEmpty { try? await builder.addWorkoutEvents(runs) }
+                try? await builder.addMetadata(facts(of: day))
                 try await builder.endCollection(at: day.end)
                 if let workout = try await builder.finishWorkout() {
                     saved = true
@@ -73,6 +82,70 @@ enum HealthSync {
         } catch {
             throw HealthError.refused(error.localizedDescription)
         }
+    }
+
+    /// The kind of workout of a day. Health has none for a sled: snow sports.
+    static func activity(_ sport: Sport?) -> HKWorkoutActivityType {
+        switch sport ?? .ski {
+        case .ski, .telemark: .downhillSkiing
+        case .snowboard: .snowboarding
+        case .sled: .snowSports
+        }
+    }
+
+    /// The distance skied, run by run.
+    static func distances(of day: SkiDay, type: HKQuantityType) -> [HKQuantitySample] {
+        let runs = day.runs.filter { $0.endTime > $0.startTime && $0.distance > 0 }
+        // A day written by hand has no runs: its distance, over all of it.
+        if runs.isEmpty {
+            guard day.stats.runDistance > 0, day.end > day.start else { return [] }
+            return [HKQuantitySample(type: type, quantity: HKQuantity(unit: .meter(), doubleValue: day.stats.runDistance),
+                                     start: day.start, end: day.end)]
+        }
+        return runs.map { run in
+            HKQuantitySample(type: type, quantity: HKQuantity(unit: .meter(), doubleValue: run.distance),
+                             start: run.startTime, end: run.endTime)
+        }
+    }
+
+    /// The energy of each stretch of the day, estimated (see `Energy`).
+    static func energies(of day: SkiDay, type: HKQuantityType, weight: Double) -> [HKQuantitySample] {
+        let sport = day.sport ?? .ski
+        return day.segments.compactMap { segment -> HKQuantitySample? in
+            guard segment.endTime > segment.startTime else { return nil }
+            let kcal = Energy.active(segment, sport: sport, weight: weight)
+            guard kcal >= 0.05 else { return nil }
+            return HKQuantitySample(type: type, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kcal),
+                                    start: segment.startTime, end: segment.endTime)
+        }
+    }
+
+    /// The runs of a day, each a segment of its workout with what Health keeps of a run: how
+    /// far down it went, how fast, how steep.
+    static func events(of day: SkiDay) -> [HKWorkoutEvent] {
+        let speed = HKUnit.meter().unitDivided(by: .second())
+        return day.runs.filter { $0.endTime > $0.startTime }.map { run -> HKWorkoutEvent in
+            var facts: [String: Any] = [
+                HKMetadataKeyElevationDescended: HKQuantity(unit: .meter(), doubleValue: max(0, run.drop)),
+                HKMetadataKeyMaximumSpeed: HKQuantity(unit: speed, doubleValue: max(0, run.maxSpeed)),
+                HKMetadataKeyAverageSpeed: HKQuantity(unit: speed, doubleValue: max(0, run.avgSpeed)),
+            ]
+            if run.distance > 1 {
+                // 1 is a slope of 45 degrees.
+                facts[HKMetadataKeyAlpineSlopeGrade] = HKQuantity(unit: .percent(), doubleValue: min(5, max(0, run.slope / 100)))
+            }
+            return HKWorkoutEvent(type: .segment, dateInterval: DateInterval(start: run.startTime, end: run.endTime), metadata: facts)
+        }
+    }
+
+    /// The numbers of the day, written on its workout.
+    static func facts(of day: SkiDay) -> [String: Any] {
+        let speed = HKUnit.meter().unitDivided(by: .second())
+        return [
+            HKMetadataKeyElevationDescended: HKQuantity(unit: .meter(), doubleValue: max(0, day.stats.vertical)),
+            HKMetadataKeyMaximumSpeed: HKQuantity(unit: speed, doubleValue: max(0, day.stats.maxSpeed)),
+            HKMetadataKeyAverageSpeed: HKQuantity(unit: speed, doubleValue: max(0, day.stats.avgRunSpeed)),
+        ]
     }
 
     private static func addRoute(of day: SkiDay, to workout: HKWorkout) async throws {

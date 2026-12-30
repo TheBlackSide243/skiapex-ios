@@ -2,6 +2,6 @@
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "To keep recording the day with the iPhone in your pocket and the screen off. Your location stays on your iPhone.";
 "NSMotionUsageDescription" = "To measure the vertical with the iPhone's barometer, much more precise than GPS, and to count turns and jumps while you ski down.";
 "NSPhotoLibraryUsageDescription" = "To show you, inside a day, the pictures you took on the snow. They stay in your library.";
-"NSHealthUpdateUsageDescription" = "To save your ski days in Health as workouts, with their route.";
+"NSHealthUpdateUsageDescription" = "To save your ski days in Health as workouts, with their route and the estimated calories.";
 "NSHealthShareUsageDescription" = "To show you the heart rate of your ski days.";
 "NSBluetoothAlwaysUsageDescription" = "To recognize the friends a few steps from you while you record, even where there is no signal. Only if you turn it on.";
