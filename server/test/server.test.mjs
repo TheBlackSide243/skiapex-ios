@@ -286,6 +286,47 @@ test('too many wrong passwords stop the guessing', async () => {
   assert.equal((await call('POST', '/v1/sessions', { body: { username: 'Alessio', password: 'neve-2026' } })).status, 429);
 });
 
+test('the password to delete an account cannot be tried without end, and what is not a name is not counted', async () => {
+  const { call, signUp, object } = server();
+  const a = await signUp('Alessio');
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await call('DELETE', '/v1/me', { token: a.token, body: { password: 'prova-' + i } })).status, 403);
+  }
+  assert.equal((await call('DELETE', '/v1/me', { token: a.token, body: { password: 'neve-2026' } })).status, 429, 'not even the right one, for a while');
+  assert.equal((await call('GET', '/v1/me', { token: a.token })).status, 200, 'the account is still there');
+  // A quarter of an hour later the right one deletes it, and nothing is left of the count.
+  const clock = Date.now;
+  Date.now = () => clock() + 16 * 60 * 1000;
+  try {
+    assert.equal((await call('DELETE', '/v1/me', { token: a.token, body: { password: 'neve-2026' } })).status, 200);
+    assert.ok(![...object.failures.keys()].some(k => k.includes(a.id)));
+  } finally {
+    Date.now = clock;
+  }
+
+  // What cannot be the name of an account is refused without being kept, however long it is
+  // and however many of them come; the address they come from is counted all the same.
+  const other = server();
+  for (let i = 0; i < 9; i++) {
+    const tried = await other.call('POST', '/v1/sessions', { body: { username: 'x'.repeat(2000) + i, password: 'prova' } });
+    assert.equal(tried.status, 403);
+  }
+  assert.deepEqual([...other.object.failures.keys()], ['ip:9.9.9.9']);
+  assert.equal((await other.call('POST', '/v1/sessions', { body: { username: 'y'.repeat(2000), password: 'prova' } })).status, 403);
+  assert.equal((await other.call('POST', '/v1/sessions', { body: { username: 'z'.repeat(2000), password: 'prova' } })).status, 429);
+  // A name only asked about, from an address with nothing against it, leaves nothing behind.
+  const third = server();
+  await third.signUp('Alex');
+  assert.equal((await third.call('POST', '/v1/sessions', { body: { username: 'Alex', password: 'neve-2026' } })).status, 200);
+  assert.equal(third.object.failures.size, 0);
+
+  // A list of tries grown long loses what is old.
+  const old = Date.now() - 60 * 60 * 1000;
+  for (let i = 0; i < 5000; i++) third.object.failures.set('name:old' + i, [old]);
+  assert.equal((await third.call('POST', '/v1/sessions', { body: { username: 'Alex', password: 'sbagliata' } })).status, 403);
+  assert.deepEqual([...third.object.failures.keys()].sort(), ['ip:9.9.9.9', 'name:alex']);
+});
+
 test('a profile picture is seen by friends only', async () => {
   const { call, signUp, befriend, send, data } = server();
   const a = await signUp('Alessio');

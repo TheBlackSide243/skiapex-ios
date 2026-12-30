@@ -43,6 +43,9 @@ const MAX_PASSWORD = 200;
 const PBKDF2_ROUNDS = 100000;
 const MAX_TOKENS = 20;
 const LOGIN_FAILURES = 10;
+const FAILURE_WINDOW = 15 * 60 * 1000;
+// How many names and addresses are counted at once before the ones with nothing recent are dropped.
+const MAX_COUNTED = 5000;
 const SIGNUPS_PER_HOUR = 10;
 const INVITE = /^[A-HJ-NP-Z2-9]{8}$/;
 const MAX_FRIENDS = 200;
@@ -191,7 +194,14 @@ export class Accounts {
     if (path === '/v1/me' && method === 'DELETE') {
       const b = sent;
       // The password, or for an account made with Apple or Google a plain yes: the token says who it is.
-      if (user.hash ? !(await this.check(user, b?.password)) : b?.confirm !== true) return json({ error: 'wrong password' }, 403);
+      // The tries are counted as the ones to get in: a token alone is not a way to try passwords without end.
+      const tries = 'gone:' + user.id;
+      if (user.hash && !this.allowed(tries)) return json({ error: 'too many attempts' }, 429);
+      if (user.hash ? !(await this.check(user, b?.password)) : b?.confirm !== true) {
+        if (user.hash) this.fail(tries);
+        return json({ error: 'wrong password' }, 403);
+      }
+      this.failures.delete(tries);
       for (const f of user.friends || []) {
         const other = await this.byID(f.id);
         if (other) await this.unfriend(user, other);
@@ -284,12 +294,14 @@ export class Accounts {
   async signIn(b, ip) {
     const name = typeof b?.username === 'string' ? b.username.trim().toLowerCase() : '';
     const tries = 'ip:' + ip;
-    const named = 'name:' + name;
-    if (!this.allowed(tries) || !this.allowed(named)) return json({ error: 'too many attempts' }, 429);
-    const user = USERNAME.test(name) ? await this.state.storage.get('user:' + name) : null;
+    // Counted by name only when it can be the name of an account: anything else, however long,
+    // is not something to remember.
+    const named = USERNAME.test(name) ? 'name:' + name : null;
+    if (!this.allowed(tries) || (named && !this.allowed(named))) return json({ error: 'too many attempts' }, 429);
+    const user = named ? await this.state.storage.get('user:' + name) : null;
     if (!user || !(await this.check(user, b?.password))) {
       this.fail(tries);
-      this.fail(named);
+      if (named) this.fail(named);
       return json({ error: 'wrong username or password' }, 403);
     }
     this.failures.delete(named);
@@ -1061,12 +1073,14 @@ export class Accounts {
 
   allowed(key) {
     const now = Date.now();
-    const recent = (this.failures.get(key) || []).filter(t => now - t < 15 * 60 * 1000);
-    this.failures.set(key, recent);
+    const recent = (this.failures.get(key) || []).filter(t => now - t < FAILURE_WINDOW);
+    // With nothing recent nothing is kept: who only asked is not remembered.
+    if (recent.length) this.failures.set(key, recent); else this.failures.delete(key);
     return recent.length < LOGIN_FAILURES;
   }
 
   fail(key) {
+    this.tidy(this.failures, FAILURE_WINDOW);
     this.failures.set(key, [...(this.failures.get(key) || []), Date.now()]);
   }
 
@@ -1074,9 +1088,18 @@ export class Accounts {
     const now = Date.now();
     const recent = (map.get(key) || []).filter(t => now - t < window);
     if (recent.length >= max) return false;
+    this.tidy(map, window);
     recent.push(now);
     map.set(key, recent);
     return true;
+  }
+
+  /// A list of tries grown long loses the names and addresses with nothing recent: they are
+  /// kept in memory only, and would stay there for as long as the object lives.
+  tidy(map, window) {
+    if (map.size < MAX_COUNTED) return;
+    const now = Date.now();
+    for (const [key, times] of map) if (!times.some(t => now - t < window)) map.delete(key);
   }
 }
 
