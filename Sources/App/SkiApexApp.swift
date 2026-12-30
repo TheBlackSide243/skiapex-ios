@@ -172,7 +172,8 @@ enum Demo {
         let args = ProcessInfo.processInfo.arguments
         if isOn, let i = args.firstIndex(of: "-level"), i + 1 < args.count, let asked = Int(args[i + 1]) { return max(0, min(2, asked)) }
         switch screen {
-        case nil, "ready", "live", "days", "guide", "resort", "friends", "empty": return 1
+        // The page of a ski area puts it on the map behind, and the sheet stands in the middle for it.
+        case nil, "ready", "live", "days", "guide", "resort", "safety", "friends", "empty": return 1
         default: return 2
         }
     }
