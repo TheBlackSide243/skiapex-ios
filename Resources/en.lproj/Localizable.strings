@@ -1029,11 +1029,12 @@
 "tra %@" = "in %@";
 "è ora" = "it is time";
 "%@ sulla neve dall'ultima volta" = "%@ on the snow since the last time";
+"%@ sulla neve" = "%@ on the snow";
 "Fatta" = "Done";
 "Sciolina" = "Wax";
 "Lamine" = "Edges";
 "È ora della sciolina" = "Time to wax";
-"È ora di rifare le lamine" = "Time to sharpen the edges";
+"È ora delle lamine" = "Time for edges";
 "Ricordami la sciolina" = "Remind me to wax";
 "Ricordami le lamine" = "Remind me of the edges";
 "Cos'è" = "What it is";
@@ -1055,6 +1056,7 @@
 "Fatta oggi" = "Done today";
 "1 giornata" = "1 day";
 "%@: %@ sulla neve dall'ultima volta." = "%1$@: %2$@ on the snow since the last time.";
+"%@: %@ sulla neve." = "%1$@: %2$@ on the snow.";
 "Gestisci l'attrezzatura" = "Manage gear";
 "Quanto hanno fatto sci e tavole, promemoria per sciolina e lamine" = "How far skis and boards have gone, reminders for wax and edges";
 

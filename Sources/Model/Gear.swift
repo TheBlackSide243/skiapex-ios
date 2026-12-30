@@ -171,9 +171,12 @@ enum Gears {
             let content = UNMutableNotificationContent()
             switch due.care {
             case .wax: content.title = String(localized: "È ora della sciolina")
-            case .edges: content.title = String(localized: "È ora di rifare le lamine")
+            case .edges: content.title = String(localized: "È ora delle lamine")
             }
-            content.body = String(localized: "\(due.item.name): \(daysText(due.since)) sulla neve dall'ultima volta.")
+            // Never said done: the days are all the ones it was out, not the ones since a last time.
+            content.body = due.item.done(due.care) == nil
+                ? String(localized: "\(due.item.name): \(daysText(due.since)) sulla neve.")
+                : String(localized: "\(due.item.name): \(daysText(due.since)) sulla neve dall'ultima volta.")
             content.sound = .default
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "gear-\(due.id)", content: content, trigger: nil))
         }

@@ -158,20 +158,28 @@ struct AvalanchePanel: View {
             ForEach(Array(report.spread.enumerated()), id: \.offset) { _, band in
                 HStack(spacing: 10) {
                     DangerBadge(level: band.level, size: 28)
+                    // The words of the level under the altitude and not beside it: beside
+                    // "Sotto i 2200 m" they sent it on two lines, and "Sotto il limite del
+                    // bosco" leaves them no room at all.
                     VStack(alignment: .leading, spacing: 1) {
                         Text(band.words() ?? String(localized: "A tutte le quote"))
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                        if let part = AvalancheReport.part(band.when) {
-                            Text(LocalizedStringKey(part)).font(.caption).foregroundStyle(Theme.sub)
-                        }
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(Self.grade(of: band)).font(.caption).foregroundStyle(Theme.sub)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer(minLength: 6)
-                    Text(LocalizedStringKey(AvalancheReport.word(band.level))).font(.caption).foregroundStyle(Theme.sub)
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
                 }
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    /// "Pericolo marcato", and before it the part of the day when the band is of one.
+    private static func grade(of band: AvalancheReport.Band) -> String {
+        let word = String(localized: String.LocalizationValue(AvalancheReport.word(band.level)))
+        guard let part = AvalancheReport.part(band.when) else { return word }
+        return String(localized: String.LocalizationValue(part)) + " · " + word
     }
 
     private var problems: some View {

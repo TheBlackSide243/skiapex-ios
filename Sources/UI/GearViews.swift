@@ -1,11 +1,12 @@
 import SwiftUI
 
 extension Care {
-    /// "È ora della sciolina", "È ora di rifare le lamine".
+    /// "È ora della sciolina", "È ora delle lamine": short, for the card of the diary, where
+    /// they have a line next to its button.
     var dueTitle: String {
         switch self {
         case .wax: String(localized: "È ora della sciolina")
-        case .edges: String(localized: "È ora di rifare le lamine")
+        case .edges: String(localized: "È ora delle lamine")
         }
     }
 
@@ -160,7 +161,10 @@ struct CareRow: View {
             ProgressBar(fraction: Double(since) / Double(max(1, every)), color: left > 0 ? Theme.accent : Theme.warn)
             if left <= 0 {
                 HStack(spacing: 10) {
-                    Text("\(Gears.daysText(since)) sulla neve dall'ultima volta")
+                    // Never said done: the days are all the ones it was out, not the ones since a last time.
+                    Text(item.done(care) == nil
+                         ? String(localized: "\(Gears.daysText(since)) sulla neve")
+                         : String(localized: "\(Gears.daysText(since)) sulla neve dall'ultima volta"))
                         .font(.caption).foregroundStyle(Theme.sub)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 6)
@@ -200,10 +204,13 @@ struct CareCards: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(one.care.dueTitle).font(.headline).foregroundStyle(Theme.text)
                                 .lineLimit(1).minimumScaleFactor(0.8)
-                            Text("\(one.item.name) · \(Gears.daysText(one.since))")
+                            // The name on its line and the days on theirs: on one line, next
+                            // to the button, the days were cut short.
+                            Text(one.item.name).font(.caption).foregroundStyle(Theme.sub).lineLimit(1)
+                            Text("\(Gears.daysText(one.since)) sulla neve")
                                 .font(.caption).foregroundStyle(Theme.sub).lineLimit(1).minimumScaleFactor(0.8)
                         }
-                        Spacer(minLength: 4)
+                        Spacer(minLength: 0)
                     }
                     .contentShape(Rectangle())
                 }

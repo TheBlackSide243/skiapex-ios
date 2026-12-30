@@ -72,6 +72,8 @@ final class SymbolTests: XCTestCase {
         // The tests run somewhere the code is not: nothing to read.
         try XCTSkipIf(found.isEmpty, "the code is not here to be read")
         XCTAssertGreaterThan(found.count, 100, "Few symbols found: is the code read as it should be?")
+        // What is asked of the system tells a name it has from one it has not.
+        XCTAssertNil(UIImage(systemName: "figure.skiing.nowhere.at.all"))
         let missing = found.filter { UIImage(systemName: $0.key) == nil }.map { "\($0.key) (\($0.value))" }.sorted()
         XCTAssertTrue(missing.isEmpty, "The system has no symbol by these names: \(missing.joined(separator: ", ")). What is not a symbol is told apart in isSymbol.")
     }
