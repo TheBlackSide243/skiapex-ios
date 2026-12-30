@@ -48,6 +48,7 @@ const data = (elements = [{ type: 'way', id: 1, tags: { name: 'Carosello' } }], 
 function fakeState() {
   const kept = new Map();
   const waited = [];
+  let alarm = null;
   return {
     storage: {
       async get(k) {
@@ -61,6 +62,16 @@ function fakeState() {
       },
       async list({ prefix }) {
         return new Map([...kept].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)]));
+      },
+      // The waking the object asks for: one, as Cloudflare keeps it.
+      async getAlarm() {
+        return alarm;
+      },
+      async setAlarm(at) {
+        alarm = Number(at);
+      },
+      async deleteAlarm() {
+        alarm = null;
       },
       kept,
     },
@@ -102,6 +113,30 @@ function server(answers) {
     later: ms => { clock += ms; },
     settled: () => Promise.all(state.waited.map(p => p.catch(() => null))),
     done: () => { globalThis.fetch = before; },
+    // The questions put by to be asked again, and when the object asked to be woken.
+    waiting: () => [...state.storage.kept].filter(([k]) => k.startsWith('osmw:')).map(([, v]) => v),
+    alarm: () => state.storage.getAlarm(),
+    // Wakes the object when it is time, as Cloudflare does: the alarm is no longer set while
+    // the object is awake. False when it is not time yet, or nobody asked to be woken.
+    wake: async () => {
+      const at = await state.storage.getAlarm();
+      if (at === null || at > clock) return false;
+      await state.storage.deleteAlarm();
+      await object.alarm();
+      return true;
+    },
+    // Time goes by, and the object is woken each time it asked to be: how long it waited each time.
+    wakings: async () => {
+      const pauses = [];
+      for (let at = await state.storage.getAlarm(); at !== null; at = await state.storage.getAlarm()) {
+        if (pauses.length >= 60) throw new Error('woken again and again, without end');
+        pauses.push(Math.max(0, at - clock) / 1000);
+        clock = Math.max(clock, at);
+        await state.storage.deleteAlarm();
+        await object.alarm();
+      }
+      return pauses;
+    },
   };
 }
 
@@ -369,6 +404,173 @@ test('the public servers are asked the question as it was checked, not as it was
     assert.equal(real.text, data());
     assert.equal(s.calls.length, 1);
   } finally {
+    s.done();
+  }
+});
+
+test('a question nobody answered is asked again by the server itself, and then it is here', async () => {
+  const s = server({ main: 521, full: 504, shared: 429, broken: '<html>error</html>' });
+  const logged = [], log = console.log;
+  console.log = (...words) => logged.push(words.join(' '));
+  try {
+    const started = s.object.now();
+    assert.equal((await s.ask(pistes(), '203.0.113.77')).status, 502);
+    assert.equal(s.calls.length, 4);
+    // Put by: the question as the public servers read it, how many times it was tried again,
+    // when next. Not who asked, in what is kept or in the log.
+    assert.deepEqual(s.waiting(), [{ query: pistes(), tries: 0, at: started + 5000 }]);
+    assert.equal(await s.alarm(), started + 5000);
+    assert.deepEqual(logged, ['No public server answered: main 521, full 504, shared 429, broken not data']);
+    assert.ok(!JSON.stringify([...s.state.storage.kept]).includes('203.0.113.77'));
+    // Not before its time.
+    s.later(4000);
+    assert.equal(await s.wake(), false);
+    assert.equal(s.calls.length, 4);
+    s.answers.shared = data();
+    s.later(1000);
+    assert.equal(await s.wake(), true);
+    assert.deepEqual(s.calls.slice(4).map(c => c.host), ['main', 'full', 'shared']);
+    assert.equal(new URLSearchParams(s.calls[6].body).get('data'), pistes());
+    // Nothing waits any more, nobody is to be woken, and the answer is here for whoever asks.
+    assert.deepEqual(s.waiting(), []);
+    assert.equal(await s.alarm(), null);
+    const again = await s.ask(pistes(), '8.8.8.8');
+    assert.equal(again.copy, 'kept');
+    assert.equal(again.text, data());
+    assert.equal(s.calls.length, 7);
+    assert.equal(logged.length, 1);
+  } finally {
+    console.log = log;
+    s.done();
+  }
+});
+
+test('a question put by waits longer each time, and after an hour it is forgotten', async () => {
+  const s = server({ one: 504, two: 429 });
+  const log = console.log;
+  console.log = () => {};
+  try {
+    const started = s.object.now();
+    assert.equal((await s.ask(pistes())).status, 502);
+    assert.deepEqual(await s.wakings(), [5, 15, 45, 120, 300, 900, 2400]);
+    // Asked eight times in all: by the phone, then seven times by itself.
+    assert.equal(s.calls.length, 16);
+    assert.deepEqual(s.waiting(), []);
+    assert.equal(await s.alarm(), null);
+    assert.ok(s.object.now() - started < 65 * 60 * 1000);
+    // A phone that asks again starts it over.
+    assert.equal((await s.ask(pistes())).status, 502);
+    assert.deepEqual(s.waiting(), [{ query: pistes(), tries: 0, at: s.object.now() + 5000 }]);
+  } finally {
+    console.log = log;
+    s.done();
+  }
+});
+
+test('a question that fails again while it waits is put by once, and its time is not put off', async () => {
+  const s = server({ one: 504 });
+  const log = console.log;
+  console.log = () => {};
+  try {
+    const started = s.object.now();
+    assert.equal((await s.ask(pistes())).status, 502);
+    s.later(2000);
+    assert.equal((await s.ask(pistes(), '8.8.8.8')).status, 502);
+    // Another question has a time of its own.
+    assert.equal((await s.ask(terrain)).status, 502);
+    assert.deepEqual(s.waiting(), [
+      { query: pistes(), tries: 0, at: started + 5000 },
+      { query: terrain, tries: 0, at: started + 7000 },
+    ]);
+    assert.equal(await s.alarm(), started + 5000);
+    // Only the one whose time has come is asked, and the object is woken again for the other.
+    s.later(3000);
+    assert.equal(await s.wake(), true);
+    assert.equal(s.calls.length, 4);
+    assert.equal(new URLSearchParams(s.calls[3].body).get('data'), pistes());
+    assert.deepEqual(s.waiting(), [
+      { query: pistes(), tries: 1, at: started + 20000 },
+      { query: terrain, tries: 0, at: started + 7000 },
+    ]);
+    assert.equal(await s.alarm(), started + 7000);
+  } finally {
+    console.log = log;
+    s.done();
+  }
+});
+
+test('a question answered meanwhile is not asked again', async () => {
+  const s = server({ one: 504 });
+  const log = console.log;
+  console.log = () => {};
+  try {
+    assert.equal((await s.ask(pistes())).status, 502);
+    s.answers.one = data();
+    s.later(1000);
+    // The phone asks once more, as the app does after a pause, and this time there is an answer.
+    assert.equal((await s.ask(pistes())).copy, 'new');
+    assert.deepEqual(s.waiting(), []);
+    s.later(10000);
+    assert.equal(await s.wake(), true);
+    assert.equal(s.calls.length, 2);
+    assert.equal(await s.alarm(), null);
+  } finally {
+    console.log = log;
+    s.done();
+  }
+});
+
+test('an old copy that could not be renewed is renewed by the server itself', async () => {
+  const s = server({ one: data() });
+  const log = console.log;
+  console.log = () => {};
+  try {
+    await s.ask(pistes());
+    s.later(8 * day);
+    s.answers.one = 504;
+    assert.equal((await s.ask(pistes())).copy, 'old');
+    await s.settled();
+    assert.equal(s.waiting().length, 1);
+    const renewed = data([{ type: 'way', id: 2, tags: { name: 'Mottolino' } }]);
+    s.answers.one = renewed;
+    assert.deepEqual(await s.wakings(), [5]);
+    const fresh = await s.ask(pistes());
+    assert.equal(fresh.copy, 'kept');
+    assert.equal(fresh.text, renewed);
+    assert.equal(s.calls.length, 3);
+  } finally {
+    console.log = log;
+    s.done();
+  }
+});
+
+test('only so many questions wait, and a few are asked at each waking', async () => {
+  const s = server({ one: 504 });
+  const log = console.log;
+  console.log = () => {};
+  try {
+    const place = i => pistes(`46.${String(10 + i)},10.08,46.${String(10 + i + 5)},10.21`);
+    for (let i = 0; i < 45; i++) assert.equal((await s.ask(place(i), '10.0.0.' + i)).status, 502);
+    assert.equal(s.waiting().length, 40);
+    assert.equal(s.calls.length, 45);
+    // The servers are back: three questions at each waking, a second apart, until none waits.
+    s.answers.one = data();
+    let most = 0, before = s.calls.length;
+    const alarm = s.object.alarm.bind(s.object);
+    s.object.alarm = async () => {
+      await alarm();
+      most = Math.max(most, s.calls.length - before);
+      before = s.calls.length;
+    };
+    assert.deepEqual(await s.wakings(), [5, ...Array(13).fill(1)]);
+    assert.equal(most, 3);
+    assert.equal(s.calls.length, 85);
+    assert.deepEqual(s.waiting(), []);
+    assert.equal((await s.ask(place(7), '8.8.8.8')).copy, 'kept');
+    // The five that found no room were not put by: a phone that asks is the one that asks.
+    assert.equal((await s.ask(place(42), '8.8.8.8')).copy, 'new');
+  } finally {
+    console.log = log;
     s.done();
   }
 });

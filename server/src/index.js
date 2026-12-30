@@ -97,6 +97,12 @@ const APNS_HOST = 'https://api.push.apple.com';
 const APNS_TOPIC = 'win.shadowbyte.skiapex';
 const MAX_DEVICES = 4;
 // The public Overpass servers, asked in turn: the ones the app asks by itself when this one fails.
+// From here they are not what they are from a phone. On 30/12/2026 the first refused every
+// connection that left from Cloudflare (521, sixteen times out of sixteen, while a computer at
+// home had its answer in half a second). The others said "too busy" (504) at once more often
+// than not, to that computer as well, and sometimes 429: the addresses of Cloudflare are shared
+// by every worker there is. The fourth now gives the name of the second as its own. So a round
+// often finds nobody: see `OSM_AGAIN`.
 const OSM_SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
@@ -106,6 +112,13 @@ const OSM_SERVERS = [
 // A slow server is not waited for: after this long the next is asked as well.
 const OSM_PATIENCE = 4000;
 const OSM_TIMEOUT = 45000;
+// A question nobody answered is asked again by the server itself, after these pauses: five
+// seconds, then longer each time, an hour in all. After the last it is forgotten, until a phone
+// asks again.
+const OSM_AGAIN = [5, 15, 45, 120, 300, 900, 2400].map(seconds => seconds * 1000);
+// How many questions wait their turn at most, and how many are asked at each waking.
+const OSM_WAITING = 40;
+const OSM_AT_ONCE = 3;
 // A copy is good for a week; older, it is still given while a new one is asked for. "Nothing
 // here" is believed for six hours only: it may have been a server on a bad day.
 const OSM_FRESH = 7 * 24 * 3600 * 1000;
@@ -1360,7 +1373,8 @@ function firstAnswer(servers, patience, ask) {
 /// The pistes as OpenStreetMap has them, with a copy kept: the app asks here first. A question
 /// already answered is given from the copy; a new one is asked to the public servers and what
 /// they say is kept. Kept are the question, as its hash, and the answer: not who asked, not when
-/// they were there. The public servers see this server, not the phone.
+/// they were there. The public servers see this server, not the phone. One that none of them
+/// answered waits, written out, to be asked again by the server itself: an hour at most.
 export class Maps {
   constructor(state, env) {
     this.state = state;
@@ -1419,19 +1433,27 @@ export class Maps {
     return true;
   }
 
-  /// Asks the public servers and keeps what they say. It goes on when who asked has left.
+  /// Asks the public servers and keeps what they say. It goes on when who asked has left. A
+  /// question none of them answered is put by, to be asked again (see `alarm`).
   ask(key, query) {
     let going = this.asking.get(key);
     if (!going) {
-      going = firstAnswer(this.servers, this.patience, (server, stop) => this.answer(server, query, stop))
+      const said = [];
+      going = firstAnswer(this.servers, this.patience, (server, stop) => this.answer(server, query, stop, said))
         .then(async found => {
-          if (!found) return null;
           try {
-            await this.keep(key, found.bytes, found.empty);
+            if (found) {
+              await this.keep(key, found.bytes, found.empty);
+              await this.state.storage.delete('osmw:' + key);
+            } else {
+              // For the log of the worker: what each server said. Not the question, not who asked.
+              console.log('No public server answered: ' + said.join(', '));
+              await this.wait(key, query);
+            }
           } catch (e) {
             console.error(e);
           }
-          return found.bytes;
+          return found ? found.bytes : null;
         })
         .finally(() => this.asking.delete(key));
       this.asking.set(key, going);
@@ -1440,9 +1462,11 @@ export class Maps {
     return going;
   }
 
-  /// What one public server says, when it is data.
-  async answer(server, query, stop) {
+  /// What one public server says, when it is data; when it is not, `said` takes note of what
+  /// it was.
+  async answer(server, query, stop, said = []) {
     const late = setTimeout(() => stop.abort(), this.timeout);
+    const host = new URL(server).host;
     try {
       const res = await fetch(server, {
         method: 'POST',
@@ -1450,13 +1474,70 @@ export class Maps {
         body: 'data=' + encodeURIComponent(query),
         signal: stop.signal,
       });
-      if (res.status !== 200) return null;
+      if (res.status !== 200) {
+        said.push(`${host} ${res.status}`);
+        return null;
+      }
       const bytes = new Uint8Array(await res.arrayBuffer());
       const what = mapAnswer(bytes);
+      if (!what) said.push(`${host} not data`);
       return what ? { bytes, empty: what.empty } : null;
+    } catch (e) {
+      said.push(`${host} no reply`);
+      throw e;
     } finally {
       clearTimeout(late);
     }
+  }
+
+  /// Puts a question by, to be asked again: once, however many times it fails meanwhile, and
+  /// only so many of them. Written is the question, not who asked.
+  async wait(key, query) {
+    const storage = this.state.storage;
+    const waiting = await storage.list({ prefix: 'osmw:' });
+    if (!waiting.has('osmw:' + key) && waiting.size < OSM_WAITING) {
+      const put = { query, tries: 0, at: this.now() + OSM_AGAIN[0] };
+      await storage.put('osmw:' + key, put);
+      waiting.set('osmw:' + key, put);
+    }
+    await this.wake(waiting);
+  }
+
+  /// Has the object woken when the first of the questions put by is to be asked again. From
+  /// `alarm` what was set meanwhile is replaced: a question that failed just now set it, before
+  /// its next time was written.
+  async wake(waiting, replace = false) {
+    const storage = this.state.storage;
+    if (!waiting.size) {
+      if (replace) await storage.deleteAlarm();
+      return;
+    }
+    const first = Math.max(this.now() + 1000, Math.min(...[...waiting.values()].map(w => w.at)));
+    const set = replace ? null : await storage.getAlarm();
+    if (set === null || set > first) await storage.setAlarm(first);
+  }
+
+  /// The waking the object asked for: the questions put by whose time has come are asked again,
+  /// a few at a time. One that is answered is kept like any other. One that is not waits longer
+  /// each time, and after the last pause it is forgotten until a phone asks again.
+  async alarm() {
+    const storage = this.state.storage;
+    const now = this.now();
+    const due = [...(await storage.list({ prefix: 'osmw:' }))]
+      .map(([name, waiting]) => ({ key: name.slice(5), ...waiting }))
+      .filter(waiting => waiting.at <= now)
+      .sort((a, b) => a.at - b.at)
+      .slice(0, OSM_AT_ONCE);
+    await Promise.all(due.map(async ({ key, query, tries }) => {
+      try {
+        if (await this.ask(key, query)) return;
+        if (tries + 1 >= OSM_AGAIN.length) await storage.delete('osmw:' + key);
+        else await storage.put('osmw:' + key, { query, tries: tries + 1, at: this.now() + OSM_AGAIN[tries + 1] });
+      } catch (e) {
+        console.error(e);
+      }
+    }));
+    await this.wake(await storage.list({ prefix: 'osmw:' }), true);
   }
 
   /// The copy of an answer, put back together; null when there is none, or a piece is missing.

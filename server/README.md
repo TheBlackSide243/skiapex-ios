@@ -27,6 +27,11 @@ the public Overpass servers, which are often full or broken. So it asks here fir
 - a new one is asked to the public servers (in turn; when one fails or takes more than four seconds
   the next is asked as well) and what they say is kept. The asking goes on when the phone has left,
   so the next time the answer is here;
+- when none of them answers, the phone is told at once (502) and asks them itself, and the question
+  is put by: this server asks it again by itself after five seconds, then at longer and longer
+  pauses, for an hour in all, so the answer is here the next time. It happens often: from
+  Cloudflare the main public server takes no connection at all (seen on 30/12/2026), and the
+  others are slow and often full. Forty questions wait at most, three are asked at a time;
 - a copy is good for a week. Older, it is still given, and renewed meanwhile: with every public
   server down, a place asked about once still has its pistes. "Nothing here" is believed for six
   hours only;
@@ -34,10 +39,12 @@ the public Overpass servers, which are often full or broken. So it asks here fir
   eat, around one place) is refused: this is not an Overpass server for whoever passes by. One
   address may send forty new questions an hour.
 
-Kept are the question, as its hash, and the answer: map data. Not who asked, not when they were
-there, no address. The answer says where it came from in `X-Copy`: `new`, `kept` or `old`. The
+Kept are the question, as its hash, and the answer: map data. A question waiting to be asked
+again is kept written out, until it is answered or its hour is over. Not who asked, not when they
+were there, no address. The answer says where it came from in `X-Copy`: `new`, `kept` or `old`. The
 copies nobody asked for in 200 days are deleted. When this server does not answer, the app asks the
-public ones itself, as before.
+public ones itself, as before. When no public server answers a question, the log of the worker says
+what each one said (`overpass-api.de 521, …`): not the question.
 
 ## The avalanche bulletin and the open lifts
 
