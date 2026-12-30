@@ -265,7 +265,9 @@ import Observation
         }
         // The lock screen and the Dynamic Island, for a real recording only.
         if journal != nil {
-            LiveStatus.update(state: state, analysis: analysis, start: startDate)
+            // With the run going on, when one is: the last of the day, still at the last points.
+            let going = lastRun?.live == true ? analysis.segments.last(where: { $0.kind == .run }) : nil
+            LiveStatus.update(state: state, analysis: analysis, start: startDate, run: going, point: lastPoint, heart: heart)
             // And the friends, when sharing is on.
             LiveShare.update(state: state, point: lastPoint, phase: analysis.current)
             // And the Apple Watch.
@@ -317,7 +319,11 @@ import Observation
 
     private func add(_ fix: CLLocation) {
         lastFix = fix
-        guard fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= 50 else { return }
+        guard fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= 50 else {
+            // Too imprecise to keep, but the recording is alive: the lock screen is told so.
+            if journal != nil { LiveStatus.alive() }
+            return
+        }
         // As often as chosen in Settings: every second, or fewer for the battery.
         if let last = points.last, !GPSRate.current.keeps(after: fix.timestamp.timeIntervalSince(last.t)) { return }
         let point = TrackPoint(t: fix.timestamp,
@@ -338,10 +344,14 @@ import Observation
         // On screen the numbers follow closely; in a pocket, often enough for the lock screen.
         if Date().timeIntervalSince(lastRefresh) >= (appIsActive ? 5 : 30) {
             refresh()
-        } else if journal != nil, Date().timeIntervalSince(lastToWatch) >= 2 {
-            // The watch shows the speed: told every couple of seconds, not only with the numbers.
-            lastToWatch = Date()
-            WatchBridge.shared.push(WatchBridge.state(of: self))
+        } else if journal != nil {
+            if Date().timeIntervalSince(lastToWatch) >= 2 {
+                // The watch shows the speed: told every couple of seconds, not only with the numbers.
+                lastToWatch = Date()
+                WatchBridge.shared.push(WatchBridge.state(of: self))
+            }
+            // And the lock screen, while a run goes on.
+            LiveStatus.glance(point: point, heart: heart)
         }
     }
 

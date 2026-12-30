@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         WatchBridge.shared.start()
+        // "Pausa" on the lock screen and in the Dynamic Island.
+        LiveControl.pause = { Shared.recorder.pause() }
         Task { await Push.register() }
         return true
     }
