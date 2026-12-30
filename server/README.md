@@ -75,7 +75,7 @@ All under `/v1`, JSON in and out. Signed-in calls carry `Authorization: Bearer <
 | `GET /v1/me` · `DELETE /v1/me` `{password}` | the account · delete it and what it shared |
 | `POST /v1/me/invite` `{renew?}` | the code of the invitation link, the same until `renew` (the old one stops working) |
 | `GET /v1/invites/<code>` | who an invitation is from (no sign-in) |
-| `GET /v1/friends` · `POST /v1/friends` `{code}` · `DELETE /v1/friends/<id>` | friends: list, accept an invitation, remove |
+| `GET /v1/friends` · `POST /v1/friends` `{code}` · `DELETE /v1/friends/<id>` | friends: list, accept an invitation, remove (who is removed cannot come back with the link they have: only when you accept an invitation of theirs, or give them a new link) |
 | `PUT /v1/me/seasons/<year>` `{days: [{date, vertical, runs, distance, time, maxSpeed}]}` | the days of a season as the phone has them now; they replace what was there |
 | `GET /v1/board?season=<year>` | one row for you and each friend |
 | `PUT /v1/me/medals` `{medals: [{k, s, l}]}` | the medals of your seasons as the phone has them now (what for, the year the season began, 1 bronze to 3 gold); friends get them with `GET /v1/friends` |

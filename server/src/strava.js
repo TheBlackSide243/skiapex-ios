@@ -5,6 +5,8 @@
 // Off until the secrets STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET are set (the numbers Strava
 // gives who registers an application): without them the app does not show Strava at all.
 
+import { sentJSON } from './sent.js';
+
 const TOKEN_URL = 'https://www.strava.com/oauth/token';
 const REVOKE_URL = 'https://www.strava.com/oauth/revoke';
 // What one address may ask Strava through this server within an hour.
@@ -38,7 +40,8 @@ export class Strava {
     if (request.method !== 'POST') return reply({ error: 'not found' }, 404);
     if (!stravaReady(this.env)) return reply({ error: 'not set up' }, 503);
     if (!this.mayTry(request.headers.get('CF-Connecting-IP') || '')) return reply({ error: 'too many tries' }, 429);
-    const sent = await request.json().catch(() => null);
+    // A code or a token: a few hundred letters at most.
+    const sent = await sentJSON(request, 4096);
     if (!sent || typeof sent !== 'object') return reply({ error: 'bad request' }, 400);
     if (url.pathname === '/strava/token') return this.token(sent);
     if (url.pathname === '/strava/revoke') return this.revoke(sent);

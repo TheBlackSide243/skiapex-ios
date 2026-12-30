@@ -60,11 +60,39 @@ function server(objectEnv) {
     method,
     headers: { 'CF-Connecting-IP': '9.9.9.9', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(bytes ? { 'Content-Type': type } : {}) },
     body: bytes,
+    ...(bytes instanceof ReadableStream ? { duplex: 'half' } : {}),
   }), env);
   return { call, signUp, befriend, send, data: state.storage.data, object };
 }
 
 const day = (date, vertical, more = {}) => ({ date, vertical, runs: 10, distance: 20000, time: 7200, maxSpeed: 18, ...more });
+
+/// Something sent a piece at a time: its beginning at once, the rest when `finish` is called.
+function slowly(bytes) {
+  let controller;
+  const stream = new ReadableStream({
+    start(c) {
+      controller = c;
+      c.enqueue(bytes.slice(0, 10));
+    },
+  });
+  return {
+    stream,
+    finish() {
+      controller.enqueue(bytes.slice(10));
+      controller.close();
+    },
+  };
+}
+
+const moment = () => new Promise(resolve => setTimeout(resolve, 20));
+
+/// The key Apple would give for the notifications, made here.
+async function appleKey() {
+  const { privateKey } = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pkcs8 = Buffer.from(await crypto.subtle.exportKey('pkcs8', privateKey)).toString('base64');
+  return `-----BEGIN PRIVATE KEY-----\n${pkcs8.match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----`;
+}
 
 test('an account signs up, signs in and out, and is not kept in clear', async () => {
   const { call, signUp, data } = server();
@@ -727,4 +755,210 @@ test('the medals of the seasons are kept as last said, and friends see them', as
   // Gone with the account.
   await call('DELETE', '/v1/me', { token: a.token, body: { password: 'neve-2026' } });
   assert.ok(!data.has('medals:' + a.id));
+});
+
+test('a friend taken away does not come back with the link they have', async () => {
+  const { call, signUp } = server();
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const c = await signUp('Carla');
+  const link = async (who, renew = false) => (await call('POST', '/v1/me/invite', { token: who.token, body: { renew } })).body.code;
+  const accept = async (who, code) => (await call('POST', '/v1/friends', { token: who.token, body: { code } })).status;
+  const names = async who => (await call('GET', '/v1/friends', { token: who.token })).body.friends.map(f => f.name);
+  const remove = async (who, other) => (await call('DELETE', '/v1/friends/' + other.id, { token: who.token })).status;
+
+  const code = await link(a);
+  assert.equal(await accept(b, code), 201);
+  assert.equal(await remove(a, b), 200);
+  // To Alex the link he has is one that no longer works; to anyone else it is the link it was.
+  assert.equal(await accept(b, code), 404);
+  assert.deepEqual(await names(a), []);
+  assert.deepEqual(await names(b), []);
+  assert.equal(await accept(c, code), 201);
+  assert.equal(await link(a), code);
+
+  // Alessio changes his mind by accepting an invitation of Alex's: friends as before.
+  assert.equal(await accept(a, await link(b)), 201);
+  assert.deepEqual(await names(a), ['Alex', 'Carla']);
+  // Taken away by Alex this time, it is Alessio who does not come back; Alex may.
+  assert.equal(await remove(b, a), 200);
+  assert.equal(await accept(a, await link(b)), 404);
+  assert.equal(await accept(b, code), 201);
+  assert.deepEqual(await names(b), ['Alessio']);
+
+  // Or by giving a new link: that one is for whoever it is given to.
+  assert.equal(await remove(a, b), 200);
+  assert.equal(await accept(b, code), 404);
+  const fresh = await link(a, true);
+  assert.notEqual(fresh, code);
+  assert.equal(await accept(b, code), 404, 'the old link is gone for everyone');
+  assert.equal(await accept(b, fresh), 201);
+  assert.deepEqual(await names(a), ['Alex', 'Carla']);
+});
+
+test('what is slow to arrive does not undo what happened meanwhile', async () => {
+  const { call, signUp, send } = server();
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const c = await signUp('Carla');
+  const code = (await call('POST', '/v1/me/invite', { token: a.token, body: {} })).body.code;
+  const names = async who => (await call('GET', '/v1/friends', { token: who.token })).body.friends.map(f => f.name);
+
+  // A season of Alessio's is on its way, a piece at a time, when Alex accepts his invitation.
+  const season = slowly(new TextEncoder().encode(JSON.stringify({ days: [day('2026-12-01', 1200)] })));
+  const sending = send('PUT', '/v1/me/seasons/2026', { token: a.token, bytes: season.stream, type: 'application/json' });
+  await moment();
+  assert.equal((await call('POST', '/v1/friends', { token: b.token, body: { code } })).status, 201);
+  season.finish();
+  const shared = await sending;
+  assert.equal(shared.status, 200);
+  assert.equal((await shared.json()).vertical, 1200);
+  assert.deepEqual(await names(a), ['Alex'], 'the season saved does not take the new friend away');
+  assert.deepEqual(await names(b), ['Alessio']);
+
+  // The same with a picture, which is read apart.
+  const jpeg = new Uint8Array(400).fill(7);
+  jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
+  const picture = slowly(jpeg);
+  const setting = send('PUT', '/v1/me/photo', { token: a.token, bytes: picture.stream });
+  await moment();
+  assert.equal((await call('POST', '/v1/friends', { token: c.token, body: { code } })).status, 201);
+  picture.finish();
+  assert.equal((await setting).status, 200);
+  assert.deepEqual(await names(a), ['Alex', 'Carla']);
+  assert.ok((await call('GET', '/v1/me', { token: a.token })).body.photo > 0);
+  const got = await send('GET', '/v1/photos/' + a.id, { token: c.token });
+  assert.deepEqual(new Uint8Array(await got.arrayBuffer()), jpeg);
+});
+
+test('while Apple is asked, what else happens to an account or to a place to meet is kept', async () => {
+  // What to do while the next notification is on its way to Apple, once: it may answer for Apple.
+  let during = null;
+  const sent = [];
+  const { call, signUp } = server({
+    APNS_KEY: await appleKey(),
+    APNS_KEY_ID: 'KEY1234567',
+    APNS_TEAM_ID: 'TEAM123456',
+    APNS_SEND: async url => {
+      const token = url.split('/').pop();
+      sent.push(token);
+      const meanwhile = during;
+      during = null;
+      return (meanwhile && (await meanwhile(token))) || new Response('', { status: 200 });
+    },
+  });
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const c = await signUp('Carla');
+  const phone = letter => letter.repeat(64);
+  const link = async (who, renew = false) => (await call('POST', '/v1/me/invite', { token: who.token, body: { renew } })).body.code;
+  const names = async who => (await call('GET', '/v1/friends', { token: who.token })).body.friends.map(f => f.name);
+  const answer = (who, coming) => call('PUT', `/v1/meetings/${a.id}/answer`, { token: who.token, body: { coming } });
+  const seen = async who => (await call('GET', '/v1/meetings', { token: who.token })).body.meetings[0];
+
+  // Alex accepts the invitation. While Alessio's iPhone is told, Alessio changes his link, and
+  // Apple says it no longer knows that iPhone: forgetting it does not bring the old link back.
+  await call('PUT', '/v1/me/device', { token: a.token, body: { token: phone('a') } });
+  const code = await link(a);
+  let renewed;
+  during = async () => {
+    renewed = await link(a, true);
+    return new Response(JSON.stringify({ reason: 'Unregistered' }), { status: 410 });
+  };
+  assert.equal((await call('POST', '/v1/friends', { token: b.token, body: { code } })).status, 201);
+  assert.deepEqual(sent, [phone('a')]);
+  assert.notEqual(renewed, code);
+  assert.equal(await link(a), renewed, 'the new link is still the link');
+  assert.equal((await call('GET', '/v1/invites/' + renewed)).body.name, 'Alessio');
+  assert.equal((await call('GET', '/v1/me', { token: a.token })).body.devices, 0);
+  assert.deepEqual(await names(a), ['Alex']);
+
+  // A place to meet, and two friends who answer at the same moment: Carla's answer comes while
+  // Alessio's iPhone is told of Alex's. Both are kept.
+  await call('PUT', '/v1/me/device', { token: a.token, body: { token: phone('d') } });
+  assert.equal((await call('POST', '/v1/friends', { token: c.token, body: { code: renewed } })).status, 201);
+  for (const who of [b, c]) await call('PUT', '/v1/me/presence', { token: who.token, body: { lat: 45.93, lon: 7.63 } });
+  await call('PUT', '/v1/me/meeting', { token: a.token, body: { lat: 45.9412, lon: 7.6388, label: 'Rifugio Teodulo' } });
+  during = async () => {
+    assert.equal((await answer(c, true)).status, 200);
+  };
+  assert.equal((await answer(b, true)).status, 200);
+  assert.deepEqual((await seen(a)).answers.map(x => [x.name, x.answer, x.pushed]), [['Alex', 'yes', true], ['Carla', 'yes', true]]);
+
+  // A new place: Alex answers while his own iPhone is still being told of it. His answer is
+  // kept, and so is that he was told.
+  await call('PUT', '/v1/me/device', { token: b.token, body: { token: phone('b') } });
+  during = async token => {
+    assert.equal(token, phone('b'));
+    assert.equal((await answer(b, false)).status, 200);
+  };
+  assert.equal((await call('PUT', '/v1/me/meeting', { token: a.token, body: { lat: 45.9412, lon: 7.6388, label: 'Plateau Rosa' } })).status, 201);
+  assert.deepEqual((await seen(a)).answers.map(x => [x.name, x.answer, x.pushed]), [['Alex', 'no', true], ['Carla', null, false]]);
+  assert.equal((await seen(b)).pushed, true);
+  assert.equal((await seen(b)).answer, 'no');
+});
+
+test('how the snow was is not told for days to come, nor by one account without end', async () => {
+  const { call, signUp } = server();
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const c = await signUp('Carla');
+  const here = { lat: 45.93, lon: 7.63 };
+  const ago = days => new Date(Date.now() - days * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const tell = (who, body) => call('PUT', '/v1/places/visits', { token: who.token, body });
+  const about = async who => (await call('GET', `/v1/places?lat=${here.lat}&lon=${here.lon}`, { token: who.token })).body;
+
+  // The day after tomorrow, a day of the next century, a day that is on no calendar.
+  assert.equal((await tell(a, { ...here, date: ago(-2), snow: 'powder' })).status, 400);
+  assert.equal((await tell(a, { ...here, date: '2099-01-01', snow: 'powder' })).status, 400);
+  assert.equal((await tell(a, { ...here, date: '2026-13-45', snow: 'powder' })).status, 400);
+  assert.equal((await about(b)).latest, null);
+  // Tomorrow, by the clock of Greenwich, is today somewhere.
+  assert.equal((await tell(a, { ...here, date: ago(-1), snow: 'icy' })).status, 201);
+  assert.equal((await call('DELETE', '/v1/places/visits', { token: a.token, body: { date: ago(-1) } })).status, 200);
+
+  // What Alex told stays, however many days Alessio tells of the same place.
+  await tell(b, { ...here, date: ago(200), snow: 'groomed' });
+  for (let i = 0; i < 130; i++) assert.equal((await tell(a, { ...here, date: ago(i), friends: true })).status, 201);
+  assert.equal((await about(a)).mine, 100, 'the newest hundred of his days');
+  assert.equal((await about(b)).mine, 1);
+
+  // And an account tells of so many places, not of the whole world.
+  let told = 0;
+  for (let i = 0; i < 405; i++) {
+    const res = await tell(c, { lat: 40.05 + Math.floor(i / 20) * 0.1, lon: 5.05 + (i % 20) * 0.1, date: ago(1) });
+    if (res.status === 201) told++;
+    else assert.equal(res.status, 409);
+  }
+  assert.equal(told, 400);
+  // A place already told of is still hers to tell of.
+  assert.equal((await tell(c, { lat: 40.05, lon: 5.05, date: ago(2), snow: 'hard' })).status, 201);
+});
+
+test('what is too long to be the app is not read to its end, and one piste too long in name is left out', { timeout: 10000 }, async () => {
+  const { call, signUp, send, data } = server();
+  const a = await signUp('Alessio');
+  const piste = name => ({ name, lat: 45.93, lon: 7.63, best: 300, speed: 19, runs: 3, date: '2026-11-20' });
+  const kept = await call('PUT', '/v1/me/pistes', { token: a.token, body: { pistes: [piste('Ventina'), piste('x'.repeat(121)), piste('Gran Bosco')] } });
+  assert.equal(kept.status, 200);
+  assert.equal(kept.body.pistes, 2);
+  assert.deepEqual(data.get('pistes:' + a.id).map(p => p.n), ['Ventina', 'Gran Bosco']);
+
+  // Half a megabyte: refused as it is, and what was there stays.
+  const long = { pistes: [piste('Sola')], more: 'x'.repeat(500 * 1024) };
+  assert.equal((await call('PUT', '/v1/me/pistes', { token: a.token, body: long })).status, 400);
+  assert.equal(data.get('pistes:' + a.id).length, 2);
+  // Something that never ends is not waited for.
+  let pieces = 0;
+  const endless = new ReadableStream({
+    pull(controller) {
+      pieces++;
+      controller.enqueue(new Uint8Array(64 * 1024).fill(0x20));
+    },
+  });
+  assert.equal((await send('PUT', '/v1/me/pistes', { token: a.token, bytes: endless, type: 'application/json' })).status, 400);
+  assert.ok(pieces < 12, 'given up after a quarter of a megabyte');
+  // The same for an account being made: nobody is signed in yet.
+  assert.equal((await call('POST', '/v1/accounts', { body: { username: 'Lungo', password: 'neve-2026', more: 'x'.repeat(500 * 1024) } })).status, 400);
+  assert.ok(!data.has('user:lungo'));
 });

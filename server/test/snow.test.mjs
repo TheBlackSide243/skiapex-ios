@@ -384,6 +384,7 @@ test('what is not a code is not sent to Strava, and a refusal is told apart from
   assert.equal((await s.post('/strava/token', {})).status, 400);
   assert.equal((await s.post('/strava/token', { code: 'has spaces & more' })).status, 400);
   assert.equal((await s.post('/strava/token', { code: 12345678 })).status, 400);
+  assert.equal((await s.post('/strava/token', { code: 'c'.repeat(40), more: 'x'.repeat(8000) })).status, 400, 'too long to be a code');
   assert.equal(s.calls.length, 0);
   const refused = await s.post('/strava/token', { code: 'c'.repeat(40) });
   assert.equal(refused.status, 401);
