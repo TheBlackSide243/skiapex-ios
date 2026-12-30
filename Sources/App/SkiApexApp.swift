@@ -157,7 +157,7 @@ enum Demo {
     /// The tab the screen asked for is in.
     static var tab: Int {
         switch screen {
-        case "days", "day", "timeline", "run", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin", "gear": 1
+        case "days", "day", "timeline", "run", "turns", "numbers", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin", "gear": 1
         case "guide", "explore", "resort", "safety", "meet": 2
         case "friends", "friend": 3
         case "settings", "looks", "profile", "gps", "integrations": 4

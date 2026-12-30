@@ -91,7 +91,9 @@ struct GearView: View {
                         .iconBox()
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.name).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
-                        Text(subtitle(item, last: use.last)).font(.caption).foregroundStyle(Theme.sub).lineLimit(1).minimumScaleFactor(0.8)
+                        // On two lines when it is long: cut short, the day of the last outing was lost.
+                        Text(subtitle(item, last: use.last)).font(.caption).foregroundStyle(Theme.sub)
+                            .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 6)
                     Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundStyle(Theme.sub)

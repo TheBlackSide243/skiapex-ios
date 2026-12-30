@@ -621,6 +621,11 @@ private struct HelpPage: View {
 /// What came with this version.
 private struct NewsPage: View {
     private static let news: [(symbol: String, title: String, text: String)] = [
+        ("arrow.left.arrow.right", "Curve e salti", "Mentre scendi l'iPhone conta le curve, quanto pieghi e i salti con il tempo in aria. Li trovi nella discesa, nella giornata e tra i record. Sono stime; si spengono in Impostazioni → Registrazione."),
+        ("lock.fill", "La discesa sulla schermata di blocco", "Mentre scendi, la schermata di blocco e la Dynamic Island mostrano la velocità, quanto sei sceso e da quanto dura la discesa; in risalita, i numeri della giornata. Da lì metti anche in pausa e riprendi."),
+        ("tag.fill", "Attrezzatura", "Sci e tavole con le giornate, i chilometri e il dislivello fatti con ognuno, e un promemoria per sciolina e lamine ogni tot giornate. In Statistiche; dal menu di una giornata scegli con cosa l'hai sciata."),
+        ("flame", "Calorie e discese in Salute", "Ogni giornata ha le calorie stimate dal tuo peso, che dici in Impostazioni → Integrazioni. L'allenamento salvato in Salute ora ha le discese una per una, la distanza e le calorie."),
+        ("exclamationmark.triangle.fill", "Valanghe e impianti aperti", "Nella pagina di una stazione il bollettino valanghe della zona, con il grado di pericolo per quota, e dove i gestori lo pubblicano (per ora Dolomiti Superski) quanti impianti e piste sono aperti adesso."),
         ("applewatch.radiowaves.left.and.right", "Continua sul Watch, guarda l'iPhone", "Passi la giornata al Watch, che registra anche il battito, e Registra sull'iPhone resta: velocità, battito e traccia quasi in diretta finché la tieni aperta."),
         ("flame.fill", "Lo sforzo sulla mappa", "Mentre scii la traccia prende i colori dello sforzo, dal riposo al massimo: dal battito con l'Apple Watch, altrimenti stimato da velocità e curve. Si cambia in Impostazioni → Registrazione."),
         ("heart.fill", "Dove ti sei impegnato", "Ogni giornata ha la sua pagina Sforzo: il tempo in ogni livello e, sulla mappa, i momenti più intensi. In Statistiche lo sforzo di tutta la stagione."),
@@ -689,6 +694,8 @@ private struct PrivacyPage: View {
         SettingsPageBody(title: "Ski Apex e i tuoi dati") {
             Panel("Sul tuo iPhone") {
                 Words("Le giornate, con le tracce e i posti, restano sul tuo iPhone, e nel tuo iCloud se accendi la copia. Nessuno le vede se non le condividi tu.")
+                Words("Curve e salti: i sensori di movimento sono letti sull'iPhone e i conti restano nella giornata. Anche le letture, se scegli di tenerle, restano in un file sul tuo iPhone.")
+                Words("Attrezzatura e peso: restano sul tuo iPhone. L'attrezzatura va anche nella copia di sicurezza che fai tu.")
             }
             Panel("Quello che esce") {
                 Words("Nomi delle piste e meteo: la zona della giornata, a OpenStreetMap (attraverso il server di Ski Apex, che tiene una copia della mappa e non di chi la chiede) e a Open-Meteo, senza il tuo nome. Si spegne da Integrazioni.")
@@ -702,6 +709,11 @@ private struct PrivacyPage: View {
                 Words("Punto d'incontro: solo quando lo mandi. Agli amici arriva il posto che hai scelto sulla mappa, non dove sei, e sparisce dopo l'orario o dopo mezza giornata. Se rispondi a quello di un amico, lui vede se ci sei o no; gli altri amici no.")
                 Words("Inviti mentre scii: se hai un account degli amici, mentre registri il server sa in che zona stai sciando, al chilometro, per farti arrivare i punti d'incontro degli amici che sono lì; chi ti invita vede il tuo nome tra gli invitati. Lo dimentica dopo mezza giornata. Si spegne in Amici.")
                 Words("Copia su iCloud: solo se la accendi. Le giornate vanno nel tuo iCloud, quello di Apple: il server di Ski Apex non le vede.")
+                Words("Valanghe e impianti: quando apri la pagina di una stazione, al server di Ski Apex arriva il posto della stazione, non il tuo, per chiedere il bollettino ai servizi valanghe e gli impianti aperti a chi li pubblica. Senza account e senza il tuo nome.")
+                Words("Salute: solo se lo scegli tu. La giornata va in Salute, che è di Apple, come allenamento con il percorso, le discese e le calorie stimate; da Salute Ski Apex legge solo il battito.")
+                if Strava.shared.offered {
+                    Words("Strava: solo se la colleghi. La giornata che carichi va dall'iPhone a Strava con la traccia e, se c'è, il battito. Il server di Ski Apex serve solo al collegamento e non tiene niente.")
+                }
             }
             Panel("Mai") {
                 Words("Niente pubblicità, niente tracciamento, niente dati venduti. Eliminando l'account dal Profilo, il server cancella tutto quello che aveva.")
@@ -726,6 +738,17 @@ private struct CreditsPage: View {
             }
             Panel("Mappa") {
                 Words("La mappa sotto le tracce è Mappe di Apple.")
+            }
+            Panel("Valanghe e impianti") {
+                Words("Bollettini valanghe: i servizi valanghe europei (EAWS), dai dati aperti di avalanche.report; ogni bollettino porta il nome del servizio che l'ha scritto.")
+                Link("avalanche.report", destination: URL(string: "https://avalanche.report")!)
+                    .font(.subheadline)
+                Words("Impianti e piste aperti: Open Data Hub dell'Alto Adige, con i dati di Dolomiti Superski (licenza CC0).")
+                Link("opendatahub.com", destination: URL(string: "https://opendatahub.com")!)
+                    .font(.subheadline)
+            }
+            Panel("Calorie") {
+                Words("Le calorie sono stimate con i valori del Compendium of Physical Activities per lo sci e lo snowboard.")
             }
         }
     }

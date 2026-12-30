@@ -1,4 +1,11 @@
-Ski Apex 0.13.1
+Ski Apex 0.14.0
+- Curve e salti: mentre scendi l'iPhone conta le curve, quanto pieghi e i salti con il tempo in aria. Li trovi nella discesa, nella giornata e tra i record. Sono stime dai sensori di movimento; si spengono in Impostazioni, Registrazione. Non vale per le giornate registrate dal Watch.
+- Schermata di blocco e Dynamic Island: mentre scendi vedi velocita', quanto sei sceso e da quanto dura la discesa; in risalita i numeri della giornata. Da li' metti in pausa e riprendi.
+- Attrezzatura: sci e tavole con giornate, chilometri e dislivello fatti con ognuno, e un promemoria per sciolina e lamine. In Statistiche, e dal menu di una giornata.
+- Calorie stimate in ogni giornata, dal peso che dici in Impostazioni, Integrazioni. In Salute l'allenamento ha ora le discese una per una, la distanza e le calorie.
+- Valanghe e impianti: nella pagina di una stazione il bollettino valanghe della zona e, per ora solo nell'area Dolomiti Superski, quanti impianti e piste sono aperti adesso.
+- Corretto: l'app poteva chiudersi in Skipass e costi con un prezzo di 0; dopo una pausa la quota ripartiva sbagliata; con il Watch spento l'iPhone non lasciava registrare, e viceversa; Scarta la registrazione ora chiede conferma; una giornata registrata in due pezzi conta come una.
+Da provare: una discesa con l'iPhone in tasca e poi Curve e salti nella discesa; la schermata di blocco mentre scendi; una stazione dell'Alto Adige, per vedere bollettino e impianti.
 - Piste anche quando i server di OpenStreetMap non rispondono: l'app le chiede prima al server di Ski Apex, che tiene una copia della mappa dei posti gia' chiesti e risponde subito. Se non ce l'ha, la chiede lui e la tiene per la prossima volta.
 - Eliminare una giornata e' piu' difficile: il pulsante va tenuto premuto, e la giornata resta 30 giorni in Eliminate di recente, in fondo alle Giornate, da dove la ripristini.
 - La mappa si scarica da sola: quando inizi una giornata l'app legge dove sei e tiene sull'iPhone piste, impianti e rifugi di li', anche per quando non c'e' campo. Si spegne in Impostazioni, Mappe scaricate.
@@ -11,13 +18,3 @@ Ski Apex 0.13.1
 - Dove eri piu' impegnato: ogni giornata ha il riquadro Sforzo e una pagina con la mappa colorata e i momenti piu' intensi; in Statistiche lo sforzo della stagione.
 - Medaglie: sette per stagione, bronzo, argento e oro. Nel tuo profilo, in Statistiche e nel profilo degli amici.
 - Presentazione: al primo avvio quattro pagine per accendere amici in diretta, sfida sulle piste, punti d'incontro, iCloud e notifiche. Si rivede da Impostazioni, Aiuto e prova.
-Da provare: aprire la mappa di un posto dove non sei mai stato e poi riaprirla, la seconda volta deve arrivare subito; eliminare una giornata e ripristinarla da Eliminate di recente.
-- Il Watch anche sull'iPhone: quando registra il Watch da solo, in Registra sull'iPhone vedi i suoi numeri e la traccia.
-- Frequenza del GPS: in Impostazioni, Registrazione, un punto ogni 1, 2 o 5 secondi.
-- Corretto: la mappa che ogni tanto spariva mentre si registrava.
-- Piste completate: nella pagina di una stazione vedi quante delle sue piste hai gia' sciato e quali ti mancano; sulla mappa, con Fatte, le altre sbiadiscono.
-- Trofei: in Statistiche, per giornate, velocita', dislivello, posti e piste nere.
-- Video della giornata: dalla pagina di una giornata, con la traccia che si disegna sulla mappa e i numeri che salgono.
-- Contro il tuo migliore: mentre scendi una pista gia' fatta, in Registra vedi se sei avanti o indietro rispetto al tuo tempo migliore.
-- Skipass e costi: in Prezzi dei posti scrivi tu quanto costa una giornata in un posto, quando Snowit non pubblica il prezzo o quando e' cambiato. Vale per tutte le giornate li'. Puoi scrivere anche quanto hai pagato davvero l'attivazione di SnowitPass.
-- Obiettivi della stagione: in Statistiche scegli un traguardo di giornate, dislivello o chilometri e vedi a che punto sei.

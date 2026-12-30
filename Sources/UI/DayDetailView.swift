@@ -47,13 +47,21 @@ struct DayDetailView: View {
     private var look: MapLook { MapLook(rawValue: mapLook) ?? .standard }
 
     var body: some View {
-        ScrollView {
-            if let day {
-                content(day)
-            } else if missing {
-                Text("Questa giornata non si trova più.").foregroundStyle(Theme.sub).padding(40)
-            } else {
-                ProgressView().padding(60)
+        ScrollViewReader { reader in
+            ScrollView {
+                if let day {
+                    content(day)
+                } else if missing {
+                    Text("Questa giornata non si trova più.").foregroundStyle(Theme.sub).padding(40)
+                } else {
+                    ProgressView().padding(60)
+                }
+            }
+            // For the pictures: the page already at the calories, the turns and the jumps.
+            .task(id: moves != nil) {
+                guard Demo.screen == "numbers", moves != nil else { return }
+                try? await Task.sleep(for: .milliseconds(700))
+                reader.scrollTo("motion", anchor: .center)
             }
         }
         .screen()
@@ -196,7 +204,7 @@ struct DayDetailView: View {
         if !Demo.isOn { photos = DayPhotos.assets(from: loaded.start, to: loaded.end).map { PhotoItem(asset: $0) } }
         guard first else { return }
         switch Demo.screen {
-        case "run": if loaded.runs.count > 2 { run = loaded.runs[2] }
+        case "run", "turns": if loaded.runs.count > 2 { run = loaded.runs[2] }
         case "replay": replaying = true
         case "share", "story": sharing = true
         case "film": filming = true
@@ -351,7 +359,7 @@ struct DayDetailView: View {
                 }
             }
 
-            if let moves { MotionPanel(stats: moves) }
+            if let moves { MotionPanel(stats: moves).id("motion") }
 
             if let effort, effort.total > 0 {
                 EffortPanel(sheet: effort) { showingEffort = true }
