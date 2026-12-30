@@ -268,6 +268,9 @@ struct ResortDetailView: View {
     /// The pistes and the lifts, for the numbers and to download them; the snow of today.
     @State private var terrain: Terrain?
     @State private var now: SnowNow?
+    /// The avalanche bulletin of its region and its lifts open now, where somebody publishes them.
+    @State private var bulletin: SnowSafety.Bulletin?
+    @State private var lifts: LiftsReport?
 
     private var look: MapLook { MapLook(rawValue: mapLook) ?? .standard }
 
@@ -308,6 +311,12 @@ struct ResortDetailView: View {
                 }
                 ResortMapButtons(resort: resort, terrain: terrain)
                 if let now { TodayPanel(now: now) }
+                if let lifts { LiftsPanel(report: lifts) }
+                if case .report(let report)? = bulletin {
+                    AvalanchePanel(report: report)
+                } else if bulletin == .silent {
+                    NoBulletinNote()
+                }
 
                 if let days = guide.forecasts[resort.id] {
                     StatGrid {
@@ -388,6 +397,21 @@ struct ResortDetailView: View {
             }
             now = try? await SnowNow.fetch(lat: resort.lat, lon: resort.lon)
             terrain = try? await Terrains.shared.terrain(lat: resort.lat, lon: resort.lon)
+        }
+        // Asked apart, each shown as it arrives: the pistes above may take a while.
+        .task {
+            if Demo.isOn {
+                bulletin = AvalancheReport.demo.map { .report($0) }
+            } else {
+                bulletin = await SnowSafety.avalanche(lat: resort.lat, lon: resort.lon)
+            }
+        }
+        .task {
+            if Demo.isOn {
+                lifts = LiftsReport.demo
+            } else {
+                lifts = await SnowSafety.lifts(lat: resort.lat, lon: resort.lon)
+            }
         }
         .sheet(item: $planning) { TripEditor(trip: $0, isNew: true) }
     }
