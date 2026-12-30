@@ -11,6 +11,9 @@ on:
       args:
         description: More arguments for the app (for example -key value); empty for none
         default: ''
+      lang:
+        description: The language of the app, it or en
+        default: 'it'
 
 permissions:
   contents: read
@@ -43,6 +46,8 @@ jobs:
         env:
           SCREENS: ${{ inputs.screens }}
           ARGS: ${{ inputs.args }}
+          LANG_CODE: ${{ inputs.lang }}
+          LOCALE_CODE: ${{ inputs.lang == 'en' && 'en_GB' || 'it_IT' }}
 
       - uses: actions/upload-artifact@v4
         if: always()

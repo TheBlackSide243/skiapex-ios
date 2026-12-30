@@ -252,12 +252,6 @@ enum Theme {
             return plain.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? plain
         }
         UISegmentedControl.appearance().setTitleTextAttributes([.font: round(13, .semibold)], for: .normal)
-        // A name too long for its part of a segmented picker gets smaller instead of being cut:
-        // "Snowboard" among the four activities was "Snowb…" where the buttons of the right edge
-        // take their room.
-        let segment = UILabel.appearance(whenContainedInInstancesOf: [UISegmentedControl.self])
-        segment.adjustsFontSizeToFitWidth = true
-        segment.minimumScaleFactor = 0.7
         UINavigationBar.appearance().largeTitleTextAttributes = [.font: round(UIFont.preferredFont(forTextStyle: .largeTitle).pointSize, .heavy)]
         UINavigationBar.appearance().titleTextAttributes = [.font: round(UIFont.preferredFont(forTextStyle: .headline).pointSize, .bold)]
     }

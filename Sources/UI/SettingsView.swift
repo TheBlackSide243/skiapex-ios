@@ -248,6 +248,30 @@ private struct LookPage: View {
     }
 }
 
+/// The four activities, two by two, as the pills of the seasons are: in the one row of a
+/// segmented picker, where the buttons of the right edge take their room, "Snowboard" was cut
+/// ("Snowb…").
+private struct SportPills: View {
+    @Binding var sport: String
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+            ForEach(Sport.allCases) { one in
+                let on = one.rawValue == sport
+                Button { withAnimation(.snappy) { sport = one.rawValue } } label: {
+                    Text(LocalizedStringKey(one.label)).font(.subheadline.weight(.semibold))
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(on ? Theme.onAccent : Theme.text)
+                        .background(on ? Theme.accent : Theme.input, in: Capsule())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
 /// What a recording is saved as and how its numbers are shown.
 private struct RecordingPage: View {
     @Environment(Recorder.self) private var recorder
@@ -265,10 +289,7 @@ private struct RecordingPage: View {
     var body: some View {
         SettingsPageBody(title: "Registrazione") {
             Panel("Attività") {
-                Picker("Attività", selection: $sport) {
-                    ForEach(Sport.allCases) { Text(LocalizedStringKey($0.label)).tag($0.rawValue) }
-                }
-                .pickerStyle(.segmented)
+                SportPills(sport: $sport)
                 Words("Le nuove giornate vengono salvate così. Puoi cambiarlo per ogni giornata dal suo menu.", small: true)
             }
             Panel("Unità") {
