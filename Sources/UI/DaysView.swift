@@ -14,6 +14,7 @@ struct DaysView: View {
     @State private var newTrip: Trip?
     @State private var error: String?
     @State private var showingBin = Demo.screen == "bin"
+    @State private var showingGear = ["gear", "gearedit"].contains(Demo.screen ?? "")
     @State private var numbers = ["stats", "heat", "recap", "pistes", "piste", "pass", "goals", "trophies", "medals"].contains(Demo.screen ?? "")
 
     var body: some View {
@@ -21,6 +22,8 @@ struct DaysView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     ErrorBanner(error: $error)
+                    // The wax or the edges of a pair of skis, while it is time.
+                    CareCards { showingGear = true }
                     if !library.days.isEmpty { lifetime }
                     upcoming
                     if library.days.isEmpty {
@@ -42,6 +45,7 @@ struct DaysView: View {
             .navigationDestination(for: UUID.self) { DayDetailView(id: $0) }
             .navigationDestination(isPresented: $numbers) { StatsView() }
             .navigationDestination(isPresented: $showingBin) { BinView() }
+            .navigationDestination(isPresented: $showingGear) { GearView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -63,7 +67,7 @@ struct DaysView: View {
             .onAppear {
                 if season == nil { season = library.seasons.first }
                 // The screenshots of a day open the newest one.
-                let inside = ["day", "timeline", "run", "replay", "share", "story", "film", "effort", "delete"]
+                let inside = ["day", "timeline", "run", "turns", "numbers", "replay", "share", "story", "film", "effort", "delete"]
                 if inside.contains(Demo.screen ?? ""), path.isEmpty, let first = library.days.first { path = [first.id] }
             }
         }
@@ -108,7 +112,11 @@ struct DaysView: View {
         }
     }
 
-    private var current: Season? { season ?? library.seasons.first }
+    /// The season chosen, while it still has days: its last one deleted, the newest season.
+    private var current: Season? {
+        if let season, library.seasons.contains(season) { return season }
+        return library.seasons.first
+    }
     private var shown: [DaySummary] { library.days(in: current) }
 
     // MARK: The numbers of always
@@ -196,7 +204,7 @@ struct DaysView: View {
         return VStack(alignment: .leading, spacing: 12) {
             SectionTitle(String(localized: "Stagione \(label)"))
             StatGrid {
-                StatTile(value: "\(days.count)", label: "Giornate", symbol: "calendar")
+                StatTile(value: "\(Gears.snowDays(days))", label: "Giornate", symbol: "calendar")
                 StatTile(value: "\(s.reduce(0) { $0 + $1.runs })", label: "Discese", symbol: "figure.skiing.downhill")
                 StatTile(value: Fmt.height(s.reduce(0) { $0 + $1.vertical }), label: "Dislivello", symbol: "arrow.down.right")
                 StatTile(value: Fmt.distance(s.reduce(0) { $0 + $1.runDistance }), label: "Sciati", symbol: "point.topleft.down.to.point.bottomright.curvepath")

@@ -14,6 +14,7 @@ struct StatsView: View {
     @State private var pass = Demo.screen == "pass"
     @State private var trophies = Demo.screen == "trophies"
     @State private var medals = Demo.screen == "medals"
+    @State private var showingGear = false
 
     var body: some View {
         Group {
@@ -37,6 +38,8 @@ struct StatsView: View {
                             Button { pass = true } label: { passRow(current) }
                                 .buttonStyle(PressStyle())
                         }
+                        Button { showingGear = true } label: { gearRow }
+                            .buttonStyle(PressStyle())
                         HStack(spacing: 10) {
                             Button { heat = true } label: { Label("Mappa di calore", systemImage: "flame") }
                                 .buttonStyle(SecondaryButtonStyle())
@@ -57,6 +60,7 @@ struct StatsView: View {
             .navigationDestination(isPresented: $pistes) { PistesView() }
             .navigationDestination(isPresented: $trophies) { TrophiesView() }
             .navigationDestination(isPresented: $medals) { MedalsView() }
+            .navigationDestination(isPresented: $showingGear) { GearView() }
             .navigationDestination(isPresented: $pass) {
                 if let current { PassView(season: current) }
             }
@@ -166,7 +170,40 @@ struct StatsView: View {
         .contentShape(Rectangle())
     }
 
-    private var current: Season? { all ? nil : (season ?? library.seasons.first) }
+    /// The way to the skis and the boards, with what it is time for when something is.
+    private var gearRow: some View {
+        let inUse = library.gear.filter { $0.retired != true }
+        let detail: String
+        if let due = Gears.due(library.gear, days: library.days).first {
+            detail = "\(due.care.dueTitle): \(due.item.name)"
+        } else if inUse.isEmpty {
+            detail = String(localized: "Quanto hanno fatto sci e tavole, promemoria per sciolina e lamine")
+        } else {
+            detail = inUse.map(\.name).joined(separator: " · ")
+        }
+        return HStack(spacing: 12) {
+            Image(systemName: "wrench.and.screwdriver.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                .frame(width: 40, height: 40)
+                .iconBox()
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Attrezzatura").font(.headline).foregroundStyle(Theme.text)
+                Text(detail).font(.caption).foregroundStyle(Theme.sub).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 6)
+            Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundStyle(Theme.sub)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .contentShape(Rectangle())
+    }
+
+    /// The season chosen, while it still has days: its last one deleted, the newest season.
+    private var current: Season? {
+        if all { return nil }
+        if let season, library.seasons.contains(season) { return season }
+        return library.seasons.first
+    }
     private var days: [DaySummary] { library.days(in: current) }
 
     private var scope: some View {
@@ -198,12 +235,14 @@ struct StatsView: View {
 
     private var totals: some View {
         let s = days.map(\.stats)
-        let count = Double(max(1, days.count))
+        // The days on the snow, not the recordings: a day recorded in two parts is one.
+        let onSnow = Gears.snowDays(days)
+        let count = Double(max(1, onSnow))
         let vertical = s.reduce(0) { $0 + $1.vertical }
         let runs = s.reduce(0) { $0 + $1.runs }
         return VStack(spacing: 10) {
             StatGrid {
-                StatTile(value: "\(days.count)", label: "Giornate", symbol: "calendar")
+                StatTile(value: "\(onSnow)", label: "Giornate", symbol: "calendar")
                 StatTile(value: "\(runs)", label: "Discese", symbol: "figure.skiing.downhill")
                 StatTile(value: Fmt.height(vertical), label: "Dislivello", symbol: "arrow.down.right")
                 StatTile(value: Fmt.distance(s.reduce(0) { $0 + $1.runDistance }), label: "Sciati", symbol: "point.topleft.down.to.point.bottomright.curvepath")
@@ -239,6 +278,15 @@ struct StatsView: View {
         add("Discesa più lunga", "point.topleft.down.to.point.bottomright.curvepath", { $0.longestRun }, { Fmt.distance($0.longestRun) })
         add("Più chilometri in un giorno", "road.lanes", { $0.runDistance }, { Fmt.distance($0.runDistance) })
         add("Quota più alta", "mountain.2", { $0.topAlt }, { Fmt.height($0.topAlt) })
+        // What the motion sensors counted, for the days that have it.
+        func addMoves(_ label: String, _ symbol: String, _ key: (MoveNote) -> Double, _ text: (MoveNote) -> String) {
+            let counted = days.compactMap { day in day.moves.map { (day: day, note: $0) } }
+            guard let best = counted.max(by: { key($0.note) < key($1.note) }), key(best.note) > 0 else { return }
+            out.append(Record(id: label, symbol: symbol, day: best.day, value: text(best.note)))
+        }
+        addMoves("Più curve in un giorno", "arrow.left.arrow.right", { Double($0.c) }, { "\($0.c)" })
+        addMoves("Piega più profonda", "angle", { $0.l }, { "\(Fmt.number($0.l))°" })
+        addMoves("Salto più lungo", "arrow.up.forward", { $0.a }, { "\(Fmt.air($0.a)) · \(Fmt.jump($0.highest))" })
         return out
     }
 

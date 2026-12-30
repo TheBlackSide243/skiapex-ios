@@ -21,7 +21,10 @@ struct DayDetailView: View {
     @State private var tracks: [MapTrack] = []
     /// How hard the day was, worked out when it is read.
     @State private var effort: EffortSheet?
+    /// Its turns and jumps, when the motion sensors counted them.
+    @State private var moves: MotionStats?
     @State private var showingEffort = false
+    @State private var managingGear = false
     @State private var gpx: URL?
     @State private var confirmDelete = false
     @State private var renaming = false
@@ -44,13 +47,21 @@ struct DayDetailView: View {
     private var look: MapLook { MapLook(rawValue: mapLook) ?? .standard }
 
     var body: some View {
-        ScrollView {
-            if let day {
-                content(day)
-            } else if missing {
-                Text("Questa giornata non si trova più.").foregroundStyle(Theme.sub).padding(40)
-            } else {
-                ProgressView().padding(60)
+        ScrollViewReader { reader in
+            ScrollView {
+                if let day {
+                    content(day)
+                } else if missing {
+                    Text("Questa giornata non si trova più.").foregroundStyle(Theme.sub).padding(40)
+                } else {
+                    ProgressView().padding(60)
+                }
+            }
+            // For the pictures: the page already at the calories, the turns and the jumps.
+            .task(id: moves != nil) {
+                guard Demo.screen == "numbers", moves != nil else { return }
+                try? await Task.sleep(for: .milliseconds(700))
+                reader.scrollTo("motion", anchor: .center)
             }
         }
         .screen()
@@ -84,10 +95,40 @@ struct DayDetailView: View {
                             }
                         }
                     } label: { Label("Attività", systemImage: "figure.skiing.downhill") }
+                    Menu {
+                        // What it was skied on: the gear in use, and the one it is on if put away since.
+                        ForEach(library.gear.filter { $0.retired != true || $0.id == day?.gear }) { item in
+                            Button {
+                                library.setGear(id, to: item.id)
+                            } label: {
+                                if day?.gear == item.id {
+                                    Label(item.name, systemImage: "checkmark")
+                                } else {
+                                    Text(item.name)
+                                }
+                            }
+                        }
+                        if day?.gear != nil {
+                            Button { library.setGear(id, to: nil) } label: { Text("Nessuna") }
+                        }
+                        Button { managingGear = true } label: { Label("Gestisci l'attrezzatura", systemImage: "slider.horizontal.3") }
+                    } label: { Label("Attrezzatura", systemImage: "tag") }
                     if HealthSync.available {
                         Button { Task { await toHealth() } } label: {
                             Label(LocalizedStringKey(day?.inHealth == true ? "Aggiorna il battito da Salute" : "Salva in Salute"), systemImage: "heart")
                         }
+                    }
+                    if let number = day?.strava, let page = StravaLink.activity(number) {
+                        // The words Strava asks for, as they are.
+                        Link(destination: page) {
+                            Label {
+                                Text(verbatim: "View on Strava")
+                            } icon: {
+                                Image(systemName: "arrow.up.forward.square")
+                            }
+                        }
+                    } else if Strava.shared.connected, day?.points.isEmpty == false {
+                        Button { Task { await toStrava() } } label: { Label("Carica su Strava", systemImage: "arrow.up.circle") }
                     }
                     Button(role: .destructive) { confirmDelete = true } label: { Label("Elimina", systemImage: "trash") }
                 } label: {
@@ -127,6 +168,7 @@ struct DayDetailView: View {
         .navigationDestination(isPresented: $showingEffort) {
             if let day { EffortView(day: day) }
         }
+        .navigationDestination(isPresented: $managingGear) { GearView() }
         .sheet(isPresented: $sharing) {
             if let day { ShareSheet(day: day) }
         }
@@ -156,11 +198,13 @@ struct DayDetailView: View {
         day = loaded
         tracks = MapTrack.build(points: loaded.points, segments: loaded.segments)
         effort = EffortSheet(loaded)
+        let counted = loaded.motion?.stats(in: loaded.segments)
+        moves = counted?.isEmpty == false ? counted : nil
         gpx = loaded.points.isEmpty ? nil : (try? GPX.file(loaded))
         if !Demo.isOn { photos = DayPhotos.assets(from: loaded.start, to: loaded.end).map { PhotoItem(asset: $0) } }
         guard first else { return }
         switch Demo.screen {
-        case "run": if loaded.runs.count > 2 { run = loaded.runs[2] }
+        case "run", "turns": if loaded.runs.count > 2 { run = loaded.runs[2] }
         case "replay": replaying = true
         case "share", "story": sharing = true
         case "film": filming = true
@@ -176,6 +220,19 @@ struct DayDetailView: View {
         defer { busy = false }
         do {
             try await HealthSync.save(id)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// To Strava as an activity: its number there is kept with the day.
+    @MainActor private func toStrava() async {
+        busy = true
+        defer { busy = false }
+        do {
+            try await Strava.shared.upload(id)
+        } catch Strava.Failure.canceled {
+            // Nothing to say.
         } catch {
             self.error = error.localizedDescription
         }
@@ -212,6 +269,9 @@ struct DayDetailView: View {
                         if day.manual == true {
                             Chip(symbol: "square.and.pencil", text: String(localized: "Scritta a mano"))
                         }
+                        if let gear = day.gear, let item = library.gear.first(where: { $0.id == gear }) {
+                            Chip(symbol: "tag", text: item.name, color: Theme.accent)
+                        }
                         if let resort = day.resort, resort != day.place {
                             Chip(symbol: "mountain.2", text: resort, color: Theme.accent)
                         }
@@ -227,6 +287,9 @@ struct DayDetailView: View {
                         }
                         if day.inHealth == true {
                             Chip(symbol: "heart.fill", text: String(localized: "In Salute"), color: Theme.bad)
+                        }
+                        if day.strava != nil {
+                            Chip(symbol: "arrow.up.forward.square", text: "Strava", color: Color(hex: StravaLink.orange))
                         }
                         if busy { ProgressView().controlSize(.small) }
                     }
@@ -290,7 +353,13 @@ struct DayDetailView: View {
                     StatTile(value: "\(Int(average.rounded())) bpm", label: "Battito medio", symbol: "heart")
                     StatTile(value: "\(Int(top.rounded())) bpm", label: "Battito max", symbol: "heart.fill")
                 }
+                if !day.segments.isEmpty {
+                    StatTile(value: "\(s.lifts)", label: "Risalite", symbol: "arrow.up.right")
+                    StatTile(value: "\(Int(Energy.active(day, weight: Energy.weight).rounded())) kcal", label: "Calorie stimate", symbol: "flame")
+                }
             }
+
+            if let moves { MotionPanel(stats: moves).id("motion") }
 
             if let effort, effort.total > 0 {
                 EffortPanel(sheet: effort) { showingEffort = true }

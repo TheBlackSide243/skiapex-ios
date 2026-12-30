@@ -1,7 +1,8 @@
 # Ski Apex server
 
-Accounts, friends and the leaderboards among friends, for the **Amici** tab of the app, and the
-pistes of OpenStreetMap with a copy kept. A Cloudflare Worker with two Durable Objects (SQLite-backed:
+Accounts, friends and the leaderboards among friends, for the **Amici** tab of the app, the
+pistes of OpenStreetMap with a copy kept, the avalanche bulletin and the open lifts of a ski area,
+and the way to Strava. A Cloudflare Worker with two Durable Objects (SQLite-backed:
 it runs on the free plan).
 
 ## What it keeps
@@ -38,6 +39,30 @@ there, no address. The answer says where it came from in `X-Copy`: `new`, `kept`
 copies nobody asked for in 200 days are deleted. When this server does not answer, the app asks the
 public ones itself, as before.
 
+## The avalanche bulletin and the open lifts
+
+The page of a ski area in the app shows the avalanche bulletin of its region and, where it is
+published, which lifts and pistes are open. Both are asked here, with no account:
+
+- `GET /snow/avalanche?lat=&lon=&lang=` → the bulletin valid now for the region the point is in:
+  the danger level and its bands of altitude, the avalanche problems with their aspects, the
+  tendency, the headline and the text, and who published it. From the bulletins the European
+  avalanche warning services (EAWS) publish as open data at avalanche.report, found through the
+  outlines of their regions at regions.avalanches.org. `{none: true}` where no service publishes a
+  bulletin, or none is valid now. `lang` (`it`, `en`…): the text comes in that language where the
+  service writes it, otherwise as the service gives it.
+- `GET /snow/lifts?lat=&lon=` → how many lifts and pistes within 8 km are open, and the closed
+  ones by name. From the Open Data Hub of South Tyrol (the data of Dolomiti Superski, CC0): only
+  that area has it, everywhere else the answer is `{none: true}`.
+
+A bulletin is kept thirty minutes, the lifts five, the region of a point thirty days. With a
+source down, the last copy is given. One address may make the server ask the sources sixty times
+an hour. Kept are the answers of the sources and, for a point rounded to about a hundred meters,
+the region it is in: not who asked, no address.
+
+The table of the areas in `src/snow.js` is made by `node scripts/avalanche-areas.mjs`, to run
+again when a service joins.
+
 ## API
 
 All under `/v1`, JSON in and out. Signed-in calls carry `Authorization: Bearer <token>`.
@@ -50,7 +75,7 @@ All under `/v1`, JSON in and out. Signed-in calls carry `Authorization: Bearer <
 | `GET /v1/me` · `DELETE /v1/me` `{password}` | the account · delete it and what it shared |
 | `POST /v1/me/invite` `{renew?}` | the code of the invitation link, the same until `renew` (the old one stops working) |
 | `GET /v1/invites/<code>` | who an invitation is from (no sign-in) |
-| `GET /v1/friends` · `POST /v1/friends` `{code}` · `DELETE /v1/friends/<id>` | friends: list, accept an invitation, remove |
+| `GET /v1/friends` · `POST /v1/friends` `{code}` · `DELETE /v1/friends/<id>` | friends: list, accept an invitation, remove (who is removed cannot come back with the link they have: only when you accept an invitation of theirs, or give them a new link) |
 | `PUT /v1/me/seasons/<year>` `{days: [{date, vertical, runs, distance, time, maxSpeed}]}` | the days of a season as the phone has them now; they replace what was there |
 | `GET /v1/board?season=<year>` | one row for you and each friend |
 | `PUT /v1/me/medals` `{medals: [{k, s, l}]}` | the medals of your seasons as the phone has them now (what for, the year the season began, 1 bronze to 3 gold); friends get them with `GET /v1/friends` |
@@ -95,6 +120,29 @@ npx wrangler deploy --var GOOGLE_CLIENT_IDS:<id>.apps.googleusercontent.com
 (or `[vars]` in `wrangler.toml`). The same ID goes in the app, in the build setting
 `GOOGLE_CLIENT_ID` of `project.yml`: it is public, not a secret. Only an identifier and a name
 are kept of who signs in this way: no email.
+
+## Strava
+
+The app can send a day to Strava as an activity. The file goes from the phone straight to Strava:
+this server only stands between the two for the one thing a phone must not carry, the secret of
+the Strava API application.
+
+| Call | What it does |
+|---|---|
+| `GET /strava/config` | `{ready, client}`: whether Strava is set up, and the client ID for the app |
+| `POST /strava/token` `{code}` or `{refresh}` | the code Strava gave the phone, or a refresh token, for an access token → `{access, refresh, expires, name?}` |
+| `POST /strava/revoke` `{token}` | the access taken back at Strava |
+
+Nothing is kept: no token, no name. Off (503) until the worker has the two secrets of an API
+application made at strava.com/settings/api, with `skiapex.tbsgaming.win` as its Authorization
+Callback Domain:
+
+```
+npx wrangler secret put STRAVA_CLIENT_ID
+npx wrangler secret put STRAVA_CLIENT_SECRET
+```
+
+One address may ask thirty times an hour.
 
 ## Notifications
 

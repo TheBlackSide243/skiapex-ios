@@ -217,7 +217,7 @@
 "Battito medio" = "Average heart rate";
 "Battito max" = "Top heart rate";
 "Salva le giornate in Salute" = "Save days to Health";
-"Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, e se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata. Con l'app installata da Feather può non essere disponibile." = "Every finished day is saved to Health as a skiing or snowboarding workout, with its route, and if you wore an Apple Watch its heart rate is read. You can also do it by hand from the menu of a day. With the app installed from Feather it may not be available.";
+"Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, le discese una per una e le calorie stimate; se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata. Con l'app installata da Feather può non essere disponibile." = "Every finished day is saved to Health as a skiing or snowboarding workout, with its route, its runs one by one and the estimated calories; if you wore an Apple Watch its heart rate is read. You can also do it by hand from the menu of a day. With the app installed from Feather it may not be available.";
 "Salute non è disponibile su questo dispositivo." = "Health is not available on this device.";
 "Non sono riuscito a usare Salute. Con l'app installata da Feather può non essere disponibile: usa la versione di TestFlight. (%@)" = "Couldn't use Health. With the app installed from Feather it may not be available: use the TestFlight version. (%@)";
 
@@ -575,7 +575,6 @@
 "Primo piano" = "Close-up";
 "Classica" = "Classic";
 "Specchio" = "Mirror";
-"Sulla neve" = "On the snow";
 "Colore dell'icona" = "Color of the icon";
 "Icona nuova" = "A new icon";
 "Una maschera da sci con la vetta nella lente. Quattro disegni, e il primo anche negli altri colori: si scelgono in Aspetto." = "Ski goggles with the peak in their lens. Four drawings, and the first in the other colors too: choose them in Look.";
@@ -994,3 +993,186 @@
 "Salta" = "Skip";
 "Avanti" = "Next";
 "Inizia" = "Start";
+
+/* Turns and jumps (0.14.0) */
+"Curve e salti" = "Turns and jumps";
+"Curve" = "Turns";
+"Piega massima" = "Deepest lean";
+"Piega media" = "Average lean";
+"Forza massima" = "Peak force";
+"Salti" = "Jumps";
+"Più a lungo in aria" = "Longest air time";
+"Salto più alto" = "Highest jump";
+"In aria in tutto" = "Total air time";
+"Stime dai sensori di movimento dell'iPhone: cambiano con la tasca in cui lo tieni." = "Estimates from the iPhone's motion sensors: they change with the pocket you carry it in.";
+"A sinistra %lld" = "Left %lld";
+"A destra %lld" = "Right %lld";
+"Più curve in un giorno" = "Most turns in a day";
+"Piega più profonda" = "Deepest lean";
+"Salto più lungo" = "Longest jump";
+"Conta curve e salti" = "Count turns and jumps";
+"Mentre scendi, Ski Apex legge i sensori di movimento dell'iPhone e conta le curve, quanto pieghi e i salti con il tempo in aria: li trovi nella discesa e nella giornata. Sono stime, e cambiano con la tasca in cui tieni l'iPhone. In risalita e da fermo i sensori riposano. Non vale per le giornate registrate dal Watch." = "While you ski down, Ski Apex reads the iPhone's motion sensors and counts your turns, how far you lean and your jumps with their air time: you find them in the run and in the day. They are estimates, and they change with the pocket you carry the iPhone in. On lifts and when you stand still the sensors rest. Not for days recorded by the Watch.";
+"Tieni le letture dei sensori" = "Keep the sensor readings";
+"Per mettere a punto il conteggio sulla tua sciata: le letture delle discese vanno in un file al giorno nella cartella Sensori di Ski Apex, nell'app File. Circa 5 MB per ogni ora di discesa. Restano sul tuo iPhone finché non le elimini." = "To tune the counting on your own skiing: the readings of the runs go into one file a day in the Sensori folder of Ski Apex, in the Files app. About 5 MB for every hour of runs. They stay on your iPhone until you delete them.";
+"Letture tenute" = "Readings kept";
+"Elimina le letture" = "Delete the readings";
+
+/* Gear (0.14.0) */
+"Attrezzatura" = "Gear";
+"Aggiungi attrezzatura" = "Add gear";
+"Messa via" = "Put away";
+"I numeri vengono dalle giornate: ogni giornata registrata va sull'attrezzatura principale della sua attività, e dal menu di una giornata la puoi cambiare." = "The numbers come from the days: each day recorded goes on the main gear of its activity, and you can change it from the menu of a day.";
+"Ancora nessuna attrezzatura" = "No gear yet";
+"Aggiungi i tuoi sci o la tua tavola: vedi quante giornate e quanta strada hanno fatto, e ti ricordo quando è ora di sciolina e lamine." = "Add your skis or your board: see how many days and how far they have gone, and get a reminder when it is time for wax and edges.";
+"principale" = "main";
+"Ultima uscita %@" = "Last out %@";
+"tra %@" = "in %@";
+"è ora" = "it is time";
+"%@ sulla neve dall'ultima volta" = "%@ on the snow since the last time";
+"%@ sulla neve" = "%@ on the snow";
+"Fatta" = "Done";
+"Sciolina" = "Wax";
+"Lamine" = "Edges";
+"È ora della sciolina" = "Time to wax";
+"È ora delle lamine" = "Time for edges";
+"Ricordami la sciolina" = "Remind me to wax";
+"Ricordami le lamine" = "Remind me of the edges";
+"Cos'è" = "What it is";
+"Nome, per esempio Atomic Redster" = "Name, for example Atomic Redster";
+"Note: lunghezza, attacchi…" = "Notes: length, bindings…";
+"Uso" = "Use";
+"Principale" = "Main";
+"Le giornate di %@ che registri vanno sull'attrezzatura principale. Le altre le scegli dal menu della giornata." = "The %@ days you record go on the main gear. The others you choose from the menu of the day.";
+"Giornate fatte prima dell'app: %lld" = "Days done before the app: %lld";
+"Quando è ora lo vedi qui e in cima al diario. Con le notifiche permesse arriva anche un avviso a fine giornata." = "When it is time you see it here and at the top of the diary. With notifications allowed, a notice comes at the end of the day too.";
+"Rimetti in uso" = "Back in use";
+"Metti via" = "Put away";
+"Nuova attrezzatura" = "New gear";
+"Eliminare questa attrezzatura?" = "Delete this gear?";
+"Le giornate restano, senza più l'attrezzatura. Per tenerne i numeri usa «Metti via»." = "The days stay, with no gear on them. To keep its numbers use “Put away”.";
+"Ogni %@ sulla neve" = "Every %@ on the snow";
+"Ultima volta: %@" = "Last time: %@";
+"Ultima volta: mai segnata" = "Last time: never marked";
+"Fatta oggi" = "Done today";
+"1 giornata" = "1 day";
+"%@: %@ sulla neve dall'ultima volta." = "%1$@: %2$@ on the snow since the last time.";
+"%@: %@ sulla neve." = "%1$@: %2$@ on the snow.";
+"Gestisci l'attrezzatura" = "Manage gear";
+"Quanto hanno fatto sci e tavole, promemoria per sciolina e lamine" = "How far skis and boards have gone, reminders for wax and edges";
+
+/* Calories and Strava (0.14.0) */
+"Calorie" = "Calories";
+"Peso: %@" = "Weight: %@";
+"Serve a stimare le calorie di una giornata, da quanto è durata e da quanto andavi: il numero che vedi nella giornata e quello che va in Salute con l'allenamento. Resta su questo iPhone." = "Used to estimate the calories of a day, from how long it lasted and how fast you went: the number you see in the day and the one that goes to Health with the workout. It stays on this iPhone.";
+"Calorie stimate" = "Estimated calories";
+"Collegato a Strava." = "Connected to Strava.";
+"Collegato a Strava come %@." = "Connected to Strava as %@.";
+"Carica ogni giornata finita" = "Upload every finished day";
+"Dal menu di una giornata la carichi su Strava come attività, con la traccia e, se c'è, il battito. Il file va dall'iPhone a Strava; il server di Ski Apex serve solo al collegamento e non tiene niente." = "From the menu of a day you upload it to Strava as an activity, with its track and, when there is one, the heart rate. The file goes from the iPhone to Strava; the Ski Apex server is only used to connect and keeps nothing.";
+"Scollega Strava" = "Disconnect Strava";
+"Collega Strava per caricarci le giornate come attività, con la traccia e, se c'è, il battito. Ski Apex chiede solo il permesso di caricare: non legge niente del tuo account." = "Connect Strava to upload your days there as activities, with the track and, when there is one, the heart rate. Ski Apex only asks for permission to upload: it reads nothing of your account.";
+"Carica su Strava" = "Upload to Strava";
+"A Strava serve il permesso di caricare le attività: riprova lasciando la casella spuntata." = "Strava needs permission to upload activities: try again leaving the box ticked.";
+"Strava chiede di collegarti di nuovo: fallo da Impostazioni, Integrazioni." = "Strava asks you to connect again: do it from Settings, Integrations.";
+"Strava non risponde ora. Riprova tra poco." = "Strava is not answering right now. Try again shortly.";
+"Strava sta ancora leggendo la giornata: tra poco la trovi lì." = "Strava is still reading the day: you will find it there shortly.";
+"Strava non ha accettato la giornata. %@" = "Strava did not accept the day. %@";
+"C'è già un'attività uguale." = "There is already an identical activity.";
+"%lld discese · %@ di dislivello · %@ max · Ski Apex" = "%lld runs · %@ vertical · %@ max · Ski Apex";
+
+/* The avalanche bulletin and the open lifts (0.14.0) */
+"Pericolo valanghe" = "Avalanche danger";
+"Pericolo debole" = "Low danger";
+"Pericolo moderato" = "Moderate danger";
+"Pericolo marcato" = "Considerable danger";
+"Pericolo forte" = "High danger";
+"Pericolo molto forte" = "Very high danger";
+"Grado non indicato" = "No rating given";
+"Senza neve" = "No snow";
+"A tutte le quote" = "At all elevations";
+"il limite del bosco" = "the treeline";
+"Tra %@ e %@" = "Between %@ and %@";
+"Sopra i %@" = "Above %@";
+"Sotto i %@" = "Below %@";
+"Sopra il limite del bosco" = "Above the treeline";
+"Sotto il limite del bosco" = "Below the treeline";
+"Mattino" = "Morning";
+"Pomeriggio" = "Afternoon";
+"Neve fresca" = "New snow";
+"Neve ventata" = "Wind slab";
+"Strati deboli persistenti" = "Persistent weak layers";
+"Neve bagnata" = "Wet snow";
+"Valanghe di slittamento" = "Gliding snow";
+"Cornici" = "Cornices";
+"Situazione favorevole" = "Favourable situation";
+"Nessun problema valanghivo evidente" = "No distinct avalanche problem";
+"Valanghe fino a grandezza %lld" = "Avalanches up to size %lld";
+"Esposizioni: %@" = "Aspects: %@";
+"Tendenza: in calo" = "Trend: decreasing";
+"Tendenza: stabile" = "Trend: steady";
+"Tendenza: in aumento" = "Trend: increasing";
+"Scaduto %@: il nuovo non è ancora uscito" = "Expired %@: the new one is not out yet";
+"Vale da %@" = "Valid from %@";
+"Vale fino a %@" = "Valid until %@";
+"Leggi tutto" = "Read all";
+"Riduci" = "Show less";
+"Secondo %@: grado %lld" = "According to %@: level %lld";
+"Vale fuori dalle piste: quelle aperte le mette in sicurezza la stazione. Prima di uscirne leggi il bollettino intero." = "It is about the terrain off the pistes: the open ones are made safe by the ski area. Before leaving them, read the whole bulletin.";
+"Fonte: %@" = "Source: %@";
+"Per questa zona non c'è un bollettino valanghe valido in questo momento." = "There is no valid avalanche bulletin for this area right now.";
+"Aperti ora" = "Open now";
+"Tutto aperto" = "Everything is open";
+"Impianti chiusi: %lld" = "Closed lifts: %lld";
+"Piste chiuse: %lld" = "Closed pistes: %lld";
+"e altri %lld" = "and %lld more";
+"Aggiornato alle %@" = "Updated at %@";
+"Aggiornato il %@" = "Updated on %@";
+"Impianti e piste entro %@ dalla stazione, come li comunicano i gestori: prima di partire guarda anche il loro sito." = "Lifts and pistes within %@ of the ski area, as their operators report them: before you leave, check their website too.";
+"Seggiovia" = "Chairlift";
+"Cabinovia" = "Gondola";
+"Funivia" = "Cable car";
+"Tappeto" = "Magic carpet";
+"Treno" = "Train";
+"Skilift" = "Drag lift";
+
+/* Fixes from the checks (0.14.0) */
+"La giornata continua sul Watch: finiscila da lì." = "The day goes on on the Watch: end it from there.";
+"La giornata è sul Watch. Per continuarla qui apri Ski Apex." = "The day is on the Watch. To go on with it here, open Ski Apex.";
+"Registra con l'iPhone" = "Record with the iPhone";
+"Scartare la registrazione?" = "Discard the recording?";
+"Scarta" = "Discard";
+"Quello che hai registrato finora viene eliminato e non si può recuperare." = "What you recorded so far is deleted and cannot be recovered.";
+
+/* Days on the snow, forecasts and charts (0.14.0) */
+"Giornate sulla neve" = "Days on the snow";
+"Tratto" = "Stretch";
+"Tempo" = "Time";
+"Giorno" = "Day";
+"Previsioni non disponibili" = "Forecast not available";
+"Non riesco a scaricare le previsioni. Controlla la connessione e riprova." = "Can't download the forecast. Check the connection and try again.";
+
+/* What's new, privacy and credits (0.14.0) */
+"La discesa sulla schermata di blocco" = "The run on the Lock Screen";
+"Calorie e discese in Salute" = "Calories, and the runs in Health";
+"Valanghe e impianti aperti" = "Avalanches and open lifts";
+"Mentre scendi l'iPhone conta le curve, quanto pieghi e i salti con il tempo in aria. Li trovi nella discesa, nella giornata e tra i record. Sono stime; si spengono in Impostazioni → Registrazione." = "While you go down the iPhone counts your turns, how far you lean and your jumps with their time in the air. You find them in the run, in the day and among the records. They are estimates; turn them off in Settings → Recording.";
+"Mentre scendi, la schermata di blocco e la Dynamic Island mostrano la velocità, quanto sei sceso e da quanto dura la discesa; in risalita, i numeri della giornata. Da lì metti anche in pausa e riprendi." = "While you go down, the Lock Screen and the Dynamic Island show your speed, how far down you are and how long the run has lasted; on the lifts, the numbers of the day. You can pause and resume from there too.";
+"Sci e tavole con le giornate, i chilometri e il dislivello fatti con ognuno, e un promemoria per sciolina e lamine ogni tot giornate. In Statistiche; dal menu di una giornata scegli con cosa l'hai sciata." = "Your skis and boards with the days, the distance and the vertical done on each, and a reminder for wax and edges every so many days. In Stats; from the menu of a day you choose what you skied it on.";
+"Ogni giornata ha le calorie stimate dal tuo peso, che dici in Impostazioni → Integrazioni. L'allenamento salvato in Salute ora ha le discese una per una, la distanza e le calorie." = "Every day has its calories, estimated from your weight, which you set in Settings → Integrations. The workout saved in Health now has the runs one by one, the distance and the calories.";
+"Nella pagina di una stazione il bollettino valanghe della zona, con il grado di pericolo per quota, e dove i gestori lo pubblicano (per ora Dolomiti Superski) quanti impianti e piste sono aperti adesso." = "On the page of a ski area the avalanche bulletin of its region, with the danger level by altitude, and where the operators publish it (Dolomiti Superski for now) how many lifts and pistes are open now.";
+"Curve e salti: i sensori di movimento sono letti sull'iPhone e i conti restano nella giornata. Anche le letture, se scegli di tenerle, restano in un file sul tuo iPhone." = "Turns and jumps: the motion sensors are read on the iPhone and what is counted stays in the day. The readings too, if you choose to keep them, stay in a file on your iPhone.";
+"Attrezzatura e peso: restano sul tuo iPhone. L'attrezzatura va anche nella copia di sicurezza che fai tu." = "Gear and weight: they stay on your iPhone. The gear also goes into the backup you make.";
+"Valanghe e impianti: quando apri la pagina di una stazione, al server di Ski Apex arriva il posto della stazione, non il tuo, per chiedere il bollettino ai servizi valanghe e gli impianti aperti a chi li pubblica. Senza account e senza il tuo nome." = "Avalanches and lifts: when you open the page of a ski area, the Ski Apex server gets the place of the ski area, not yours, to ask the avalanche services for the bulletin and whoever publishes them for the open lifts. Without an account and without your name.";
+"Salute: solo se lo scegli tu. La giornata va in Salute, che è di Apple, come allenamento con il percorso, le discese e le calorie stimate; da Salute Ski Apex legge solo il battito." = "Health: only if you choose to. The day goes into Health, which is Apple's, as a workout with its route, its runs and the estimated calories; from Health Ski Apex reads the heart rate only.";
+"Strava: solo se la colleghi. La giornata che carichi va dall'iPhone a Strava con la traccia e, se c'è, il battito. Il server di Ski Apex serve solo al collegamento e non tiene niente." = "Strava: only if you connect it. The day you upload goes from the iPhone to Strava with its track and, when there is one, the heart rate. The Ski Apex server is only for the connection and keeps nothing.";
+"Valanghe e impianti" = "Avalanches and lifts";
+"Bollettini valanghe: i servizi valanghe europei (EAWS), dai dati aperti di avalanche.report; ogni bollettino porta il nome del servizio che l'ha scritto." = "Avalanche bulletins: the European avalanche warning services (EAWS), from the open data of avalanche.report; each bulletin carries the name of the service that wrote it.";
+"Impianti e piste aperti: Open Data Hub dell'Alto Adige, con i dati di Dolomiti Superski (licenza CC0)." = "Open lifts and pistes: the Open Data Hub of South Tyrol, with the data of Dolomiti Superski (CC0 licence).";
+"Le calorie sono stimate con i valori del Compendium of Physical Activities per lo sci e lo snowboard." = "The calories are estimated with the values of the Compendium of Physical Activities for skiing and snowboarding.";
+
+/* Asked once more before taking away (0.14.0) */
+"Togliere %@ dagli amici?" = "Remove %@ from your friends?";
+"Non vi vedrete più in classifica e sulla mappa, e con il tuo link di adesso non potrà rientrare. Per tornare amici, apri un suo invito o cambia il link e mandagli quello nuovo." = "You will no longer see each other in the leaderboards and on the map, and they cannot come back with the link you have now. To be friends again, open an invitation of theirs or change the link and send them the new one.";
+"Eliminare la mappa di %@?" = "Delete the map of %@?";
+"Piste, impianti e rifugi di qui non saranno più sull'iPhone: senza campo non potrai riscaricarli." = "The pistes, lifts and huts of this place will no longer be on the iPhone: without signal you cannot download them again.";
+"Eliminare il viaggio?" = "Delete the trip?";

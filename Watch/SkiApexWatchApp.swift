@@ -218,10 +218,13 @@ struct WatchRootView: View {
         Group {
             if recorder.state != .idle {
                 // The watch is recording.
-                DayPages(state: recorder.watchState, note: recorder.note, busy: false) { recorder.handle($0) }
+                DayPages(state: recorder.watchState, note: recorder.note, busy: false, send: { recorder.handle($0) })
             } else if phone.state.state != "idle" {
-                // The iPhone is recording: its numbers, and its buttons.
-                DayPages(state: phone.state, note: phone.note, busy: phone.busy) { phone.send($0) }
+                // The iPhone is recording: its numbers, and its buttons. When it does not answer
+                // (off, or far away) what is shown is the last it said, and its buttons do
+                // nothing: the watch can then record a day of its own.
+                DayPages(state: phone.state, note: phone.note, busy: phone.busy,
+                         alone: phone.reachable ? nil : { recorder.start() }, send: { phone.send($0) })
             } else {
                 ReadyView()
             }
@@ -295,13 +298,16 @@ struct DayPages: View {
     let state: WatchState
     let note: String?
     let busy: Bool
+    /// Starts a day on the watch itself: given when the day shown is the iPhone's and the
+    /// iPhone does not answer.
+    var alone: (() -> Void)? = nil
     let send: (WatchCommand) -> Void
 
     var body: some View {
         TabView {
             NowView(state: state)
             TotalsView(state: state)
-            ControlsView(state: state, note: note, busy: busy, send: send)
+            ControlsView(state: state, note: note, busy: busy, alone: alone, send: send)
         }
         .tabViewStyle(.verticalPage)
     }
@@ -422,6 +428,7 @@ struct ControlsView: View {
     let state: WatchState
     let note: String?
     let busy: Bool
+    var alone: (() -> Void)? = nil
     let send: (WatchCommand) -> Void
     @State private var confirming = false
 
@@ -436,7 +443,17 @@ struct ControlsView: View {
                     confirming = true
                 }
             }
-            if let note {
+            if let alone {
+                // The iPhone does not answer: its buttons above cannot reach it.
+                Button(action: alone) {
+                    Label("Registra con il Watch", systemImage: "applewatch")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Ink.accent)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(Ink.accent.opacity(0.18), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            } else if let note {
                 Text(note).font(.caption2).foregroundStyle(Ink.sub).multilineTextAlignment(.center)
             }
         }

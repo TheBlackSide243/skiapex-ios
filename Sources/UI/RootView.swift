@@ -71,6 +71,11 @@ struct RootView: View {
             case "record":
                 // From the widget: ready to start.
                 tab = 0
+            case "resume":
+                // From "Riprendi" on the lock screen: the day in pause goes on, on its screen.
+                tab = 0
+                let recorder = Shared.recorder
+                if recorder.state == .paused, !recorder.handed, recorder.canRecord { recorder.resume() }
             case "guide":
                 tab = 2
             case "friends":

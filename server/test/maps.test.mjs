@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { default: worker, Maps, mapQuestion, mapAnswer } = await import('../src/index.js');
+const { default: worker, Maps, mapQuestion, mapWords, mapAnswer } = await import('../src/index.js');
 
 const box = '46.49,10.08,46.56,10.21';
 const pistes = (b = box) => `[out:json][timeout:30];
@@ -178,6 +178,7 @@ test('what is not a map question is refused, and the public servers are not aske
   try {
     assert.equal((await s.ask('[out:json];node(1);out;')).status, 400);
     assert.equal((await s.ask(pistes('44.00,6.00,48.00,14.00'))).status, 400);
+    assert.equal((await s.ask('x'.repeat(9000))).status, 413);
     assert.equal(s.calls.length, 0);
     const env = { MAPS: { idFromName: n => n, get: () => ({ fetch: r => s.object.fetch(r) }) } };
     assert.equal((await worker.fetch(new Request('https://skiapex.test/osm/interpreter'), env)).status, 404);
@@ -343,6 +344,30 @@ test('the copies nobody asks for go after a long time', async () => {
     assert.equal(left.filter(k => k.startsWith('osmi:')).length, 1);
     assert.equal(left.filter(k => k.startsWith('osmd:')).length, 1);
     assert.equal((await s.ask(terrain)).status, 200);
+  } finally {
+    s.done();
+  }
+});
+
+test('the public servers are asked the question as it was checked, not as it was sent', async () => {
+  // The words of the app go on as they are.
+  for (const q of [pistes(), terrain, resorts, ...fromTheApp]) assert.equal(mapWords(mapQuestion(q)), q);
+  assert.equal(mapWords(mapQuestion(pistes().replace(/\n/g, '  '))), pistes());
+  // With a space inside a name it is the same question here, and to the public servers it was
+  // another one: they found no piste of the kind "down hill", and that nothing was kept as the
+  // answer to the real question, for whoever asked it after.
+  const bent = pistes().replace('downhill', 'down hill').replace('fast_food', 'fast _food');
+  assert.equal(mapQuestion(bent), mapQuestion(pistes()));
+  const s = server({ one: init => (new URLSearchParams(String(init.body)).get('data').includes('down hill') ? data([]) : data()) });
+  try {
+    const first = await s.ask(bent);
+    assert.equal(first.status, 200);
+    assert.equal(first.text, data());
+    assert.equal(new URLSearchParams(s.calls[0].body).get('data'), pistes());
+    const real = await s.ask(pistes(), '8.8.8.8');
+    assert.equal(real.copy, 'kept');
+    assert.equal(real.text, data());
+    assert.equal(s.calls.length, 1);
   } finally {
     s.done();
   }

@@ -21,3 +21,23 @@
 "Previsioni non disponibili ora" = "No forecast right now";
 "Tieni premuto e scegli una località" = "Touch and hold to choose a place";
 "Scegli una località" = "Choose a place";
+
+/* The Live Activity, richer (0.14.0) */
+"Velocità" = "Speed";
+"Discesa %lld" = "Run %lld";
+"Tempo" = "Time";
+"Pausa" = "Pause";
+"Riprendi" = "Resume";
+"Aggiornato alle %@" = "Updated at %@";
+"%lld discese · %@ · max %@" = "%1$lld runs · %2$@ · top %3$@";
+"Metti in pausa la giornata" = "Pause the day";
+
+/* The places offered by the snow widget (0.14.0) */
+"Valle d'Aosta, Italia" = "Aosta Valley, Italy";
+"Piemonte, Italia" = "Piedmont, Italy";
+"Lombardia, Italia" = "Lombardy, Italy";
+"Trentino, Italia" = "Trentino, Italy";
+"Alto Adige, Italia" = "South Tyrol, Italy";
+"Veneto, Italia" = "Veneto, Italy";
+"Vallese, Svizzera" = "Valais, Switzerland";
+"Alta Savoia, Francia" = "Haute-Savoie, France";

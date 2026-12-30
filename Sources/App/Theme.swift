@@ -419,6 +419,15 @@ struct StatTile: View {
     }
 }
 
+/// A button that cannot be pressed now looks it: fainter.
+private struct Dimmed: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.opacity(isEnabled ? 1 : 0.45)
+    }
+}
+
 /// The main action: the pill in the accent.
 struct PrimaryButtonStyle: ButtonStyle {
     var color: Color = Theme.accent
@@ -434,6 +443,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.85 : 1)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+            .modifier(Dimmed())
     }
 }
 
@@ -453,6 +463,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.8 : 1)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+            .modifier(Dimmed())
     }
 }
 

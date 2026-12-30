@@ -203,6 +203,14 @@ struct ExploreView: View {
                     }
                     Text(hint).prose().font(.caption).foregroundStyle(Theme.sub)
                         .fixedSize(horizontal: false, vertical: true)
+                    // "Blu" or "Rosse" left on from a way of before: in sight here too, or a way
+                    // not found for them could not be asked for again with all the pistes.
+                    if level != .all, from != nil || to != nil || noRoute {
+                        Picker("Piste", selection: $level) {
+                            ForEach(RouteLevel.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
                     if from != nil || to != nil {
                         Button { clear() } label: { Label("Ricomincia", systemImage: "xmark") }
                             .buttonStyle(SecondaryButtonStyle())
@@ -473,8 +481,12 @@ struct ExploreView: View {
         if let route { bringInView(route.lats, route.lons) }
         if route == nil {
             noRoute = true
-            // To choose again where to get.
-            self.to = nil
+            // To choose again where to get: unless it is the pistes chosen that are in the way,
+            // and with all of them there is one. Then the place stays, for the same way to be
+            // found as soon as "Tutte" is chosen.
+            let byLevel = level != .all
+                && graph.route(fromLat: from.latitude, fromLon: from.longitude, toLat: to.latitude, toLon: to.longitude, level: .all) != nil
+            if !byLevel { self.to = nil }
         }
     }
 

@@ -294,7 +294,7 @@ final class PisteTests: XCTestCase {
         // A file of iCloud not here yet is waited for, not read: the new day, and the one whose
         // date is not the same on the two sides.
         try put("d1", cloud, UUID(), at: then)
-        out = try CloudCopy.level(local: local, cloud: cloud) { _ in false }
+        out = try CloudCopy.level(local: local, cloud: cloud) { $0.lastPathComponent == CloudCopy.deletedFile }
         XCTAssertEqual(out.down, 0)
         XCTAssertEqual(out.waiting, 2)
 

@@ -155,6 +155,8 @@ struct ResortMapButtons: View {
 /// The ski areas kept on the iPhone, in Settings: to see them and to take them off.
 struct SavedMapsPanel: View {
     @State private var store = Terrains.shared
+    /// The map about to be deleted, while it is asked once more.
+    @State private var going: Terrains.Saved?
 
     private static let day: DateFormatter = {
         let f = DateFormatter()
@@ -177,12 +179,20 @@ struct SavedMapsPanel: View {
                             .font(.caption).foregroundStyle(Theme.sub).lineLimit(1)
                     }
                     Spacer(minLength: 6)
-                    Button(role: .destructive) { store.remove(map.id) } label: {
+                    Button(role: .destructive) { going = map } label: {
                         Image(systemName: "trash").foregroundStyle(Theme.bad).frame(width: 44, height: 44)
                     }
                     .accessibilityLabel(Text("Elimina"))
                 }
             }
+        }
+        // Asked once more: on the mountain, without signal, a map deleted does not come back.
+        .alert("Eliminare la mappa di \(going?.name ?? "")?",
+               isPresented: Binding(get: { going != nil }, set: { if !$0 { going = nil } }), presenting: going) { map in
+            Button("Elimina", role: .destructive) { store.remove(map.id) }
+            Button("Annulla", role: .cancel) {}
+        } message: { _ in
+            Text("Piste, impianti e rifugi di qui non saranno più sull'iPhone: senza campo non potrai riscaricarli.")
         }
     }
 }

@@ -43,13 +43,13 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Per registrare le tue discese, le risalite e la velocità mentre scii. La posizione resta sul tuo iPhone.</string>
+	<string>Per registrare le tue discese, le risalite e la velocità mentre scii. Le tracce restano sul tuo iPhone: agli amici la posizione va solo se lo accendi tu.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Per continuare a registrare la giornata con l'iPhone in tasca e lo schermo spento. La posizione resta sul tuo iPhone.</string>
+	<string>Per continuare a registrare la giornata con l'iPhone in tasca e lo schermo spento. Le tracce restano sul tuo iPhone: agli amici la posizione va solo se lo accendi tu.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Per mostrarti nella giornata le foto che hai scattato sulla neve. Restano nella tua libreria.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Per salvare le tue giornate sugli sci in Salute come allenamenti, con il percorso.</string>
+	<string>Per salvare le tue giornate sugli sci in Salute come allenamenti, con il percorso e le calorie stimate.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Per mostrarti il battito cardiaco delle tue giornate sugli sci.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
@@ -57,7 +57,7 @@
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSMotionUsageDescription</key>
-	<string>Per misurare il dislivello con il barometro dell'iPhone, molto più preciso del GPS.</string>
+	<string>Per misurare il dislivello con il barometro dell'iPhone, molto più preciso del GPS, e per contare curve e salti mentre scendi.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

@@ -44,6 +44,8 @@ import Observation
     private let manager = CLLocationManager()
     private let altimeter = CMAltimeter()
     private let journal: Journal?
+    /// Counts the turns and the jumps with the motion sensors: for a real recording only.
+    private let motion: MotionTracker?
     /// The barometer's change of altitude since it was started.
     @ObservationIgnored private var baro: Double?
     /// GPS altitude minus barometer: the barometer is precise from one moment to the next, the
@@ -59,6 +61,7 @@ import Observation
     /// `journal` nil: nothing on disk (the demo, the tests).
     init(journal: Journal? = Journal()) {
         self.journal = journal
+        motion = journal.map { MotionTracker(directory: $0.folder) }
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
@@ -76,6 +79,11 @@ import Observation
             handed = UserDefaults.standard.bool(forKey: Self.handedKey)
             journal?.reopen()
             refresh()
+        } else {
+            // Turns counted in a day that is no more.
+            motion?.forget()
+            // And a day passed to the watch that left nothing here: its note is not for the next.
+            if journal != nil { UserDefaults.standard.removeObject(forKey: Self.handedKey) }
         }
     }
 
@@ -121,6 +129,14 @@ import Observation
 
     var denied: Bool { authorization == .denied || authorization == .restricted }
 
+    /// A recording left paused since another day: the day it was is over, and today's is not
+    /// to go on from it (see `Session.closeStale`). Not one passed to the watch, which may
+    /// still be sending its part; and not a pause across midnight.
+    func stale(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard state == .paused, !handed, let last = lastPoint?.t else { return false }
+        return !calendar.isDate(last, inSameDayAs: now) && now.timeIntervalSince(last) > 4 * 3600
+    }
+
     /// Asks iOS for the location, when it was never asked: from the presentation of the app.
     func askLocation() {
         if authorization == .notDetermined { manager.requestWhenInUseAuthorization() }
@@ -138,6 +154,9 @@ import Observation
             manager.requestWhenInUseAuthorization()
             return
         }
+        // A day begun here is here: a note left by one passed to the watch is not for this one.
+        handed = false
+        UserDefaults.standard.removeObject(forKey: Self.handedKey)
         points = []
         pointCount = 0
         lastPoint = nil
@@ -148,6 +167,7 @@ import Observation
         startDate = Date()
         recovered = false
         journal?.begin()
+        motion?.begin()
         resume()
     }
 
@@ -225,8 +245,13 @@ import Observation
         handed = false
         UserDefaults.standard.removeObject(forKey: Self.handedKey)
         journal?.finish()
+        motion?.forget()
         if journal != nil { LiveStatus.end() }
     }
+
+    /// The turns and the jumps counted so far by the motion sensors. nil when they are not
+    /// read at all (the demo, the tests).
+    var moves: MotionLog? { motion?.all }
 
     /// From the scene: on screen or not.
     func setActive(_ active: Bool) {
@@ -253,7 +278,9 @@ import Observation
         }
         // The lock screen and the Dynamic Island, for a real recording only.
         if journal != nil {
-            LiveStatus.update(state: state, analysis: analysis, start: startDate)
+            // With the run going on, when one is: the last of the day, still at the last points.
+            let going = lastRun?.live == true ? analysis.segments.last(where: { $0.kind == .run }) : nil
+            LiveStatus.update(state: state, analysis: analysis, start: startDate, run: going, point: lastPoint, heart: heart)
             // And the friends, when sharing is on.
             LiveShare.update(state: state, point: lastPoint, phase: analysis.current)
             // And the Apple Watch.
@@ -267,6 +294,9 @@ import Observation
     private func startBarometer() {
         baro = nil
         offset = nil
+        // The altitude kept from the GPS is of where the recording last stopped: after a pause
+        // it would drag the first points towards there, and make a climb that never was.
+        gpsAlt = nil
         guard hasBarometer else { return }
         altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
             guard let self, let data else { return }
@@ -281,6 +311,7 @@ import Observation
         background?.invalidate()
         background = nil
         Pulse.shared.stop()
+        motion?.rest()
     }
 
     /// The altitude of a fix: the barometer brought to the GPS's level when there is one.
@@ -304,7 +335,11 @@ import Observation
 
     private func add(_ fix: CLLocation) {
         lastFix = fix
-        guard fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= 50 else { return }
+        guard fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= 50 else {
+            // Too imprecise to keep, but the recording is alive: the lock screen is told so.
+            if journal != nil { LiveStatus.alive() }
+            return
+        }
         // As often as chosen in Settings: every second, or fewer for the battery.
         if let last = points.last, !GPSRate.current.keeps(after: fix.timestamp.timeIntervalSince(last.t)) { return }
         let point = TrackPoint(t: fix.timestamp,
@@ -315,6 +350,7 @@ import Observation
         pointCount = points.count
         lastPoint = point
         journal?.append(point)
+        steerMotion(speed: fix.speed)
         // The pistes of here kept on the iPhone, for a real day: at its first point, and now and
         // then as it moves on.
         if journal != nil, !Demo.isOn, pointCount % 20 == 1 {
@@ -324,11 +360,31 @@ import Observation
         // On screen the numbers follow closely; in a pocket, often enough for the lock screen.
         if Date().timeIntervalSince(lastRefresh) >= (appIsActive ? 5 : 30) {
             refresh()
-        } else if journal != nil, Date().timeIntervalSince(lastToWatch) >= 2 {
-            // The watch shows the speed: told every couple of seconds, not only with the numbers.
-            lastToWatch = Date()
-            WatchBridge.shared.push(WatchBridge.state(of: self))
+        } else if journal != nil {
+            if Date().timeIntervalSince(lastToWatch) >= 2 {
+                // The watch shows the speed: told every couple of seconds, not only with the numbers.
+                lastToWatch = Date()
+                WatchBridge.shared.push(WatchBridge.state(of: self))
+            }
+            // And the lock screen, while a run goes on.
+            LiveStatus.glance(point: point, heart: heart)
         }
+    }
+
+    /// The motion sensors are read only while a run may be going on: moving, and not going up.
+    /// On the lifts and standing they rest, for the battery.
+    private func steerMotion(speed: Double) {
+        guard let motion else { return }
+        guard MotionTracker.isOn, let last = points.last else {
+            motion.rest()
+            return
+        }
+        motion.follow(speed: speed)
+        let recent = points.suffix(12).filter { last.t.timeIntervalSince($0.t) <= 12 }
+        let seconds = last.t.timeIntervalSince(recent.first?.t ?? last.t)
+        let climbing = seconds >= 4 && (last.alt - (recent.first?.alt ?? last.alt)) / seconds > 0.3
+        let moving = recent.contains { $0.speed >= MotionDetector.minSpeed }
+        if moving && !climbing { motion.wake() } else { motion.rest() }
     }
 
     // MARK: CLLocationManagerDelegate
@@ -356,6 +412,8 @@ import Observation
 /// The points of the day under way, one JSON per line in Documents/Registrazione: written as
 /// they come, read back if the app is started again before the day is saved.
 final class Journal {
+    /// Where the day under way is kept.
+    let folder: URL
     private let file: URL
     private var handle: FileHandle?
     private let encoder = JSONEncoder()
@@ -364,6 +422,7 @@ final class Journal {
         let base = directory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Registrazione", isDirectory: true)
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        folder = base
         file = base.appendingPathComponent("punti.jsonl")
     }
 

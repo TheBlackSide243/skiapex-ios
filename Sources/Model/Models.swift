@@ -99,6 +99,13 @@ struct SkiDay: Codable, Identifiable {
     var snow: Snow?
     /// The day was told to who skis there (see `Social.tell`).
     var told: Bool?
+    /// The turns and the jumps of its runs, counted by the motion sensors of the iPhone that
+    /// recorded it. nil when they were not read.
+    var motion: MotionLog?
+    /// What was on the feet: one of the skis or boards kept in the app (see `Gears`).
+    var gear: UUID?
+    /// The number of its activity at Strava, once it was sent there.
+    var strava: Int64?
 
     /// A day made of the points recorded: cleaned up, then cut into runs and lifts.
     init(id: UUID = UUID(), points raw: [TrackPoint], place: String? = nil, sport: Sport? = nil) {
@@ -160,7 +167,7 @@ struct SkiDay: Codable, Identifiable {
         let top = points.max { $0.alt < $1.alt }
         return DaySummary(id: id, start: start, end: end, place: place, stats: stats, sport: sport, resort: resort,
                           lat: top?.lat, lon: top?.lon, manual: manual, shape: Leg.of(self), pistes: RunNote.of(self),
-                          effort: EffortNote.of(self))
+                          effort: EffortNote.of(self), moves: MoveNote.of(self), gear: gear)
     }
 }
 
@@ -177,7 +184,11 @@ struct Leg: Codable, Hashable {
     /// The difficulty of the piste of a run, when known.
     var d: String?
 
-    /// The stretches of a day, at most a hundred and twenty of them. nil for a day with no track.
+    /// How many stretches of a day are kept as they are.
+    static let most = 120
+
+    /// The stretches of a day. A long day with more than `most` keeps its runs and its lifts,
+    /// with each stop counted in the stretch before it (see `fold`). nil for a day with no track.
     static func of(_ day: SkiDay) -> [Leg]? {
         guard !day.points.isEmpty, !day.segments.isEmpty else { return nil }
         let legs: [Leg] = day.segments.compactMap { seg in
@@ -185,7 +196,23 @@ struct Leg: Codable, Hashable {
             let kind = seg.kind == .run ? 0 : seg.kind == .lift ? 1 : 2
             return Leg(k: kind, s: max(1, seg.duration), a: day.points[seg.start].alt, b: day.points[seg.end].alt, d: seg.difficulty)
         }
-        return legs.isEmpty ? nil : Array(legs.prefix(120))
+        let kept = legs.count > most ? fold(legs) : legs
+        return kept.isEmpty ? nil : Array(kept.prefix(2 * most))
+    }
+
+    /// The stretches of a long day made fewer: each stop goes into the stretch before it, with
+    /// its time, so that the clock of the day stays right to its end. Cut off instead, the day
+    /// lost its last lifts: and the last lift is what a ski pass looks at.
+    static func fold(_ legs: [Leg]) -> [Leg] {
+        var out: [Leg] = []
+        for leg in legs {
+            if leg.k == 2, !out.isEmpty {
+                out[out.count - 1].s += leg.s
+            } else {
+                out.append(leg)
+            }
+        }
+        return out
     }
 }
 
@@ -211,6 +238,10 @@ struct DaySummary: Codable, Identifiable, Hashable {
     /// How hard it was: the time in each level of the effort and its hardest moment. nil for a
     /// day with no track, and for the days saved before there was one, until the list is made again.
     var effort: EffortNote? = nil
+    /// Its turns and jumps in a few numbers. nil for a day the motion sensors did not count.
+    var moves: MoveNote? = nil
+    /// The skis or the board of the day, when it has one.
+    var gear: UUID? = nil
 
     var season: Season { Season(start) }
     var title: String? { place ?? resort }

@@ -12,6 +12,8 @@ import Observation
     private(set) var trips: [Trip] = []
     /// The ski areas kept in the guide.
     private(set) var favorites: [Resort] = []
+    /// The skis and the boards, in the order they were added.
+    private(set) var gear: [GearItem] = []
     /// The day just ended, to ask how the snow was: remembered until it is asked, also when the
     /// day arrived from the watch with the app closed.
     private(set) var asking: UUID?
@@ -38,6 +40,9 @@ import Observation
     private var index: URL { dir.appendingPathComponent("indice.json") }
     private var tripsFile: URL { dir.appendingPathComponent("viaggi.json") }
     private var favoritesFile: URL { dir.appendingPathComponent("stazioni.json") }
+    /// The gear, here and in a backup.
+    static let gearEntry = "attrezzatura.json"
+    private var gearFile: URL { dir.appendingPathComponent(Self.gearEntry) }
 
     init(directory: URL? = nil) {
         dir = directory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -50,13 +55,14 @@ import Observation
         }
         // The index of the versions before had less in it: no place for the pins at first, no
         // profile of the days before 0.7.0, no runs piste by piste before 0.8.0, no effort
-        // before 0.12.0. Made again, once.
+        // before 0.12.0, and the long days cut short before 0.14.0. Made again, once.
         var old = false
         let lacks: [(String, (DaySummary) -> Bool)] = [
             (".indice-2", { $0.lat == nil }),
             (".indice-3", { $0.shape == nil && $0.lat != nil }),
             (".indice-4", { $0.pistes == nil && $0.lat != nil }),
             (".indice-5", { $0.effort == nil && $0.lat != nil }),
+            (".indice-6", { ($0.shape?.count ?? 0) >= Leg.most }),
         ]
         for (name, lacking) in lacks {
             let marker = dir.appendingPathComponent(name)
@@ -77,6 +83,7 @@ import Observation
         let decoder = JSONDecoder()
         if let data = try? Data(contentsOf: tripsFile), let saved = try? decoder.decode([Trip].self, from: data) { trips = saved }
         if let data = try? Data(contentsOf: favoritesFile), let saved = try? decoder.decode([Resort].self, from: data) { favorites = saved }
+        if let data = try? Data(contentsOf: gearFile), let saved = try? decoder.decode([GearItem].self, from: data) { gear = saved }
     }
 
     // MARK: Trips and favorite ski areas
@@ -108,6 +115,62 @@ import Observation
             favorites.append(resort)
         }
         if let data = try? JSONEncoder().encode(favorites) { try? data.write(to: favoritesFile, options: .atomic) }
+    }
+
+    // MARK: Gear
+
+    /// A piece of gear new or changed. The first one in use for its sport is the main one by
+    /// itself; one said to be the main one is the only main one of its sport.
+    func saveGear(_ item: GearItem) {
+        var item = item
+        item.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let known = gear.contains { $0.id == item.id }
+        if item.retired == true {
+            item.main = nil
+        } else if !known, !gear.contains(where: { $0.sport == item.sport && $0.retired != true }) {
+            item.main = true
+        }
+        if let at = gear.firstIndex(where: { $0.id == item.id }) { gear[at] = item } else { gear.append(item) }
+        if item.main == true {
+            for i in gear.indices where gear[i].id != item.id && gear[i].sport == item.sport { gear[i].main = nil }
+        }
+        writeGear()
+    }
+
+    /// The wax, or the edges, of a piece of gear done: the count of its days starts again.
+    func markCare(_ care: Care, on id: UUID, at date: Date = Date()) {
+        guard let at = gear.firstIndex(where: { $0.id == id }) else { return }
+        gear[at].mark(care, at: date)
+        writeGear()
+    }
+
+    /// Takes a piece of gear away. The days skied on it stay as they are: they say nothing
+    /// more of what they were skied on.
+    func deleteGear(_ id: UUID) {
+        gear.removeAll { $0.id == id }
+        writeGear()
+    }
+
+    /// What a day was skied on. nil takes it off.
+    func setGear(_ id: UUID, to item: UUID?) {
+        guard var day = day(id) else { return }
+        day.gear = item
+        try? save(day)
+    }
+
+    /// The gear of a backup: what is not here yet is added, nothing here is changed.
+    private func addGear(_ items: [GearItem]) {
+        var changed = false
+        for var item in items where !gear.contains(where: { $0.id == item.id }) {
+            if item.main == true, gear.contains(where: { $0.sport == item.sport && $0.main == true }) { item.main = nil }
+            gear.append(item)
+            changed = true
+        }
+        if changed { writeGear() }
+    }
+
+    private func writeGear() {
+        if let data = try? JSONEncoder().encode(gear) { try? data.write(to: gearFile, options: .atomic) }
     }
 
     /// The days recorded within a few kilometers of a place.
@@ -313,8 +376,8 @@ import Observation
         try? save(day)
     }
 
-    /// Every day in one zip file, in the temporary folder: to keep somewhere else, or to move
-    /// to another iPhone.
+    /// Every day in one zip file, with the gear, in the temporary folder: to keep somewhere
+    /// else, or to move to another iPhone.
     func exportBackup() throws -> URL {
         let name = DateFormatter()
         name.dateFormat = "yyyy-MM-dd"
@@ -324,11 +387,14 @@ import Observation
         for day in days {
             try zip.add("\(day.id.uuidString).json", file: file(day.id))
         }
+        // And what they were skied on.
+        if !gear.isEmpty, let data = try? JSONEncoder().encode(gear) { try zip.add(Self.gearEntry, data: data) }
         try zip.finish()
         return url
     }
 
-    /// The days of a copy that are not here yet are added; none is replaced. Returns how many.
+    /// The days of a copy that are not here yet are added, and its gear; none is replaced.
+    /// Returns how many days.
     func restore(from url: URL) throws -> Int {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -336,6 +402,10 @@ import Observation
         let decoder = JSONDecoder()
         var added = 0
         for entry in zip.entries where entry.name.hasSuffix(".json") && !entry.name.contains("/") {
+            if entry.name == Self.gearEntry {
+                if let items = try? decoder.decode([GearItem].self, from: zip.data(entry)) { addGear(items) }
+                continue
+            }
             guard let day = try? decoder.decode(SkiDay.self, from: zip.data(entry)) else { continue }
             let here = days.contains {
                 $0.id == day.id || (abs($0.start.timeIntervalSince(day.start)) < 2 && abs($0.end.timeIntervalSince(day.end)) < 2)
@@ -380,9 +450,13 @@ enum Places {
 enum GPX {
     static func document(_ day: SkiDay) -> String {
         let iso = ISO8601DateFormatter()
+        // The heart, where the points have it, as Garmin's extension writes it: Strava and the
+        // other apps read it from there.
+        let withHeart = day.points.contains { $0.hr != nil }
+        let space = withHeart ? " xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\"" : ""
         var s = """
         <?xml version="1.0" encoding="UTF-8"?>
-        <gpx version="1.1" creator="Ski Apex" xmlns="http://www.topografix.com/GPX/1/1">
+        <gpx version="1.1" creator="Ski Apex" xmlns="http://www.topografix.com/GPX/1/1"\(space)>
         <metadata><name>\(escape(title(day)))</name><time>\(iso.string(from: day.start))</time></metadata>
         <trk><name>\(escape(title(day)))</name><type>skiing</type>
 
@@ -399,8 +473,9 @@ enum GPX {
                 s += "<trkseg>\n"
                 open = true
             }
-            s += String(format: "<trkpt lat=\"%.7f\" lon=\"%.7f\"><ele>%.1f</ele><time>%@</time></trkpt>\n",
-                        p.lat, p.lon, p.alt, iso.string(from: p.t))
+            let heart = p.hr.map { "<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>\($0)</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>" } ?? ""
+            s += String(format: "<trkpt lat=\"%.7f\" lon=\"%.7f\"><ele>%.1f</ele><time>%@</time>%@</trkpt>\n",
+                        p.lat, p.lon, p.alt, iso.string(from: p.t), heart)
             previous = p
         }
         if open { s += "</trkseg>\n" }

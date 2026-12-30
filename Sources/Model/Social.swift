@@ -321,10 +321,7 @@ enum SocialError: LocalizedError {
 
     init(demo: Bool = false) {
         self.demo = demo
-        // `-server <url>` for a server of one's own, or a test one.
-        let args = ProcessInfo.processInfo.arguments
-        let custom = args.firstIndex(of: "-server").flatMap { $0 + 1 < args.count ? URL(string: args[$0 + 1]) : nil }
-        server = custom ?? URL(string: "https://skiapex.tbsgaming.win")!
+        server = Server.base
         if demo {
             account = SocialAccount(id: "me", name: "Marco")
             let since = (Date().timeIntervalSince1970 - 300 * 86_400) * 1000

@@ -135,6 +135,8 @@ enum Resorts {
 /// areas around. One for the whole app, so that a card and its page do not ask twice.
 @Observable final class Guide {
     private(set) var forecasts: [String: [ForecastDay]] = [:]
+    /// The ski areas whose forecast was asked for and did not come: said, not waited for ever.
+    private(set) var failed: Set<String> = []
     private(set) var nearby: [Resort] = []
     private(set) var loadingNearby = false
     /// The ski areas around were asked for, whatever came back.
@@ -162,9 +164,11 @@ enum Resorts {
         asked[resort.id] = Date()
         if let days = try? await Resorts.forecast(lat: resort.lat, lon: resort.lon) {
             forecasts[resort.id] = days
+            failed.remove(resort.id)
         } else {
             // To be asked again at the next look.
             asked[resort.id] = nil
+            failed.insert(resort.id)
         }
     }
 

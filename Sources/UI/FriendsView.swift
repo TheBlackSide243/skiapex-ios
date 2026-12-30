@@ -9,6 +9,8 @@ struct FriendsView: View {
     @State private var metric = BoardMetric.days
     @State private var typingCode = false
     @State private var changingLink = false
+    /// The friend about to be taken away, while it is asked once more.
+    @State private var leaving: Friend?
     /// For the pictures: `-screen friend` opens the profile of the first friend.
     @State private var showingFriend = Demo.screen == "friend"
     @State private var code = ""
@@ -215,7 +217,7 @@ struct FriendsView: View {
                         }
                         .buttonStyle(PressStyle())
                         Menu {
-                            Button(role: .destructive) { Task { await social.remove(friend) } } label: {
+                            Button(role: .destructive) { leaving = friend } label: {
                                 Label("Togli dagli amici", systemImage: "person.badge.minus")
                             }
                         } label: {
@@ -225,6 +227,14 @@ struct FriendsView: View {
                         }
                     }
                 }
+            }
+            // Asked once more: who is taken away does not come back with the link they have.
+            .alert("Togliere \(leaving?.name ?? "") dagli amici?",
+                   isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving) { friend in
+                Button("Togli dagli amici", role: .destructive) { Task { await social.remove(friend) } }
+                Button("Annulla", role: .cancel) {}
+            } message: { _ in
+                Text("Non vi vedrete più in classifica e sulla mappa, e con il tuo link di adesso non potrà rientrare. Per tornare amici, apri un suo invito o cambia il link e mandagli quello nuovo.")
             }
         }
     }

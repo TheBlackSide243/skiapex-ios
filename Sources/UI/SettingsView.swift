@@ -20,6 +20,10 @@ struct SettingsView: View {
         case "looks": [.look]
         case "profile": [.profile]
         case "gps": [.recording]
+        case "integrations": [.integrations]
+        case "news": [.news]
+        case "privacy": [.privacy]
+        case "credits": [.credits]
         default: []
         }
     }
@@ -244,6 +248,30 @@ private struct LookPage: View {
     }
 }
 
+/// The four activities, two by two, as the pills of the seasons are: in the one row of a
+/// segmented picker, where the buttons of the right edge take their room, "Snowboard" was cut
+/// ("Snowb…").
+private struct SportPills: View {
+    @Binding var sport: String
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+            ForEach(Sport.allCases) { one in
+                let on = one.rawValue == sport
+                Button { withAnimation(.snappy) { sport = one.rawValue } } label: {
+                    Text(LocalizedStringKey(one.label)).font(.subheadline.weight(.semibold))
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(on ? Theme.onAccent : Theme.text)
+                        .background(on ? Theme.accent : Theme.input, in: Capsule())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
 /// What a recording is saved as and how its numbers are shown.
 private struct RecordingPage: View {
     @Environment(Recorder.self) private var recorder
@@ -253,14 +281,15 @@ private struct RecordingPage: View {
     @AppStorage(GPSRate.key) private var rate = GPSRate.best.rawValue
     @AppStorage(Prefs.effortTrack) private var effortTrack = true
     @AppStorage(Prefs.heartTop) private var heartTop = 185.0
+    @AppStorage(Prefs.motion) private var motion = true
+    @AppStorage(Prefs.motionLog) private var motionLog = false
+    /// Bytes of readings of the motion sensors kept in Documents/Sensori.
+    @State private var readings = MotionReadings.size
 
     var body: some View {
         SettingsPageBody(title: "Registrazione") {
             Panel("Attività") {
-                Picker("Attività", selection: $sport) {
-                    ForEach(Sport.allCases) { Text(LocalizedStringKey($0.label)).tag($0.rawValue) }
-                }
-                .pickerStyle(.segmented)
+                SportPills(sport: $sport)
                 Words("Le nuove giornate vengono salvate così. Puoi cambiarlo per ogni giornata dal suo menu.", small: true)
             }
             Panel("Unità") {
@@ -306,6 +335,30 @@ private struct RecordingPage: View {
                 }
                 Words(LocalizedStringKey(rateWords), small: true)
             }
+            if MotionTracker.available || Demo.isOn {
+                Panel("Curve e salti") {
+                    Toggle(isOn: $motion) {
+                        Text("Conta curve e salti").font(.subheadline).foregroundStyle(Theme.text)
+                    }
+                    .tint(Theme.accent)
+                    Words("Mentre scendi, Ski Apex legge i sensori di movimento dell'iPhone e conta le curve, quanto pieghi e i salti con il tempo in aria: li trovi nella discesa e nella giornata. Sono stime, e cambiano con la tasca in cui tieni l'iPhone. In risalita e da fermo i sensori riposano. Non vale per le giornate registrate dal Watch.", small: true)
+                    if motion {
+                        Toggle(isOn: $motionLog) {
+                            Text("Tieni le letture dei sensori").font(.subheadline).foregroundStyle(Theme.text)
+                        }
+                        .tint(Theme.accent)
+                        Words("Per mettere a punto il conteggio sulla tua sciata: le letture delle discese vanno in un file al giorno nella cartella Sensori di Ski Apex, nell'app File. Circa 5 MB per ogni ora di discesa. Restano sul tuo iPhone finché non le elimini.", small: true)
+                    }
+                    if readings > 0 {
+                        InfoRow("Letture tenute", ByteCountFormatter.string(fromByteCount: Int64(readings), countStyle: .file))
+                        Button {
+                            MotionReadings.erase()
+                            readings = MotionReadings.size
+                        } label: { Label("Elimina le letture", systemImage: "trash") }
+                            .buttonStyle(SecondaryButtonStyle(color: Theme.bad))
+                    }
+                }
+            }
             Panel("Sensori") {
                 InfoRow("Posizione", permission)
                 InfoRow("Barometro", recorder.hasBarometer ? String(localized: "Sì, per il dislivello") : String(localized: "No, quota dal GPS"))
@@ -335,6 +388,25 @@ private struct IntegrationsPage: View {
     @AppStorage(Prefs.online) private var online = true
     @AppStorage(Prefs.healthAuto) private var healthAuto = false
     @AppStorage(Prefs.heartLive) private var heartLive = false
+    @AppStorage(Prefs.weight) private var weight = Energy.usualWeight
+    @AppStorage(Prefs.stravaAuto) private var stravaAuto = false
+    @State private var stravaError: String?
+    @State private var stravaBusy = false
+
+    /// Opens the page of Strava. Closed without connecting, there is nothing to say.
+    private func connectStrava() {
+        stravaBusy = true
+        Task { @MainActor in
+            defer { stravaBusy = false }
+            do {
+                try await Strava.shared.connect()
+            } catch Strava.Failure.canceled {
+                // Nothing to say.
+            } catch {
+                stravaError = error.localizedDescription
+            }
+        }
+    }
 
     var body: some View {
         SettingsPageBody(title: "Integrazioni") {
@@ -345,13 +417,20 @@ private struct IntegrationsPage: View {
                 .tint(Theme.accent)
                 Words("Quando apri una giornata, Ski Apex chiede a OpenStreetMap i nomi delle piste e degli impianti della zona, attraverso il server di Ski Apex che tiene una copia della mappa, e a Open-Meteo il meteo di quel giorno. Viene inviata solo la zona della giornata, senza account e senza il tuo nome. Spento, non esce niente dall'iPhone.", small: true)
             }
+            Panel("Calorie") {
+                // A kilogram at a time, or a pound.
+                Stepper(value: $weight, in: Energy.weights, step: Units.current == .metric ? 1 : 0.453_592_37) {
+                    Text("Peso: \(Fmt.weight(weight))").font(.subheadline).monospacedDigit().foregroundStyle(Theme.text)
+                }
+                Words("Serve a stimare le calorie di una giornata, da quanto è durata e da quanto andavi: il numero che vedi nella giornata e quello che va in Salute con l'allenamento. Resta su questo iPhone.", small: true)
+            }
             if HealthSync.available {
                 Panel("Salute") {
                     Toggle(isOn: $healthAuto) {
                         Text("Salva le giornate in Salute").font(.subheadline).foregroundStyle(Theme.text)
                     }
                     .tint(Theme.accent)
-                    Words("Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, e se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata. Con l'app installata da Feather può non essere disponibile.", small: true)
+                    Words("Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, le discese una per una e le calorie stimate; se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata. Con l'app installata da Feather può non essere disponibile.", small: true)
                     Toggle(isOn: $heartLive) {
                         Text("Leggi il battito da Salute").font(.subheadline).foregroundStyle(Theme.text)
                     }
@@ -362,6 +441,33 @@ private struct IntegrationsPage: View {
                     Words("Mentre registri con l'iPhone e quando la giornata finisce, Ski Apex legge da Salute il battito che un Apple Watch o una fascia ci scrivono: lo sforzo sulla mappa è allora quello vero. Non scrive niente e il battito resta nella giornata, sul tuo iPhone.", small: true)
                 }
             }
+            if Strava.shared.offered {
+                Panel("Strava") {
+                    ErrorBanner(error: $stravaError)
+                    if let name = Strava.shared.athlete {
+                        if name.isEmpty {
+                            Words("Collegato a Strava.")
+                        } else {
+                            Words("Collegato a Strava come \(name).")
+                        }
+                        Toggle(isOn: $stravaAuto) {
+                            Text("Carica ogni giornata finita").font(.subheadline).foregroundStyle(Theme.text)
+                        }
+                        .tint(Theme.accent)
+                        Words("Dal menu di una giornata la carichi su Strava come attività, con la traccia e, se c'è, il battito. Il file va dall'iPhone a Strava; il server di Ski Apex serve solo al collegamento e non tiene niente.", small: true)
+                        Button {
+                            Task { await Strava.shared.disconnect() }
+                        } label: { Label("Scollega Strava", systemImage: "xmark.circle") }
+                            .buttonStyle(SecondaryButtonStyle(color: Theme.bad))
+                    } else {
+                        Words("Collega Strava per caricarci le giornate come attività, con la traccia e, se c'è, il battito. Ski Apex chiede solo il permesso di caricare: non legge niente del tuo account.", small: true)
+                        // The words Strava asks for, as they are.
+                        Button { connectStrava() } label: { Text(verbatim: "Connect with Strava").foregroundStyle(.white) }
+                            .buttonStyle(PrimaryButtonStyle(color: Color(hex: StravaLink.orange)))
+                            .disabled(stravaBusy)
+                    }
+                }
+            }
             Panel("Apple Watch") {
                 Words("Sul Watch, Ski Apex registra la giornata da sola con il GPS dell'orologio: l'iPhone può restare in tasca o a casa. Quando finisci, la giornata arriva qui in Giornate appena i due sono vicini.")
                 Words("Se invece registri con l'iPhone, il Watch ne mostra i numeri e fa da telecomando: pausa, riprendi, fine. L'app per il Watch arriva con la versione TestFlight.", small: true)
@@ -370,6 +476,8 @@ private struct IntegrationsPage: View {
                 Words("\"Inizia la giornata con Ski Apex\", \"Metti in pausa Ski Apex\", \"Finisci la giornata con Ski Apex\": li trovi anche nell'app Comandi Rapidi. I widget \"Registra\" e \"Neve in arrivo\" si aggiungono dalla schermata Home tenendo premuto.", small: true)
             }
         }
+        // Whether the server has a Strava application: Strava is shown only then.
+        .task { await Strava.shared.look() }
     }
 }
 
@@ -519,6 +627,7 @@ private struct HelpPage: View {
                                      place: String(localized: "Giornata di prova"), sport: Sport.current)
                     // Made up: there is nothing to look for on the internet.
                     day.mapped = true
+                    day.motion = SkiSim.moves(in: day.segments, seed: UInt64.random(in: 1...1_000_000))
                     day.weather = DayWeather(tempMin: -6, tempMax: -1, snowfall: 8, windMax: 15, code: 71)
                     try? library.save(day)
                     made = true
@@ -536,6 +645,11 @@ private struct HelpPage: View {
 /// What came with this version.
 private struct NewsPage: View {
     private static let news: [(symbol: String, title: String, text: String)] = [
+        ("arrow.left.arrow.right", "Curve e salti", "Mentre scendi l'iPhone conta le curve, quanto pieghi e i salti con il tempo in aria. Li trovi nella discesa, nella giornata e tra i record. Sono stime; si spengono in Impostazioni → Registrazione."),
+        ("lock.fill", "La discesa sulla schermata di blocco", "Mentre scendi, la schermata di blocco e la Dynamic Island mostrano la velocità, quanto sei sceso e da quanto dura la discesa; in risalita, i numeri della giornata. Da lì metti anche in pausa e riprendi."),
+        ("tag.fill", "Attrezzatura", "Sci e tavole con le giornate, i chilometri e il dislivello fatti con ognuno, e un promemoria per sciolina e lamine ogni tot giornate. In Statistiche; dal menu di una giornata scegli con cosa l'hai sciata."),
+        ("flame", "Calorie e discese in Salute", "Ogni giornata ha le calorie stimate dal tuo peso, che dici in Impostazioni → Integrazioni. L'allenamento salvato in Salute ora ha le discese una per una, la distanza e le calorie."),
+        ("exclamationmark.triangle.fill", "Valanghe e impianti aperti", "Nella pagina di una stazione il bollettino valanghe della zona, con il grado di pericolo per quota, e dove i gestori lo pubblicano (per ora Dolomiti Superski) quanti impianti e piste sono aperti adesso."),
         ("applewatch.radiowaves.left.and.right", "Continua sul Watch, guarda l'iPhone", "Passi la giornata al Watch, che registra anche il battito, e Registra sull'iPhone resta: velocità, battito e traccia quasi in diretta finché la tieni aperta."),
         ("flame.fill", "Lo sforzo sulla mappa", "Mentre scii la traccia prende i colori dello sforzo, dal riposo al massimo: dal battito con l'Apple Watch, altrimenti stimato da velocità e curve. Si cambia in Impostazioni → Registrazione."),
         ("heart.fill", "Dove ti sei impegnato", "Ogni giornata ha la sua pagina Sforzo: il tempo in ogni livello e, sulla mappa, i momenti più intensi. In Statistiche lo sforzo di tutta la stagione."),
@@ -604,6 +718,8 @@ private struct PrivacyPage: View {
         SettingsPageBody(title: "Ski Apex e i tuoi dati") {
             Panel("Sul tuo iPhone") {
                 Words("Le giornate, con le tracce e i posti, restano sul tuo iPhone, e nel tuo iCloud se accendi la copia. Nessuno le vede se non le condividi tu.")
+                Words("Curve e salti: i sensori di movimento sono letti sull'iPhone e i conti restano nella giornata. Anche le letture, se scegli di tenerle, restano in un file sul tuo iPhone.")
+                Words("Attrezzatura e peso: restano sul tuo iPhone. L'attrezzatura va anche nella copia di sicurezza che fai tu.")
             }
             Panel("Quello che esce") {
                 Words("Nomi delle piste e meteo: la zona della giornata, a OpenStreetMap (attraverso il server di Ski Apex, che tiene una copia della mappa e non di chi la chiede) e a Open-Meteo, senza il tuo nome. Si spegne da Integrazioni.")
@@ -617,6 +733,11 @@ private struct PrivacyPage: View {
                 Words("Punto d'incontro: solo quando lo mandi. Agli amici arriva il posto che hai scelto sulla mappa, non dove sei, e sparisce dopo l'orario o dopo mezza giornata. Se rispondi a quello di un amico, lui vede se ci sei o no; gli altri amici no.")
                 Words("Inviti mentre scii: se hai un account degli amici, mentre registri il server sa in che zona stai sciando, al chilometro, per farti arrivare i punti d'incontro degli amici che sono lì; chi ti invita vede il tuo nome tra gli invitati. Lo dimentica dopo mezza giornata. Si spegne in Amici.")
                 Words("Copia su iCloud: solo se la accendi. Le giornate vanno nel tuo iCloud, quello di Apple: il server di Ski Apex non le vede.")
+                Words("Valanghe e impianti: quando apri la pagina di una stazione, al server di Ski Apex arriva il posto della stazione, non il tuo, per chiedere il bollettino ai servizi valanghe e gli impianti aperti a chi li pubblica. Senza account e senza il tuo nome.")
+                Words("Salute: solo se lo scegli tu. La giornata va in Salute, che è di Apple, come allenamento con il percorso, le discese e le calorie stimate; da Salute Ski Apex legge solo il battito.")
+                if Strava.shared.offered {
+                    Words("Strava: solo se la colleghi. La giornata che carichi va dall'iPhone a Strava con la traccia e, se c'è, il battito. Il server di Ski Apex serve solo al collegamento e non tiene niente.")
+                }
             }
             Panel("Mai") {
                 Words("Niente pubblicità, niente tracciamento, niente dati venduti. Eliminando l'account dal Profilo, il server cancella tutto quello che aveva.")
@@ -641,6 +762,17 @@ private struct CreditsPage: View {
             }
             Panel("Mappa") {
                 Words("La mappa sotto le tracce è Mappe di Apple.")
+            }
+            Panel("Valanghe e impianti") {
+                Words("Bollettini valanghe: i servizi valanghe europei (EAWS), dai dati aperti di avalanche.report; ogni bollettino porta il nome del servizio che l'ha scritto.")
+                Link("avalanche.report", destination: URL(string: "https://avalanche.report")!)
+                    .font(.subheadline)
+                Words("Impianti e piste aperti: Open Data Hub dell'Alto Adige, con i dati di Dolomiti Superski (licenza CC0).")
+                Link("opendatahub.com", destination: URL(string: "https://opendatahub.com")!)
+                    .font(.subheadline)
+            }
+            Panel("Calorie") {
+                Words("Le calorie sono stimate con i valori del Compendium of Physical Activities per lo sci e lo snowboard.")
             }
         }
     }

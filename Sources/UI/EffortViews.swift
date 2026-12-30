@@ -92,15 +92,19 @@ struct EffortRows: View {
         let total = max(1, seconds.reduce(0, +))
         VStack(spacing: 9) {
             ForEach((0..<Effort.count).reversed(), id: \.self) { level in
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     Circle().fill(Effort.colors[level]).frame(width: 10, height: 10)
+                    // The name whole on its line: where the row is too long for the panel it is
+                    // the beats that get smaller, not the name that breaks ("In-ten-so").
                     Text(LocalizedStringKey(Effort.labels[level])).font(.subheadline).foregroundStyle(Theme.text)
+                        .lineLimit(1).fixedSize()
                     if let top {
                         Text(verbatim: "\(Effort.range(level, top: top)) bpm").font(.caption).monospacedDigit().foregroundStyle(Theme.sub)
-                            .lineLimit(1).fixedSize()
+                            .lineLimit(1).minimumScaleFactor(0.7)
                     }
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 4)
                     Text(verbatim: "\(Int((seconds[level] / total * 100).rounded())) %").font(.caption).monospacedDigit().foregroundStyle(Theme.sub)
+                        .lineLimit(1).fixedSize()
                     Text(Fmt.duration(seconds[level])).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.text)
                         .lineLimit(1).frame(minWidth: 56, alignment: .trailing)
                 }

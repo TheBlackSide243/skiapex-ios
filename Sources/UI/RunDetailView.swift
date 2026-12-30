@@ -11,74 +11,90 @@ struct RunDetailView: View {
     @State private var tracks: [MapTrack] = []
     @State private var chunks: [SpeedChunk] = []
     @State private var profile: [ProfilePoint] = []
+    /// Where it jumped, when the motion sensors counted.
+    @State private var jumps: [MapMark] = []
 
     private var look: MapLook { MapLook(rawValue: mapLook) ?? .standard }
     private var title: String { run.name ?? String(localized: "Discesa \(run.number)") }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                VStack(spacing: 10) {
-                    PlaceMap(tracks: tracks, dimmed: true,
-                             lines: chunks.map { MapLine(coordinates: $0.coordinates, color: UIColor(Theme.speedColors[$0.bucket]), width: 6) })
-                        .frame(height: 300)
-                        .id(chunks.count)
-                    HStack(spacing: 8) {
-                        Text("Lento").font(.caption2).foregroundStyle(Theme.sub)
-                        LinearGradient(colors: Theme.speedColors, startPoint: .leading, endPoint: .trailing)
-                            .frame(height: 6)
-                            .clipShape(Capsule())
-                        Text(Fmt.speed(run.maxSpeed)).font(.caption2).foregroundStyle(Theme.sub)
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 14) {
+                    VStack(spacing: 10) {
+                        PlaceMap(tracks: tracks, dimmed: true,
+                                 lines: chunks.map { MapLine(coordinates: $0.coordinates, color: UIColor(Theme.speedColors[$0.bucket]), width: 6) },
+                                 marks: jumps)
+                            .frame(height: 300)
+                            .id(chunks.count)
+                        HStack(spacing: 8) {
+                            Text("Lento").font(.caption2).foregroundStyle(Theme.sub)
+                            LinearGradient(colors: Theme.speedColors, startPoint: .leading, endPoint: .trailing)
+                                .frame(height: 6)
+                                .clipShape(Capsule())
+                            Text(Fmt.speed(run.maxSpeed)).font(.caption2).foregroundStyle(Theme.sub)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("Colori della velocità, da lento a veloce"))
                     }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("Colori della velocità, da lento a veloce"))
-                }
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(title).font(.display(.title3)).foregroundStyle(Theme.text)
-                    HStack(spacing: 8) {
-                        Text("\(Fmt.time(run.startTime)) – \(Fmt.time(run.endTime))").font(.caption).foregroundStyle(Theme.sub)
-                        if let label = Theme.difficultyLabel(run.difficulty) {
-                            HStack(spacing: 6) {
-                                PisteBadge(difficulty: run.difficulty, ref: run.ref, size: 22)
-                                Text(LocalizedStringKey(label)).font(.caption).foregroundStyle(Theme.text)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(title).font(.display(.title3)).foregroundStyle(Theme.text)
+                        HStack(spacing: 8) {
+                            Text("\(Fmt.time(run.startTime)) – \(Fmt.time(run.endTime))").font(.caption).foregroundStyle(Theme.sub)
+                            if let label = Theme.difficultyLabel(run.difficulty) {
+                                HStack(spacing: 6) {
+                                    PisteBadge(difficulty: run.difficulty, ref: run.ref, size: 22)
+                                    Text(LocalizedStringKey(label)).font(.caption).foregroundStyle(Theme.text)
+                                }
                             }
                         }
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                RunPisteLink(day: day, run: run)
+                    RunPisteLink(day: day, run: run)
 
-                StatGrid {
-                    StatTile(value: Fmt.speed(run.maxSpeed), label: "Velocità max", symbol: "speedometer")
-                    StatTile(value: Fmt.speed(run.avgSpeed), label: "Velocità media", symbol: "gauge.with.dots.needle.50percent")
-                    StatTile(value: Fmt.height(run.drop), label: "Dislivello", symbol: "arrow.down.right")
-                    StatTile(value: Fmt.distance(run.distance), label: "Lunghezza", symbol: "point.topleft.down.to.point.bottomright.curvepath")
-                    StatTile(value: Fmt.duration(run.duration), label: "Durata", symbol: "stopwatch")
-                    StatTile(value: Fmt.percent(run.slope), label: "Pendenza media", symbol: "triangle")
-                    StatTile(value: Fmt.height(run.topAlt), label: "Partenza", symbol: "arrow.up.to.line")
-                    StatTile(value: Fmt.height(run.bottomAlt), label: "Arrivo", symbol: "arrow.down.to.line")
-                }
-
-                if profile.count > 2 {
-                    Panel("Velocità") {
-                        SpeedChart(points: profile, start: run.startTime)
-                            .frame(height: 170)
+                    StatGrid {
+                        StatTile(value: Fmt.speed(run.maxSpeed), label: "Velocità max", symbol: "speedometer")
+                        StatTile(value: Fmt.speed(run.avgSpeed), label: "Velocità media", symbol: "gauge.with.dots.needle.50percent")
+                        StatTile(value: Fmt.height(run.drop), label: "Dislivello", symbol: "arrow.down.right")
+                        StatTile(value: Fmt.distance(run.distance), label: "Lunghezza", symbol: "point.topleft.down.to.point.bottomright.curvepath")
+                        StatTile(value: Fmt.duration(run.duration), label: "Durata", symbol: "stopwatch")
+                        StatTile(value: Fmt.percent(run.slope), label: "Pendenza media", symbol: "triangle")
+                        StatTile(value: Fmt.height(run.topAlt), label: "Partenza", symbol: "arrow.up.to.line")
+                        StatTile(value: Fmt.height(run.bottomAlt), label: "Arrivo", symbol: "arrow.down.to.line")
                     }
-                    Panel("Quota") {
-                        AltitudeChart(points: profile)
-                            .frame(height: 150)
+
+                    if let moves = day.motion?.stats(from: run.startTime, to: run.endTime), !moves.isEmpty {
+                        MotionPanel(stats: moves).id("motion")
+                    }
+
+                    if profile.count > 2 {
+                        Panel("Velocità") {
+                            SpeedChart(points: profile, start: run.startTime)
+                                .frame(height: 170)
+                        }
+                        Panel("Quota") {
+                            AltitudeChart(points: profile)
+                                .frame(height: 150)
+                        }
                     }
                 }
+                .padding(16)
             }
-            .padding(16)
+            // For the pictures: the page already at its turns and jumps.
+            .task {
+                guard Demo.screen == "turns" else { return }
+                try? await Task.sleep(for: .milliseconds(700))
+                reader.scrollTo("motion", anchor: .center)
+            }
         }
         .screen()
         .navigationTitle(String(localized: "Discesa \(run.number)"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             tracks = MapTrack.build(points: day.points, segments: day.segments).filter { $0.id != run.id }
+            jumps = MotionMarks.jumps(of: day, in: run.start...run.end)
             chunks = SpeedChunk.make(day.points[run.start...run.end], top: run.maxSpeed)
             profile = ProfilePoint.make(day, in: run.start...run.end, maxPoints: 300)
         }

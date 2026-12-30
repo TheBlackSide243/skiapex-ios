@@ -79,6 +79,13 @@ final class WatchBridge: NSObject, WCSessionDelegate {
         let stats = recorder.analysis.stats
         let phase: String
         let state: String
+        // Passed to the watch: the day is in its hands. What waits here, paused, is not for
+        // its buttons: a "Fine" from there would save this part alone and split the day.
+        if recorder.handed {
+            var idle = WatchState.idle
+            idle.every = GPSRate.current.every
+            return idle
+        }
         switch recorder.state {
         case .idle:
             var idle = WatchState.idle
@@ -147,13 +154,19 @@ final class WatchBridge: NSObject, WCSessionDelegate {
             guard recorder.state != .recording else { return nil }
             guard recorder.canRecord else { return String(localized: "Apri Ski Apex sull'iPhone e consenti la posizione.") }
             guard canBegin else { return String(localized: "Apri Ski Apex sull'iPhone, poi riprova.") }
-            if recorder.state == .paused { recorder.resume() } else { recorder.start() }
+            // Left paused since another day: saved as that day, and today's begins anew.
+            Session.closeStale()
+            // Asked from the watch to record here a day that was passed to it: it comes back.
+            if recorder.handed { recorder.takeBack() }
+            if recorder.state == .paused { recorder.resume() } else if recorder.state == .idle { recorder.start() }
             return nil
         case .pause:
             recorder.pause()
             return nil
         case .finish:
             guard recorder.state != .idle else { return nil }
+            // The watch has the rest of this day: ended from here it would be cut in two.
+            guard !recorder.handed else { return String(localized: "La giornata continua sul Watch: finiscila da lì.") }
             do {
                 guard let day = try Session.finish() else { return String(localized: "Troppo pochi punti GPS: niente da salvare.") }
                 return String(localized: "Giornata salvata: \(day.stats.runs) discese, \(Fmt.height(day.stats.vertical)) di dislivello.")
@@ -170,8 +183,11 @@ final class WatchBridge: NSObject, WCSessionDelegate {
         var day = SkiDay(id: id, points: points, sport: Sport.current)
         // Saved in Health by the watch, with the heart rate: not to be saved again from here.
         if inHealth { day.inHealth = true }
+        // On the skis, or the board, the days of this activity go on.
+        day.gear = Gears.pick(for: Sport.current, in: library.gear)?.id
         do {
             try library.save(day)
+            Gears.tell(after: day.summary, in: library)
             return true
         } catch {
             return false
@@ -183,6 +199,15 @@ final class WatchBridge: NSObject, WCSessionDelegate {
     static func join(_ phone: [TrackPoint], _ watch: [TrackPoint]) -> [TrackPoint] {
         guard let first = watch.first?.t else { return phone }
         return phone.filter { $0.t < first } + watch
+    }
+
+    /// Whether a file of the watch is the rest of the day the iPhone passed to it: it ends after
+    /// that day began here, and begins within half a day of where the iPhone stopped. A file of
+    /// another day, which was still on its way, is a day of its own.
+    static func follows(_ watch: [TrackPoint], _ phone: [TrackPoint]) -> Bool {
+        guard let begun = watch.first?.t, let ended = watch.last?.t else { return false }
+        guard let first = phone.first?.t, let last = phone.last?.t else { return true }
+        return ended > first && begun.timeIntervalSince(last) < 12 * 3600
     }
 
     /// The points of a file written by the watch: one JSON a line.
@@ -200,16 +225,29 @@ final class WatchBridge: NSObject, WCSessionDelegate {
         let id = (file.metadata?[WatchLink.idKey] as? String).flatMap { UUID(uuidString: $0) } ?? UUID()
         let inHealth = file.metadata?[WatchLink.healthKey] as? Bool ?? false
         DispatchQueue.main.async {
-            // The day under way on the watch is now this one.
-            WatchDay.shared.clear()
+            // The day under way on the watch is now this one: unless this is an older day that
+            // was still on its way, and the watch is recording another.
+            let older = WatchDay.shared.start.map { begun in (points.last?.t ?? .distantFuture) < begun } ?? false
+            if !older { WatchDay.shared.clear() }
             // A day begun on the iPhone and passed to the watch: the two parts make one day.
-            let all = Shared.recorder.handed ? Self.join(Shared.recorder.surrender(), points) : points
-            guard Self.keep(all, id: id, inHealth: inHealth, in: Shared.library), let start = all.first?.t else { return }
+            // What the iPhone recorded is let go only once the day is saved.
+            let recorder = Shared.recorder
+            let joined = recorder.handed && Self.follows(points, recorder.points)
+            let all = joined ? Self.join(recorder.stop(), points) : points
+            guard Self.keep(all, id: id, inHealth: inHealth, in: Shared.library), let start = all.first?.t else {
+                if joined { recorder.hold() }
+                return
+            }
+            if joined { recorder.forget() }
             // Asked as soon as the app is looked at: how was the snow?
             Shared.library.ask(id)
             Self.announce()
             // The friends' leaderboard hears about the new day.
             Task { await Shared.social.refresh(season: Season(start), days: Shared.library.days) }
+            // To Strava by itself, for who asked for it.
+            Task { @MainActor in
+                if Strava.auto, Strava.shared.connected { _ = try? await Strava.shared.upload(id) }
+            }
         }
     }
 

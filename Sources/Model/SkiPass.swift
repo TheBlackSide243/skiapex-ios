@@ -309,14 +309,38 @@ enum Snowit {
         var spent: [String: Double] = [:]
         var streaks: [String: (day: Int, count: Int)] = [:]
         var counted: Set<String> = []
-        for day in days.sorted(by: { $0.start < $1.start }) {
+        // Two recordings of one day in one place are one day on the pass: from the first lift
+        // of the first to the last lift of the last (one with no times makes it a whole day).
+        // And what was paid, written on either of them, is the price of that day.
+        func name(_ day: PassDay) -> String { "\(stamp(day.start))|\(book.zone(day.zone)?.s ?? "-")" }
+        var spans: [String: (first: Date?, last: Date?)] = [:]
+        var written: Set<String> = []
+        for day in days {
+            let key = name(day)
+            if paid[day.id] != nil { written.insert(key) }
+            guard let span = spans[key] else {
+                spans[key] = (day.first, day.last)
+                continue
+            }
+            if let a = span.first, let b = span.last, let c = day.first, let d = day.last {
+                spans[key] = (min(a, c), max(b, d))
+            } else {
+                spans[key] = (nil, nil)
+            }
+        }
+        for part in days.sorted(by: { $0.start < $1.start }) {
+            var day = part
             let zone = book.zone(day.zone)
-            let key = "\(stamp(day.start))|\(zone?.s ?? "-")"
-            if counted.contains(key), paid[day.id] == nil {
+            let key = name(day)
+            if paid[day.id] == nil, counted.contains(key) || written.contains(key) {
                 bill.charges[day.id] = PassCharge(amount: 0, tariff: .same, zone: zone?.s)
                 continue
             }
             counted.insert(key)
+            if let span = spans[key] {
+                day.first = span.first
+                day.last = span.last
+            }
             var streak = 1
             if let zone {
                 let today = ordinal(day.start)
@@ -429,8 +453,11 @@ struct PassSummary: Equatable {
     var perKilometer: Double? { vertical >= 100 ? total / (vertical / 1000) : nil }
     /// With a season pass: how many more days like the ones so far until it has paid for itself.
     var daysToPayOff: Int? {
-        guard listDays > 0, list < total else { return nil }
-        return Int(((total - list) / (list / Double(listDays))).rounded(.up))
+        // With day passes that cost nothing it never does: and a division by nothing here
+        // closed the app (a price of 0 can be written by hand).
+        guard listDays > 0, list > 0, list < total else { return nil }
+        let more = ((total - list) / (list / Double(listDays))).rounded(.up)
+        return more.isFinite && more < 10_000 ? Int(more) : nil
     }
 }
 

@@ -27,6 +27,14 @@
 // It also answers the questions the app asks OpenStreetMap about the pistes, the lifts and the
 // huts of a place (see `Maps`, at the bottom): it asks the public servers and keeps a copy of
 // what they say, for when they are full or broken. Of who asked nothing is kept.
+//
+// The same object answers what the page of a ski area asks (src/snow.js): the avalanche bulletin
+// of the place and which of its lifts and pistes are open, from the public sources. And it does
+// the one step of "Connect with Strava" that needs a secret (src/strava.js), keeping nothing.
+
+import { sentBytes, sentJSON } from './sent.js';
+import { Snow } from './snow.js';
+import { Strava, stravaConfig } from './strava.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const USERNAME = /^[A-Za-z0-9_.-]{3,20}$/;
@@ -35,6 +43,9 @@ const MAX_PASSWORD = 200;
 const PBKDF2_ROUNDS = 100000;
 const MAX_TOKENS = 20;
 const LOGIN_FAILURES = 10;
+const FAILURE_WINDOW = 15 * 60 * 1000;
+// How many names and addresses are counted at once before the ones with nothing recent are dropped.
+const MAX_COUNTED = 5000;
 const SIGNUPS_PER_HOUR = 10;
 const INVITE = /^[A-HJ-NP-Z2-9]{8}$/;
 const MAX_FRIENDS = 200;
@@ -51,6 +62,15 @@ const PLACE_RADIUS = 10000;
 const SNOW_DAYS = 5;
 const VISIT_DAYS = 400;
 const MAX_VISITS = 600;
+// One account by itself does not fill a square, nor tell of squares without end; and a day
+// that is yet to come was not skied (tomorrow by the clock of Greenwich is today somewhere).
+const MAX_OWN_VISITS = 100;
+const MAX_PLACES = 400;
+const VISIT_AHEAD = 24 * 3600 * 1000;
+// The longest thing the app sends is a few hundred pistes: more than this is not the app.
+const MAX_BODY = 256 * 1024;
+// The friends taken away that an account remembers: its link does not bring them back.
+const MAX_BLOCKED = 200;
 // The pistes of an account, for the challenge among friends; a piste of the same name within
 // this many meters is the same piste.
 const MAX_PISTES = 300;
@@ -113,7 +133,9 @@ export default {
       // A link pasted with the full stop or the bracket that came after it still opens.
       if (invite) return await invitePage(invite[1].toUpperCase().replace(/[^A-Z0-9]+$/, ''), request, env);
       if (path.startsWith('/v1/')) return await accounts(env).fetch(request);
-      if (path === '/osm/interpreter' && env.MAPS) return await maps(env).fetch(request);
+      if (path === '/strava/config') return stravaConfig(env);
+      const asksOthers = path === '/osm/interpreter' || path.startsWith('/snow/') || path.startsWith('/strava/');
+      if (asksOthers && env.MAPS) return await maps(env).fetch(request);
       return json({ error: 'not found' }, 404);
     } catch (e) {
       console.error(e);
@@ -152,11 +174,16 @@ export class Accounts {
     if (path === '/v1/sessions' && method === 'POST') return this.signIn(await body(request), ip);
     const social = path.match(/^\/v1\/sessions\/(apple|google)$/);
     if (social && method === 'POST') return this.signInWith(social[1], await body(request), ip);
+    // What was sent is read before the account is: reading it waits on the network, and in
+    // that wait another request may change the account. Read after, the account in hand would
+    // be the one of before, and saving it would undo what the other request did (a friend
+    // just made, a new link). A picture is read by `setPhoto`, which looks the account up again.
+    const sent = method === 'GET' || path === '/v1/me/photo' ? null : await body(request);
     const found = await this.byToken(request);
     if (!found) return json({ error: 'signed out' }, 401);
     const { user, hash } = found;
-    if (path === '/v1/me/device' && method === 'PUT') return this.device(user, await body(request));
-    if (path === '/v1/me/device' && method === 'DELETE') return this.undevice(user, await body(request));
+    if (path === '/v1/me/device' && method === 'PUT') return this.device(user, sent);
+    if (path === '/v1/me/device' && method === 'DELETE') return this.undevice(user, sent);
     if (path === '/v1/sessions' && method === 'DELETE') {
       user.tokens = user.tokens.filter(t => t !== hash);
       await this.save(user);
@@ -165,9 +192,16 @@ export class Accounts {
     }
     if (path === '/v1/me' && method === 'GET') return json(this.view(user));
     if (path === '/v1/me' && method === 'DELETE') {
-      const b = await body(request);
+      const b = sent;
       // The password, or for an account made with Apple or Google a plain yes: the token says who it is.
-      if (user.hash ? !(await this.check(user, b?.password)) : b?.confirm !== true) return json({ error: 'wrong password' }, 403);
+      // The tries are counted as the ones to get in: a token alone is not a way to try passwords without end.
+      const tries = 'gone:' + user.id;
+      if (user.hash && !this.allowed(tries)) return json({ error: 'too many attempts' }, 429);
+      if (user.hash ? !(await this.check(user, b?.password)) : b?.confirm !== true) {
+        if (user.hash) this.fail(tries);
+        return json({ error: 'wrong password' }, 403);
+      }
+      this.failures.delete(tries);
       for (const f of user.friends || []) {
         const other = await this.byID(f.id);
         if (other) await this.unfriend(user, other);
@@ -190,17 +224,19 @@ export class Accounts {
     }
     const photo = path.match(/^\/v1\/photos\/([^/]+)$/);
     if (photo && method === 'GET') return this.photo(user, photo[1]);
-    if (path === '/v1/me/invite' && method === 'POST') return this.invite(user, (await body(request))?.renew === true);
+    if (path === '/v1/me/invite' && method === 'POST') return this.invite(user, sent?.renew === true);
     if (path === '/v1/friends' && method === 'GET') return json({ friends: await this.friendsOf(user) });
-    if (path === '/v1/friends' && method === 'POST') return this.accept(user, (await body(request))?.code);
+    if (path === '/v1/friends' && method === 'POST') return this.accept(user, sent?.code);
     const friend = path.match(/^\/v1\/friends\/([^/]+)$/);
     if (friend && method === 'DELETE') {
       const other = user.friends?.some(f => f.id === friend[1]) ? await this.byID(friend[1]) : null;
       if (!other) return json({ error: 'not a friend' }, 404);
+      // Taken away on purpose: the link they still have does not bring them back.
+      user.blocked = [...(user.blocked || []).filter(id => id !== other.id), other.id].slice(-MAX_BLOCKED);
       await this.unfriend(user, other);
       return json({ ok: true });
     }
-    if (path === '/v1/me/position' && method === 'PUT') return this.place(user, await body(request));
+    if (path === '/v1/me/position' && method === 'PUT') return this.place(user, sent);
     if (path === '/v1/me/position' && method === 'DELETE') {
       this.positions.delete(user.id);
       return json({ ok: true });
@@ -208,35 +244,35 @@ export class Accounts {
     if (path === '/v1/friends/positions' && method === 'GET') {
       return json({ friends: await this.around(user), meetings: await this.meetings(user) });
     }
-    if (path === '/v1/me/meeting' && method === 'PUT') return this.meet(user, await body(request));
+    if (path === '/v1/me/meeting' && method === 'PUT') return this.meet(user, sent);
     if (path === '/v1/me/meeting' && method === 'DELETE') {
       await this.state.storage.delete('meet:' + user.id);
       return json({ ok: true, meetings: await this.meetings(user) });
     }
     if (path === '/v1/meetings' && method === 'GET') return json({ meetings: await this.meetings(user) });
-    if (path === '/v1/me/presence' && method === 'PUT') return this.present(user, await body(request));
+    if (path === '/v1/me/presence' && method === 'PUT') return this.present(user, sent);
     if (path === '/v1/me/presence' && method === 'DELETE') {
       await this.state.storage.delete('here:' + user.id);
       return json({ ok: true, meetings: await this.meetings(user) });
     }
     const answered = path.match(/^\/v1\/meetings\/([^/]+)\/answer$/);
-    if (answered && method === 'PUT') return this.answer(user, answered[1], await body(request));
-    if (path === '/v1/me/pistes' && method === 'PUT') return this.sharePistes(user, await body(request));
+    if (answered && method === 'PUT') return this.answer(user, answered[1], sent);
+    if (path === '/v1/me/pistes' && method === 'PUT') return this.sharePistes(user, sent);
     if (path === '/v1/me/pistes' && method === 'DELETE') {
       await this.state.storage.delete('pistes:' + user.id);
       return json({ ok: true });
     }
-    if (path === '/v1/me/medals' && method === 'PUT') return this.shareMedals(user, await body(request));
+    if (path === '/v1/me/medals' && method === 'PUT') return this.shareMedals(user, sent);
     if (path === '/v1/pistes' && method === 'GET') {
       return this.pisteBoard(user, url.searchParams.get('name'), Number(url.searchParams.get('lat')), Number(url.searchParams.get('lon')));
     }
-    if (path === '/v1/places/visits' && method === 'PUT') return this.visit(user, await body(request));
-    if (path === '/v1/places/visits' && method === 'DELETE') return this.unvisit(user, await body(request));
+    if (path === '/v1/places/visits' && method === 'PUT') return this.visit(user, sent);
+    if (path === '/v1/places/visits' && method === 'DELETE') return this.unvisit(user, sent);
     if (path === '/v1/places' && method === 'GET') {
         return this.aboutPlace(user, Number(url.searchParams.get('lat')), Number(url.searchParams.get('lon')));
     }
     const season = path.match(/^\/v1\/me\/seasons\/(\d{4})$/);
-    if (season && method === 'PUT') return this.share(user, Number(season[1]), await body(request));
+    if (season && method === 'PUT') return this.share(user, Number(season[1]), sent);
     if (path === '/v1/board' && method === 'GET') return this.board(user, Number(url.searchParams.get('season')));
     return json({ error: 'not found' }, 404);
   }
@@ -258,12 +294,14 @@ export class Accounts {
   async signIn(b, ip) {
     const name = typeof b?.username === 'string' ? b.username.trim().toLowerCase() : '';
     const tries = 'ip:' + ip;
-    const named = 'name:' + name;
-    if (!this.allowed(tries) || !this.allowed(named)) return json({ error: 'too many attempts' }, 429);
-    const user = USERNAME.test(name) ? await this.state.storage.get('user:' + name) : null;
+    // Counted by name only when it can be the name of an account: anything else, however long,
+    // is not something to remember.
+    const named = USERNAME.test(name) ? 'name:' + name : null;
+    if (!this.allowed(tries) || (named && !this.allowed(named))) return json({ error: 'too many attempts' }, 429);
+    const user = named ? await this.state.storage.get('user:' + name) : null;
     if (!user || !(await this.check(user, b?.password))) {
       this.fail(tries);
-      this.fail(named);
+      if (named) this.fail(named);
       return json({ error: 'wrong username or password' }, 403);
     }
     this.failures.delete(named);
@@ -366,13 +404,16 @@ export class Accounts {
 
   /// A small JPEG, seen by you and by your friends.
   async setPhoto(user, request) {
-    if (Number(request.headers.get('Content-Length') || 0) > MAX_PHOTO) return json({ error: 'photo too big' }, 413);
-    const bytes = new Uint8Array(await request.arrayBuffer());
-    if (bytes.length > MAX_PHOTO) return json({ error: 'photo too big' }, 413);
+    const bytes = await sentBytes(request, MAX_PHOTO).catch(() => new Uint8Array(0));
+    if (!bytes) return json({ error: 'photo too big' }, 413);
     if (bytes.length < 100 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return json({ error: 'bad photo' }, 400);
-    user.photo = Date.now();
-    await this.state.storage.put({ ['photo:' + user.id]: bytes, ['user:' + user.name.toLowerCase()]: user });
-    return json(this.view(user));
+    // The account as it is now: the picture took its time to arrive, and the one read before
+    // may be old by now.
+    const now = await this.byID(user.id);
+    if (!now) return json({ error: 'signed out' }, 401);
+    now.photo = Date.now();
+    await this.state.storage.put({ ['photo:' + now.id]: bytes, ['user:' + now.name.toLowerCase()]: now });
+    return json(this.view(now));
   }
 
   async photo(user, id) {
@@ -508,9 +549,15 @@ export class Accounts {
           } else {
             const why = await res.text();
             if (res.status === 410 || /BadDeviceToken|DeviceTokenNotForTopic|Unregistered/.test(why)) {
+              // From the account as it is now, not as it was before Apple was asked: saved as
+              // it was, whatever changed in the wait (a new friend, a new link) would be undone.
+              const now = await this.byID(person.id);
+              if (now?.devices?.includes(token)) {
+                now.devices = now.devices.filter(t => t !== token);
+                await this.save(now);
+              }
+              if ((await this.state.storage.get('device:' + token)) === person.id) await this.state.storage.delete('device:' + token);
               person.devices = (person.devices || []).filter(t => t !== token);
-              await this.save(person);
-              await this.state.storage.delete('device:' + token);
             } else {
               console.error('apns', res.status, why);
             }
@@ -548,6 +595,9 @@ export class Accounts {
       if (await storage.get('invite:' + code)) continue;
       if (user.invite) await storage.delete('invite:' + user.invite);
       user.invite = code;
+      // A new link is for whoever it is given to: the friends taken away could not come back
+      // with the old one, and that one is gone.
+      delete user.blocked;
       await storage.put({ ['invite:' + code]: { id: user.id }, ['user:' + user.name.toLowerCase()]: user });
       return json({ code }, 201);
     }
@@ -571,6 +621,10 @@ export class Accounts {
     if (!from) return json({ error: 'no such invitation' }, 404);
     const other = from.user;
     if (other.id === user.id) return json({ error: 'that is you' }, 409);
+    // Who was taken away from the friends of the one this link is of does not come back with
+    // it: to them it is a link that no longer works. They can be friends again when the other
+    // accepts an invitation of theirs, or gives them a new link.
+    if ((other.blocked || []).includes(user.id)) return json({ error: 'no such invitation' }, 404);
     user.friends ||= [];
     other.friends ||= [];
     if (user.friends.some(f => f.id === other.id)) return json(this.friendView(other, user));
@@ -578,6 +632,8 @@ export class Accounts {
     const since = Date.now();
     user.friends.push({ id: other.id, since });
     other.friends.push({ id: user.id, since });
+    // Accepting the invitation of someone you had taken away is changing your mind.
+    if (user.blocked) user.blocked = user.blocked.filter(id => id !== other.id);
     await this.state.storage.put({ ['user:' + user.name.toLowerCase()]: user, ['user:' + other.name.toLowerCase()]: other });
     // Who sent the invitation hears that it was taken.
     await this.push([other], { 'title-loc-key': '%@ ha accettato il tuo invito', 'title-loc-args': [user.name], 'loc-key': 'Ora siete amici su Ski Apex.' },
@@ -689,11 +745,14 @@ export class Accounts {
     if (!Array.isArray(b?.pistes) || b.pistes.length > MAX_PISTES) return json({ error: 'bad pistes' }, 400);
     const kept = [];
     for (const p of b.pistes) {
-      if (typeof p?.name !== 'string' || !p.name.trim() || p.name.length > 120) return json({ error: 'bad piste' }, 400);
+      if (typeof p?.name !== 'string' || !p.name.trim()) return json({ error: 'bad piste' }, 400);
       if (typeof p.lat !== 'number' || typeof p.lon !== 'number' || !(Math.abs(p.lat) <= 90) || !(Math.abs(p.lon) <= 180)) {
         return json({ error: 'bad position' }, 400);
       }
       if (typeof p.date !== 'string' || !DATE.test(p.date)) return json({ error: 'bad day' }, 400);
+      // A name too long to be asked about is left out: it is no reason to refuse the others,
+      // which would never get here again.
+      if (p.name.length > 120) continue;
       kept.push({
         n: p.name.trim(),
         la: Math.round(p.lat * 100) / 100,
@@ -757,8 +816,14 @@ export class Accounts {
     }
     const reached = await this.push(asked, alert, { kind: 'meeting' });
     if (reached.size) {
-      for (const id of reached) m.pushed[id] = true;
-      await this.state.storage.put('meet:' + user.id, m);
+      // On the place as it is now: while Apple was asked a friend may have answered already,
+      // and the place may have been changed or taken away.
+      const now = await this.state.storage.get('meet:' + user.id);
+      if (now && now.at === m.at) {
+        now.pushed = { ...(now.pushed || {}) };
+        for (const id of reached) now.pushed[id] = true;
+        await this.state.storage.put('meet:' + user.id, now);
+      }
     }
     return json({ ok: true, meetings: await this.meetings(user) }, 201);
   }
@@ -795,19 +860,29 @@ export class Accounts {
     const said = b.coming ? 'yes' : 'no';
     const before = m.answers?.[user.id];
     const entry = { a: said, at: Date.now() };
+    // The same answer again: what is known of its notification stays.
+    if (before?.a === said && before.p) entry.p = true;
+    // Written before Apple is asked: asking waits, and the answer of another friend that came
+    // in the wait would be written over.
+    m.answers = { ...(m.answers || {}), [user.id]: entry };
+    await this.state.storage.put('meet:' + owner, m);
     // Whose place it is hears the answer, and a change of mind: not the same answer twice.
     if (before?.a !== said) {
       const whose = await this.byID(owner);
       if (whose) {
         const alert = { 'title-loc-key': b.coming ? '%@ ci sarà' : '%@ non viene', 'title-loc-args': [user.name] };
         if (m.label) alert.body = m.label;
-        if ((await this.push([whose], alert, { kind: 'meeting' })).size) entry.p = true;
+        if ((await this.push([whose], alert, { kind: 'meeting' })).size) {
+          // Marked on the place as it is now, and only if this is still the answer.
+          const now = await this.state.storage.get('meet:' + owner);
+          const mine = now && now.at === m.at ? now.answers?.[user.id] : null;
+          if (mine && mine.a === said && mine.at === entry.at) {
+            mine.p = true;
+            await this.state.storage.put('meet:' + owner, now);
+          }
+        }
       }
-    } else if (before?.p) {
-      entry.p = true;
     }
-    m.answers = { ...(m.answers || {}), [user.id]: entry };
-    await this.state.storage.put('meet:' + owner, m);
     return json({ ok: true, meetings: await this.meetings(user) });
   }
 
@@ -860,6 +935,9 @@ export class Accounts {
   /// each day and place: told again, it replaces the one before.
   async visit(user, b) {
     if (typeof b?.date !== 'string' || !DATE.test(b.date)) return json({ error: 'bad day' }, 400);
+    // A day of the calendar, and not one that is yet to come: told, a day of next year would
+    // be the latest snow of the place until then.
+    if (!(Date.parse(b.date) <= Date.now() + VISIT_AHEAD)) return json({ error: 'bad day' }, 400);
     if (typeof b.lat !== 'number' || typeof b.lon !== 'number' || !(Math.abs(b.lat) <= 90) || !(Math.abs(b.lon) <= 180)) {
       return json({ error: 'bad position' }, 400);
     }
@@ -867,6 +945,7 @@ export class Accounts {
     const lat = Math.round(b.lat * 100) / 100;
     const lon = Math.round(b.lon * 100) / 100;
     const key = cellKey(lat, lon);
+    if (!(user.places || []).includes(key) && (user.places || []).length >= MAX_PLACES) return json({ error: 'too many places' }, 409);
     const entry = { u: user.id, d: b.date, la: lat, lo: lon, s: b.snow || null, f: b.friends === true, at: Date.now() };
     if (b.stats && typeof b.stats === 'object') {
       entry.n = {
@@ -879,8 +958,15 @@ export class Accounts {
       };
     }
     const old = Date.now() - VISIT_DAYS * 24 * 3600 * 1000;
-    const visits = ((await this.state.storage.get(key)) || []).filter(v => !(v.u === user.id && v.d === b.date) && v.at > old);
+    let visits = ((await this.state.storage.get(key)) || []).filter(v => !(v.u === user.id && v.d === b.date) && v.at > old);
     visits.push(entry);
+    // One account does not fill a square by itself, pushing out what the others told: beyond
+    // so many of its days there, its oldest go.
+    const mine = visits.filter(v => v.u === user.id).sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : x.at - y.at));
+    if (mine.length > MAX_OWN_VISITS) {
+      const over = new Set(mine.slice(0, mine.length - MAX_OWN_VISITS));
+      visits = visits.filter(v => !over.has(v));
+    }
     user.places = [...new Set([...(user.places || []), key])];
     await this.state.storage.put({ [key]: visits.slice(-MAX_VISITS), ['user:' + user.name.toLowerCase()]: user });
     return json({ ok: true }, 201);
@@ -987,12 +1073,14 @@ export class Accounts {
 
   allowed(key) {
     const now = Date.now();
-    const recent = (this.failures.get(key) || []).filter(t => now - t < 15 * 60 * 1000);
-    this.failures.set(key, recent);
+    const recent = (this.failures.get(key) || []).filter(t => now - t < FAILURE_WINDOW);
+    // With nothing recent nothing is kept: who only asked is not remembered.
+    if (recent.length) this.failures.set(key, recent); else this.failures.delete(key);
     return recent.length < LOGIN_FAILURES;
   }
 
   fail(key) {
+    this.tidy(this.failures, FAILURE_WINDOW);
     this.failures.set(key, [...(this.failures.get(key) || []), Date.now()]);
   }
 
@@ -1000,9 +1088,18 @@ export class Accounts {
     const now = Date.now();
     const recent = (map.get(key) || []).filter(t => now - t < window);
     if (recent.length >= max) return false;
+    this.tidy(map, window);
     recent.push(now);
     map.set(key, recent);
     return true;
+  }
+
+  /// A list of tries grown long loses the names and addresses with nothing recent: they are
+  /// kept in memory only, and would stay there for as long as the object lives.
+  tidy(map, window) {
+    if (map.size < MAX_COUNTED) return;
+    const now = Date.now();
+    for (const [key, times] of map) if (!times.some(t => now - t < window)) map.delete(key);
   }
 }
 
@@ -1100,8 +1197,9 @@ function number(x, lo, hi) {
   return typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : lo;
 }
 
-async function body(request) {
-  return request.json().catch(() => null);
+/// What the app sent, as JSON: null for anything else, and for what is too long to be the app.
+function body(request) {
+  return sentJSON(request, MAX_BODY);
 }
 
 function goodPassword(p) {
@@ -1191,6 +1289,17 @@ export function mapQuestion(query) {
   return asked;
 }
 
+/// A question as the public servers are to read it: written again from what was checked, in
+/// the words of the app. What was sent is not passed on as it came: its spaces are not looked
+/// at when it is checked, and put inside a name they made it ask for something else, whose
+/// answer was then kept as the answer to the real question.
+export function mapWords(asked) {
+  return asked
+    .replace(/^(\[out:json\]\[timeout:\d{1,2}\];)/, '$1\n')
+    .replace(/\);out(tags)?(geom|center)(\d{1,4})?;/g, (_, tags, shape, most) => `);\nout${tags ? ' tags' : ''} ${shape}${most ? ' ' + most : ''};\n`)
+    .trimEnd();
+}
+
 /// What an answer of Overpass is: null when it is not data (the error page of a broken server,
 /// a question that ran out of time, half an answer), else whether it has anything in it. A long
 /// one is judged by its two ends, not to read megabytes twice.
@@ -1265,16 +1374,21 @@ export class Maps {
     this.asking = new Map();
     this.asks = new Map();
     this.made = 0;
+    this.snow = new Snow(state, this.env);
+    this.strava = new Strava(this.env);
   }
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/snow/')) return this.snow.fetch(request);
+    if (url.pathname.startsWith('/strava/')) return this.strava.fetch(request);
     if (url.pathname !== '/osm/interpreter' || request.method !== 'POST') return json({ error: 'not found' }, 404);
-    const form = await request.text().catch(() => '');
-    if (form.length > 8000) return json({ error: 'too long' }, 413);
-    const query = new URLSearchParams(form).get('data');
-    const asked = mapQuestion(query);
+    const form = await sentBytes(request, 8000).catch(() => new Uint8Array(0));
+    if (!form) return json({ error: 'too long' }, 413);
+    const asked = mapQuestion(new URLSearchParams(new TextDecoder().decode(form)).get('data'));
     if (!asked) return json({ error: 'not a map question' }, 400);
+    // What the public servers are asked: the question as it was checked (see `mapWords`).
+    const query = mapWords(asked);
     const key = await sha256(asked);
     const ip = request.headers.get('CF-Connecting-IP') || '';
     const now = this.now();

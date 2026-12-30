@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         WatchBridge.shared.start()
+        // "Pausa" on the lock screen and in the Dynamic Island.
+        LiveControl.pause = { Shared.recorder.pause() }
         Task { await Push.register() }
         return true
     }
@@ -62,10 +64,18 @@ struct SkiApexApp: App {
                 .environment(Shared.social)
                 .onChange(of: phase) { _, now in
                     recorder.setActive(now == .active)
-                    if now == .active { Task { await library.enrichRecent() } }
+                    if now == .active {
+                        // What was left from another day is put in its place first.
+                        Session.closeStale()
+                        WatchDay.shared.expire()
+                        Task { await library.enrichRecent() }
+                    }
                 }
                 // The pistes and the weather of the newest days, without waiting for them to be opened.
-                .task { await library.enrichRecent() }
+                .task {
+                    await MainActor.run { Session.closeStale() }
+                    await library.enrichRecent()
+                }
                 .modifier(Dressed())
         }
     }
@@ -112,12 +122,21 @@ enum Prefs {
     static let welcomed = "welcomed"
     /// Keep the pistes of where a day is recorded on the iPhone, by themselves. On unless set off.
     static let autoMap = "autoMap"
+    /// Count turns and jumps with the motion sensors while a run is skied. On unless set off.
+    static let motion = "motion"
+    /// Keep what the motion sensors say in a file, to tune the counting. Off unless set on.
+    static let motionLog = "motionLog"
+    /// Kilograms, for the energy a day is estimated to take. 75 until set.
+    static let weight = "weight"
+    /// Send each day to Strava when it ends. Off unless set on.
+    static let stravaAuto = "stravaAuto"
 }
 
 /// Launched with `-demo`: made-up days and a day under way, for the screenshots. `-screen <name>`
 /// opens one screen: ready, live, days, day, timeline, run, replay, share, manual, stats, heat,
 /// recap, snow, guide, resort, explore, friends, settings, looks, profile, empty, pistes, piste,
-/// story, meet, pass, goals, trophies, film, effort, medals, friend, welcome (welcome2…4 for its
+/// story, meet, pass, goals, trophies, film, effort, medals, friend, gear, gearedit, turns,
+/// numbers, integrations, safety, bulletin, news, privacy, credits, welcome (welcome2…4 for its
 /// other pages).
 enum Demo {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-demo")
@@ -139,10 +158,10 @@ enum Demo {
     /// The tab the screen asked for is in.
     static var tab: Int {
         switch screen {
-        case "days", "day", "timeline", "run", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin": 1
-        case "guide", "explore", "resort", "meet": 2
+        case "days", "day", "timeline", "run", "turns", "numbers", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin", "gear", "gearedit": 1
+        case "guide", "explore", "resort", "safety", "bulletin", "meet": 2
         case "friends", "friend": 3
-        case "settings", "looks", "profile", "gps": 4
+        case "settings", "looks", "profile", "gps", "integrations", "news", "privacy", "credits": 4
         default: 0
         }
     }
@@ -154,7 +173,8 @@ enum Demo {
         let args = ProcessInfo.processInfo.arguments
         if isOn, let i = args.firstIndex(of: "-level"), i + 1 < args.count, let asked = Int(args[i + 1]) { return max(0, min(2, asked)) }
         switch screen {
-        case nil, "ready", "live", "days", "guide", "resort", "friends", "empty": return 1
+        // The page of a ski area puts it on the map behind, and the sheet stands in the middle for it.
+        case nil, "ready", "live", "days", "guide", "resort", "safety", "bulletin", "friends", "empty": return 1
         default: return 2
         }
     }
@@ -174,6 +194,7 @@ enum Demo {
             let points = i == 2 ? raw : SkiSim.withPulse(raw, seed: UInt64(3 + i))
             var day = SkiDay(points: points, place: place, sport: i == 1 ? .snowboard : .ski)
             name(&day)
+            day.motion = SkiSim.moves(in: day.segments, seed: UInt64(21 + i))
             day.weather = DayWeather(tempMin: -8 + Double(i), tempMax: -2 + Double(i), snowfall: i == 0 ? 12 : 0,
                                      windMax: 14 + Double(i * 9), code: i == 0 ? 71 : i == 1 ? 0 : 2)
             day.mapped = true
@@ -183,6 +204,11 @@ enum Demo {
         let before = Calendar.current.date(byAdding: .day, value: -40, to: Date()) ?? Date()
         try? library.save(SkiDay(manual: before, duration: 5 * 3600, place: "Madesimo", sport: .ski, runs: 12, vertical: 4300,
                                  distance: 21_000, maxSpeed: 0))
+        // Two pairs of skis and a board, with the days on them.
+        for item in Gears.demo(for: library.days) { library.saveGear(item) }
+        for day in library.days {
+            if let item = Gears.pick(for: day.sport ?? .ski, in: library.gear) { library.setGear(day.id, to: item.id) }
+        }
         let soon = Calendar.current.date(byAdding: .day, value: 5, to: Calendar.current.startOfDay(for: Date())) ?? Date()
         library.saveTrip(Trip(name: resorts[0].name, start: soon, end: soon.addingTimeInterval(3 * 86_400), resort: resorts[0]))
         if !library.isFavorite(resorts[1]) { library.toggleFavorite(resorts[1]) }

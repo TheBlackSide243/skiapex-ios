@@ -110,6 +110,13 @@ import Observation
         if file != nil { UserDefaults.standard.removeObject(forKey: Self.metaKey) }
     }
 
+    /// A day the watch stopped telling about long ago: it ended there, or the watch is off.
+    /// Nothing is lost by forgetting it here: the day itself arrives as a file, whenever it does.
+    func expire(now: Date = Date()) {
+        guard state != nil, let updated, now.timeIntervalSince(updated) > 12 * 3600 else { return }
+        clear()
+    }
+
     /// The day went from the iPhone to the watch: the points recorded here are shown with the
     /// watch's, and by themselves until the watch says something.
     func expect(_ points: [TrackPoint]) {

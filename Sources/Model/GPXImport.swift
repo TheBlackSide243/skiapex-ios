@@ -8,6 +8,8 @@ final class GPXImport: NSObject, XMLParserDelegate {
     private var lon: Double?
     private var ele: Double?
     private var time: Date?
+    /// Beats a minute, where the file has them (the extension of Garmin, whatever its prefix).
+    private var hr: Int?
     private var text = ""
     private var inPoint = false
     private let withFraction: ISO8601DateFormatter = {
@@ -49,6 +51,7 @@ final class GPXImport: NSObject, XMLParserDelegate {
             lon = Double(attributes["lon"] ?? "")
             ele = nil
             time = nil
+            hr = nil
         }
     }
 
@@ -66,11 +69,13 @@ final class GPXImport: NSObject, XMLParserDelegate {
             time = withFraction.date(from: value) ?? plain.date(from: value)
         case "trkpt":
             if let lat, let lon, let time {
-                points.append(TrackPoint(t: time, lat: lat, lon: lon, alt: ele ?? 0, speed: 0, hAcc: 10, sAcc: -1))
+                points.append(TrackPoint(t: time, lat: lat, lon: lon, alt: ele ?? 0, speed: 0, hAcc: 10, sAcc: -1, hr: hr))
             }
             inPoint = false
         default:
-            break
+            if name == "hr" || name.hasSuffix(":hr"), let beats = Double(value), (30...240).contains(beats) {
+                hr = Int(beats.rounded())
+            }
         }
         text = ""
     }
