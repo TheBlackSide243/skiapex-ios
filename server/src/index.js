@@ -27,6 +27,13 @@
 // It also answers the questions the app asks OpenStreetMap about the pistes, the lifts and the
 // huts of a place (see `Maps`, at the bottom): it asks the public servers and keeps a copy of
 // what they say, for when they are full or broken. Of who asked nothing is kept.
+//
+// The same object answers what the page of a ski area asks (src/snow.js): the avalanche bulletin
+// of the place and which of its lifts and pistes are open, from the public sources. And it does
+// the one step of "Connect with Strava" that needs a secret (src/strava.js), keeping nothing.
+
+import { Snow } from './snow.js';
+import { Strava, stravaConfig } from './strava.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const USERNAME = /^[A-Za-z0-9_.-]{3,20}$/;
@@ -113,7 +120,9 @@ export default {
       // A link pasted with the full stop or the bracket that came after it still opens.
       if (invite) return await invitePage(invite[1].toUpperCase().replace(/[^A-Z0-9]+$/, ''), request, env);
       if (path.startsWith('/v1/')) return await accounts(env).fetch(request);
-      if (path === '/osm/interpreter' && env.MAPS) return await maps(env).fetch(request);
+      if (path === '/strava/config') return stravaConfig(env);
+      const asksOthers = path === '/osm/interpreter' || path.startsWith('/snow/') || path.startsWith('/strava/');
+      if (asksOthers && env.MAPS) return await maps(env).fetch(request);
       return json({ error: 'not found' }, 404);
     } catch (e) {
       console.error(e);
@@ -1265,10 +1274,14 @@ export class Maps {
     this.asking = new Map();
     this.asks = new Map();
     this.made = 0;
+    this.snow = new Snow(state, this.env);
+    this.strava = new Strava(this.env);
   }
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/snow/')) return this.snow.fetch(request);
+    if (url.pathname.startsWith('/strava/')) return this.strava.fetch(request);
     if (url.pathname !== '/osm/interpreter' || request.method !== 'POST') return json({ error: 'not found' }, 404);
     const form = await request.text().catch(() => '');
     if (form.length > 8000) return json({ error: 'too long' }, 413);
