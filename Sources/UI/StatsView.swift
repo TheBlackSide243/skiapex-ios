@@ -14,6 +14,7 @@ struct StatsView: View {
     @State private var pass = Demo.screen == "pass"
     @State private var trophies = Demo.screen == "trophies"
     @State private var medals = Demo.screen == "medals"
+    @State private var showingGear = false
 
     var body: some View {
         Group {
@@ -37,6 +38,8 @@ struct StatsView: View {
                             Button { pass = true } label: { passRow(current) }
                                 .buttonStyle(PressStyle())
                         }
+                        Button { showingGear = true } label: { gearRow }
+                            .buttonStyle(PressStyle())
                         HStack(spacing: 10) {
                             Button { heat = true } label: { Label("Mappa di calore", systemImage: "flame") }
                                 .buttonStyle(SecondaryButtonStyle())
@@ -57,6 +60,7 @@ struct StatsView: View {
             .navigationDestination(isPresented: $pistes) { PistesView() }
             .navigationDestination(isPresented: $trophies) { TrophiesView() }
             .navigationDestination(isPresented: $medals) { MedalsView() }
+            .navigationDestination(isPresented: $showingGear) { GearView() }
             .navigationDestination(isPresented: $pass) {
                 if let current { PassView(season: current) }
             }
@@ -155,6 +159,34 @@ struct StatsView: View {
                 .iconBox()
             VStack(alignment: .leading, spacing: 3) {
                 Text("Skipass e costi").font(.headline).foregroundStyle(Theme.text)
+                Text(detail).font(.caption).foregroundStyle(Theme.sub).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 6)
+            Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundStyle(Theme.sub)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .contentShape(Rectangle())
+    }
+
+    /// The way to the skis and the boards, with what it is time for when something is.
+    private var gearRow: some View {
+        let inUse = library.gear.filter { $0.retired != true }
+        let detail: String
+        if let due = Gears.due(library.gear, days: library.days).first {
+            detail = "\(due.care.dueTitle): \(due.item.name)"
+        } else if inUse.isEmpty {
+            detail = String(localized: "Quanto hanno fatto sci e tavole, promemoria per sciolina e lamine")
+        } else {
+            detail = inUse.map(\.name).joined(separator: " · ")
+        }
+        return HStack(spacing: 12) {
+            Image(systemName: "wrench.and.screwdriver.fill").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                .frame(width: 40, height: 40)
+                .iconBox()
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Attrezzatura").font(.headline).foregroundStyle(Theme.text)
                 Text(detail).font(.caption).foregroundStyle(Theme.sub).lineLimit(1).minimumScaleFactor(0.8)
             }
             Spacer(minLength: 6)

@@ -24,6 +24,7 @@ struct DayDetailView: View {
     /// Its turns and jumps, when the motion sensors counted them.
     @State private var moves: MotionStats?
     @State private var showingEffort = false
+    @State private var managingGear = false
     @State private var gpx: URL?
     @State private var confirmDelete = false
     @State private var renaming = false
@@ -86,6 +87,24 @@ struct DayDetailView: View {
                             }
                         }
                     } label: { Label("Attività", systemImage: "figure.skiing.downhill") }
+                    Menu {
+                        // What it was skied on: the gear in use, and the one it is on if put away since.
+                        ForEach(library.gear.filter { $0.retired != true || $0.id == day?.gear }) { item in
+                            Button {
+                                library.setGear(id, to: item.id)
+                            } label: {
+                                if day?.gear == item.id {
+                                    Label(item.name, systemImage: "checkmark")
+                                } else {
+                                    Text(item.name)
+                                }
+                            }
+                        }
+                        if day?.gear != nil {
+                            Button { library.setGear(id, to: nil) } label: { Text("Nessuna") }
+                        }
+                        Button { managingGear = true } label: { Label("Gestisci l'attrezzatura", systemImage: "slider.horizontal.3") }
+                    } label: { Label("Attrezzatura", systemImage: "tag") }
                     if HealthSync.available {
                         Button { Task { await toHealth() } } label: {
                             Label(LocalizedStringKey(day?.inHealth == true ? "Aggiorna il battito da Salute" : "Salva in Salute"), systemImage: "heart")
@@ -129,6 +148,7 @@ struct DayDetailView: View {
         .navigationDestination(isPresented: $showingEffort) {
             if let day { EffortView(day: day) }
         }
+        .navigationDestination(isPresented: $managingGear) { GearView() }
         .sheet(isPresented: $sharing) {
             if let day { ShareSheet(day: day) }
         }
@@ -215,6 +235,9 @@ struct DayDetailView: View {
                         Chip(symbol: (day.sport ?? .ski).symbol, text: String(localized: String.LocalizationValue((day.sport ?? .ski).label)), color: Theme.accent)
                         if day.manual == true {
                             Chip(symbol: "square.and.pencil", text: String(localized: "Scritta a mano"))
+                        }
+                        if let gear = day.gear, let item = library.gear.first(where: { $0.id == gear }) {
+                            Chip(symbol: "tag", text: item.name, color: Theme.accent)
                         }
                         if let resort = day.resort, resort != day.place {
                             Chip(symbol: "mountain.2", text: resort, color: Theme.accent)

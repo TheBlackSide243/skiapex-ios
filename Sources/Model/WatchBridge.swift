@@ -170,8 +170,11 @@ final class WatchBridge: NSObject, WCSessionDelegate {
         var day = SkiDay(id: id, points: points, sport: Sport.current)
         // Saved in Health by the watch, with the heart rate: not to be saved again from here.
         if inHealth { day.inHealth = true }
+        // On the skis, or the board, the days of this activity go on.
+        day.gear = Gears.pick(for: Sport.current, in: library.gear)?.id
         do {
             try library.save(day)
+            Gears.tell(after: day.summary, in: library)
             return true
         } catch {
             return false

@@ -22,6 +22,8 @@ enum Session {
         }
         // The town, the names of the pistes and the weather are asked for once it is saved.
         var day = SkiDay(points: points, sport: Sport.current)
+        // On the skis, or the board, the days of this activity go on.
+        day.gear = Gears.pick(for: Sport.current, in: Shared.library.gear)?.id
         // The turns and the jumps the motion sensors counted: the ones made during a run.
         if let moves = recorder.moves?.kept(in: day.segments), !moves.isEmpty { day.motion = moves }
         do {
@@ -33,6 +35,8 @@ enum Session {
         recorder.forget()
         // Asked as soon as the app is looked at: how was the snow?
         Shared.library.ask(day.id)
+        // The wax or the edges may be due with this day.
+        Gears.tell(after: day.summary, in: Shared.library)
         Task { await Shared.library.enrich(day.id) }
         Task { @MainActor in AutoMap.shared.rest() }
         // The friends' leaderboard hears about the new day.

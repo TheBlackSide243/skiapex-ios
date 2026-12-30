@@ -14,6 +14,7 @@ struct DaysView: View {
     @State private var newTrip: Trip?
     @State private var error: String?
     @State private var showingBin = Demo.screen == "bin"
+    @State private var showingGear = Demo.screen == "gear"
     @State private var numbers = ["stats", "heat", "recap", "pistes", "piste", "pass", "goals", "trophies", "medals"].contains(Demo.screen ?? "")
 
     var body: some View {
@@ -21,6 +22,8 @@ struct DaysView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     ErrorBanner(error: $error)
+                    // The wax or the edges of a pair of skis, while it is time.
+                    CareCards { showingGear = true }
                     if !library.days.isEmpty { lifetime }
                     upcoming
                     if library.days.isEmpty {
@@ -42,6 +45,7 @@ struct DaysView: View {
             .navigationDestination(for: UUID.self) { DayDetailView(id: $0) }
             .navigationDestination(isPresented: $numbers) { StatsView() }
             .navigationDestination(isPresented: $showingBin) { BinView() }
+            .navigationDestination(isPresented: $showingGear) { GearView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
