@@ -91,9 +91,11 @@ struct GearView: View {
                         .iconBox()
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.name).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
-                        // On two lines when it is long: cut short, the day of the last outing was lost.
-                        Text(subtitle(item, last: use.last)).font(.caption).foregroundStyle(Theme.sub)
-                            .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        Text(subtitle(item)).font(.caption).foregroundStyle(Theme.sub).lineLimit(1).minimumScaleFactor(0.8)
+                        // On a line of its own: after the rest, the day of the last outing was cut short.
+                        if let last = use.last {
+                            Text("Ultima uscita \(Fmt.dayShort(last))").font(.caption).foregroundStyle(Theme.sub).lineLimit(1)
+                        }
                     }
                     Spacer(minLength: 6)
                     Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundStyle(Theme.sub)
@@ -120,12 +122,11 @@ struct GearView: View {
         .card()
     }
 
-    /// Under the name: the activity, what is said of it, and when it was last out.
-    private func subtitle(_ item: GearItem, last: Date?) -> String {
+    /// Under the name: the activity and what is said of it.
+    private func subtitle(_ item: GearItem) -> String {
         var parts = [String(localized: String.LocalizationValue(item.sport.label))]
         if let note = item.note, !note.isEmpty { parts.append(note) }
         if item.main == true { parts.append(String(localized: "principale")) }
-        if let last { parts.append(String(localized: "ultima uscita \(Fmt.dayShort(last))")) }
         return parts.joined(separator: " · ")
     }
 }
