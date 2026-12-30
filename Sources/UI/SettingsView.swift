@@ -441,7 +441,6 @@ private struct IntegrationsPage: View {
                         Button { connectStrava() } label: { Text(verbatim: "Connect with Strava").foregroundStyle(.white) }
                             .buttonStyle(PrimaryButtonStyle(color: Color(hex: StravaLink.orange)))
                             .disabled(stravaBusy)
-                            .opacity(stravaBusy ? 0.5 : 1)
                     }
                 }
             }

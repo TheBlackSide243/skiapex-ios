@@ -19,6 +19,7 @@ struct LiveView: View {
     /// The pistes and the lifts around, to say which one is under the skis.
     @State private var around: Terrain?
     @State private var passing = false
+    @State private var confirmDiscard = false
     /// Your best runs on the pistes around, to measure the run under way against, and where they
     /// were read for.
     @State private var ghosts: [GhostLap] = []
@@ -53,7 +54,12 @@ struct LiveView: View {
                 while !Task.isCancelled {
                     await loadAround()
                     await loadGhosts()
-                    await social.loadLive()
+                    // In a pocket the friends come with the answer to the position sent (see
+                    // `Social.sendPosition`): from here they are asked for only when nothing is
+                    // sent and one of them being close is to be told.
+                    let seen = await MainActor.run { UIApplication.shared.applicationState == .active }
+                    let sharing = UserDefaults.standard.bool(forKey: Prefs.shareLive)
+                    if seen || (!sharing && Nearby.enabled) { await social.loadLive() }
                     try? await Task.sleep(for: .seconds(30))
                 }
             }
@@ -68,10 +74,23 @@ struct LiveView: View {
             }
             .confirmationDialog("Finita la giornata?", isPresented: $confirmStop, titleVisibility: .visible) {
                 Button("Salva la giornata") { Task { await save() } }
-                Button("Scarta la registrazione", role: .destructive) { recorder.forget() }
+                // Asked once more: it is right under "Salva", and what it throws away does not come back.
+                Button("Scarta la registrazione", role: .destructive) {
+                    // Once this dialog is gone: two things cannot be shown at the same moment.
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(350))
+                        confirmDiscard = true
+                    }
+                }
                 Button("Continua a sciare", role: .cancel) {}
             } message: {
                 Text("Salvandola trovi discese, risalite e numeri in Giornate.")
+            }
+            .alert("Scartare la registrazione?", isPresented: $confirmDiscard) {
+                Button("Scarta", role: .destructive) { recorder.forget() }
+                Button("Annulla", role: .cancel) {}
+            } message: {
+                Text("Quello che hai registrato finora viene eliminato e non si può recuperare.")
             }
         }
     }
@@ -299,6 +318,11 @@ struct LiveView: View {
         }
         if recorder.handed {
             Button { recorder.takeBack() } label: { Label("Torna a registrare con l'iPhone", systemImage: "iphone") }
+                .buttonStyle(SecondaryButtonStyle())
+        } else if !recorder.denied {
+            // Begun on the watch, which may be off or far by now: the iPhone can always record
+            // a day of its own. The watch's still arrives when it ends.
+            Button { recorder.start() } label: { Label("Registra con l'iPhone", systemImage: "iphone") }
                 .buttonStyle(SecondaryButtonStyle())
         }
     }

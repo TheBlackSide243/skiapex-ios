@@ -265,7 +265,6 @@ struct GearEditor: View {
                     Button { save() } label: { Label("Salva", systemImage: "checkmark") }
                         .buttonStyle(PrimaryButtonStyle())
                         .disabled(!named)
-                        .opacity(named ? 1 : 0.45)
                     if !isNew {
                         Button {
                             item.retired = item.retired == true ? nil : true

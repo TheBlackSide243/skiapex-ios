@@ -575,7 +575,6 @@
 "Primo piano" = "Close-up";
 "Classica" = "Classic";
 "Specchio" = "Mirror";
-"Sulla neve" = "On the snow";
 "Colore dell'icona" = "Color of the icon";
 "Icona nuova" = "A new icon";
 "Una maschera da sci con la vetta nella lente. Quattro disegni, e il primo anche negli altri colori: si scelgono in Aspetto." = "Ski goggles with the peak in their lens. Four drawings, and the first in the other colors too: choose them in Look.";
@@ -1133,3 +1132,19 @@
 "Tappeto" = "Magic carpet";
 "Treno" = "Train";
 "Skilift" = "Drag lift";
+
+/* Fixes from the checks (0.14.0) */
+"La giornata continua sul Watch: finiscila da lì." = "The day goes on on the Watch: end it from there.";
+"La giornata è sul Watch. Per continuarla qui apri Ski Apex." = "The day is on the Watch. To go on with it here, open Ski Apex.";
+"Registra con l'iPhone" = "Record with the iPhone";
+"Scartare la registrazione?" = "Discard the recording?";
+"Scarta" = "Discard";
+"Quello che hai registrato finora viene eliminato e non si può recuperare." = "What you recorded so far is deleted and cannot be recovered.";
+
+/* Days on the snow, forecasts and charts (0.14.0) */
+"Giornate sulla neve" = "Days on the snow";
+"Tratto" = "Stretch";
+"Tempo" = "Time";
+"Giorno" = "Day";
+"Previsioni non disponibili" = "Forecast not available";
+"Non riesco a scaricare le previsioni. Controlla la connessione e riprova." = "Can't download the forecast. Check the connection and try again.";

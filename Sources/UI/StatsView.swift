@@ -198,7 +198,12 @@ struct StatsView: View {
         .contentShape(Rectangle())
     }
 
-    private var current: Season? { all ? nil : (season ?? library.seasons.first) }
+    /// The season chosen, while it still has days: its last one deleted, the newest season.
+    private var current: Season? {
+        if all { return nil }
+        if let season, library.seasons.contains(season) { return season }
+        return library.seasons.first
+    }
     private var days: [DaySummary] { library.days(in: current) }
 
     private var scope: some View {
@@ -230,12 +235,14 @@ struct StatsView: View {
 
     private var totals: some View {
         let s = days.map(\.stats)
-        let count = Double(max(1, days.count))
+        // The days on the snow, not the recordings: a day recorded in two parts is one.
+        let onSnow = Gears.snowDays(days)
+        let count = Double(max(1, onSnow))
         let vertical = s.reduce(0) { $0 + $1.vertical }
         let runs = s.reduce(0) { $0 + $1.runs }
         return VStack(spacing: 10) {
             StatGrid {
-                StatTile(value: "\(days.count)", label: "Giornate", symbol: "calendar")
+                StatTile(value: "\(onSnow)", label: "Giornate", symbol: "calendar")
                 StatTile(value: "\(runs)", label: "Discese", symbol: "figure.skiing.downhill")
                 StatTile(value: Fmt.height(vertical), label: "Dislivello", symbol: "arrow.down.right")
                 StatTile(value: Fmt.distance(s.reduce(0) { $0 + $1.runDistance }), label: "Sciati", symbol: "point.topleft.down.to.point.bottomright.curvepath")

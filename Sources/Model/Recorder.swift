@@ -82,6 +82,8 @@ import Observation
         } else {
             // Turns counted in a day that is no more.
             motion?.forget()
+            // And a day passed to the watch that left nothing here: its note is not for the next.
+            if journal != nil { UserDefaults.standard.removeObject(forKey: Self.handedKey) }
         }
     }
 
@@ -127,6 +129,14 @@ import Observation
 
     var denied: Bool { authorization == .denied || authorization == .restricted }
 
+    /// A recording left paused since another day: the day it was is over, and today's is not
+    /// to go on from it (see `Session.closeStale`). Not one passed to the watch, which may
+    /// still be sending its part; and not a pause across midnight.
+    func stale(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard state == .paused, !handed, let last = lastPoint?.t else { return false }
+        return !calendar.isDate(last, inSameDayAs: now) && now.timeIntervalSince(last) > 4 * 3600
+    }
+
     /// Asks iOS for the location, when it was never asked: from the presentation of the app.
     func askLocation() {
         if authorization == .notDetermined { manager.requestWhenInUseAuthorization() }
@@ -144,6 +154,9 @@ import Observation
             manager.requestWhenInUseAuthorization()
             return
         }
+        // A day begun here is here: a note left by one passed to the watch is not for this one.
+        handed = false
+        UserDefaults.standard.removeObject(forKey: Self.handedKey)
         points = []
         pointCount = 0
         lastPoint = nil
@@ -281,6 +294,9 @@ import Observation
     private func startBarometer() {
         baro = nil
         offset = nil
+        // The altitude kept from the GPS is of where the recording last stopped: after a pause
+        // it would drag the first points towards there, and make a climb that never was.
+        gpsAlt = nil
         guard hasBarometer else { return }
         altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
             guard let self, let data else { return }

@@ -19,7 +19,8 @@ struct SeasonRecap {
 
     init(label: String, days list: [DaySummary]) {
         self.label = label
-        days = list.count
+        // The days on the snow, not the recordings: a day recorded in two parts is one.
+        days = Gears.snowDays(list)
         runs = list.reduce(0) { $0 + $1.stats.runs }
         vertical = list.reduce(0) { $0 + $1.stats.vertical }
         distance = list.reduce(0) { $0 + $1.stats.runDistance }

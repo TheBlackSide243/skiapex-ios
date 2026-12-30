@@ -55,13 +55,14 @@ import Observation
         }
         // The index of the versions before had less in it: no place for the pins at first, no
         // profile of the days before 0.7.0, no runs piste by piste before 0.8.0, no effort
-        // before 0.12.0. Made again, once.
+        // before 0.12.0, and the long days cut short before 0.14.0. Made again, once.
         var old = false
         let lacks: [(String, (DaySummary) -> Bool)] = [
             (".indice-2", { $0.lat == nil }),
             (".indice-3", { $0.shape == nil && $0.lat != nil }),
             (".indice-4", { $0.pistes == nil && $0.lat != nil }),
             (".indice-5", { $0.effort == nil && $0.lat != nil }),
+            (".indice-6", { ($0.shape?.count ?? 0) >= Leg.most }),
         ]
         for (name, lacking) in lacks {
             let marker = dir.appendingPathComponent(name)

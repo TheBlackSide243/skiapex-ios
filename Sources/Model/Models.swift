@@ -184,7 +184,11 @@ struct Leg: Codable, Hashable {
     /// The difficulty of the piste of a run, when known.
     var d: String?
 
-    /// The stretches of a day, at most a hundred and twenty of them. nil for a day with no track.
+    /// How many stretches of a day are kept as they are.
+    static let most = 120
+
+    /// The stretches of a day. A long day with more than `most` keeps its runs and its lifts,
+    /// with each stop counted in the stretch before it (see `fold`). nil for a day with no track.
     static func of(_ day: SkiDay) -> [Leg]? {
         guard !day.points.isEmpty, !day.segments.isEmpty else { return nil }
         let legs: [Leg] = day.segments.compactMap { seg in
@@ -192,7 +196,23 @@ struct Leg: Codable, Hashable {
             let kind = seg.kind == .run ? 0 : seg.kind == .lift ? 1 : 2
             return Leg(k: kind, s: max(1, seg.duration), a: day.points[seg.start].alt, b: day.points[seg.end].alt, d: seg.difficulty)
         }
-        return legs.isEmpty ? nil : Array(legs.prefix(120))
+        let kept = legs.count > most ? fold(legs) : legs
+        return kept.isEmpty ? nil : Array(kept.prefix(2 * most))
+    }
+
+    /// The stretches of a long day made fewer: each stop goes into the stretch before it, with
+    /// its time, so that the clock of the day stays right to its end. Cut off instead, the day
+    /// lost its last lifts: and the last lift is what a ski pass looks at.
+    static func fold(_ legs: [Leg]) -> [Leg] {
+        var out: [Leg] = []
+        for leg in legs {
+            if leg.k == 2, !out.isEmpty {
+                out[out.count - 1].s += leg.s
+            } else {
+                out.append(leg)
+            }
+        }
+        return out
     }
 }
 

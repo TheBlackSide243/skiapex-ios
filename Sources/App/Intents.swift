@@ -43,12 +43,22 @@ enum Session {
         Task { await Shared.social.refresh(season: Season(day.start), days: Shared.library.days) }
         if UserDefaults.standard.bool(forKey: Prefs.healthAuto) {
             Task { _ = try? await HealthSync.save(day.id) }
+        } else if Pulse.isOn {
+            // Nothing is written to Health, but the heart of the day is read from it.
+            Task { _ = try? await HealthSync.save(day.id, workout: false) }
         }
         // To Strava by itself, for who asked for it.
         if Strava.auto, Strava.shared.connected {
             Task { _ = try? await Strava.shared.upload(day.id) }
         }
         return day.summary
+    }
+
+    /// A recording left paused since another day is that day's: it is saved as it is, so that
+    /// today's begins on its own instead of going on from it. If it cannot be saved it stays.
+    @MainActor static func closeStale() {
+        guard Shared.recorder.stale() else { return }
+        _ = try? finish()
     }
 }
 
@@ -60,6 +70,11 @@ struct StartDayIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let recorder = Shared.recorder
+        // The watch has the day: begun again here there would be two of it.
+        guard !recorder.handed else {
+            return .result(dialog: "La giornata è sul Watch. Per continuarla qui apri Ski Apex.")
+        }
+        Session.closeStale()
         switch recorder.state {
         case .recording:
             return .result(dialog: "La registrazione è già in corso.")
@@ -93,6 +108,10 @@ struct FinishDayIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         guard Shared.recorder.state != .idle else {
             return .result(dialog: "Non c'è una registrazione in corso.")
+        }
+        // The watch has the rest of this day: ended from here it would be cut in two.
+        guard !Shared.recorder.handed else {
+            return .result(dialog: "La giornata continua sul Watch: finiscila da lì.")
         }
         guard let day = try Session.finish() else {
             return .result(dialog: "Troppo pochi punti GPS: non c'era niente da salvare.")

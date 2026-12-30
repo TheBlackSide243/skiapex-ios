@@ -106,16 +106,16 @@ struct PlaceEntity: AppEntity {
 
     /// Offered before anything is typed.
     static let known = [
-        PlaceEntity(name: "Breuil-Cervinia", region: "Valle d'Aosta, Italia", lat: 45.9336, lon: 7.6295),
-        PlaceEntity(name: "Courmayeur", region: "Valle d'Aosta, Italia", lat: 45.7969, lon: 6.9689),
-        PlaceEntity(name: "Sestriere", region: "Piemonte, Italia", lat: 44.9580, lon: 6.8790),
-        PlaceEntity(name: "Livigno", region: "Lombardia, Italia", lat: 46.5386, lon: 10.1357),
-        PlaceEntity(name: "Bormio", region: "Lombardia, Italia", lat: 46.4670, lon: 10.3700),
-        PlaceEntity(name: "Madonna di Campiglio", region: "Trentino, Italia", lat: 46.2296, lon: 10.8266),
-        PlaceEntity(name: "Selva di Val Gardena", region: "Alto Adige, Italia", lat: 46.5560, lon: 11.7560),
-        PlaceEntity(name: "Cortina d'Ampezzo", region: "Veneto, Italia", lat: 46.5405, lon: 12.1357),
-        PlaceEntity(name: "Zermatt", region: "Vallese, Svizzera", lat: 46.0207, lon: 7.7491),
-        PlaceEntity(name: "Chamonix", region: "Alta Savoia, Francia", lat: 45.9237, lon: 6.8694),
+        PlaceEntity(name: "Breuil-Cervinia", region: String(localized: "Valle d'Aosta, Italia"), lat: 45.9336, lon: 7.6295),
+        PlaceEntity(name: "Courmayeur", region: String(localized: "Valle d'Aosta, Italia"), lat: 45.7969, lon: 6.9689),
+        PlaceEntity(name: "Sestriere", region: String(localized: "Piemonte, Italia"), lat: 44.9580, lon: 6.8790),
+        PlaceEntity(name: "Livigno", region: String(localized: "Lombardia, Italia"), lat: 46.5386, lon: 10.1357),
+        PlaceEntity(name: "Bormio", region: String(localized: "Lombardia, Italia"), lat: 46.4670, lon: 10.3700),
+        PlaceEntity(name: "Madonna di Campiglio", region: String(localized: "Trentino, Italia"), lat: 46.2296, lon: 10.8266),
+        PlaceEntity(name: "Selva di Val Gardena", region: String(localized: "Alto Adige, Italia"), lat: 46.5560, lon: 11.7560),
+        PlaceEntity(name: "Cortina d'Ampezzo", region: String(localized: "Veneto, Italia"), lat: 46.5405, lon: 12.1357),
+        PlaceEntity(name: "Zermatt", region: String(localized: "Vallese, Svizzera"), lat: 46.0207, lon: 7.7491),
+        PlaceEntity(name: "Chamonix", region: String(localized: "Alta Savoia, Francia"), lat: 45.9237, lon: 6.8694),
     ]
 }
 

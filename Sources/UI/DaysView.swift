@@ -112,7 +112,11 @@ struct DaysView: View {
         }
     }
 
-    private var current: Season? { season ?? library.seasons.first }
+    /// The season chosen, while it still has days: its last one deleted, the newest season.
+    private var current: Season? {
+        if let season, library.seasons.contains(season) { return season }
+        return library.seasons.first
+    }
     private var shown: [DaySummary] { library.days(in: current) }
 
     // MARK: The numbers of always
@@ -200,7 +204,7 @@ struct DaysView: View {
         return VStack(alignment: .leading, spacing: 12) {
             SectionTitle(String(localized: "Stagione \(label)"))
             StatGrid {
-                StatTile(value: "\(days.count)", label: "Giornate", symbol: "calendar")
+                StatTile(value: "\(Gears.snowDays(days))", label: "Giornate", symbol: "calendar")
                 StatTile(value: "\(s.reduce(0) { $0 + $1.runs })", label: "Discese", symbol: "figure.skiing.downhill")
                 StatTile(value: Fmt.height(s.reduce(0) { $0 + $1.vertical }), label: "Dislivello", symbol: "arrow.down.right")
                 StatTile(value: Fmt.distance(s.reduce(0) { $0 + $1.runDistance }), label: "Sciati", symbol: "point.topleft.down.to.point.bottomright.curvepath")

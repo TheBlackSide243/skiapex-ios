@@ -72,6 +72,8 @@ import Observation
             last = Date()
             state = .done
         } catch {
+            // Stopped half way: the days that did come down are to be in the list all the same.
+            library.reload()
             state = .failed(error.localizedDescription)
         }
     }
@@ -156,16 +158,31 @@ import Observation
             out.waiting += 1
         }
 
+        // The list of the days deleted on purpose, as iCloud has it. Without it a day deleted
+        // on another iPhone would look like a new one of this iPhone and go back up: while it
+        // is not here yet it is asked for, and nothing is moved.
+        let list = cloud.appendingPathComponent(deletedFile)
+        let listOnItsWay = fm.fileExists(atPath: cloud.appendingPathComponent(".\(deletedFile).icloud").path)
+        if listOnItsWay || (fm.fileExists(atPath: list.path) && !ready(list)) {
+            try? fm.startDownloadingUbiquitousItem(at: list)
+            out.waiting += 1
+            out.inCloud = days(in: cloud).count
+            return out
+        }
+
         var here = days(in: local)
         var there = days(in: cloud)
 
         // Deleted on purpose, on this iPhone or on another one.
         var gone = deleted(in: local).merging(deleted(in: cloud)) { max($0, $1) }
+        // Deleted and then saved again: no longer in the lists.
+        var back: Set<String> = []
         for (id, at) in gone {
             let copies = [here[id], there[id]].compactMap { $0 }
             if copies.contains(where: { modified($0) > at + 1 }) {
                 // Saved again after: it is back.
                 gone[id] = nil
+                back.insert(id)
                 continue
             }
             if let file = here[id] {
@@ -211,8 +228,15 @@ import Observation
             out.down += 1
         }
 
-        write(gone, in: local)
-        write(gone, in: cloud)
+        // The lists as they are now, not as they were when this began: a day deleted here, or
+        // on another iPhone, while the files were moved is in them and must stay there.
+        func current(_ dir: URL) -> [String: Double] {
+            var all = gone.merging(deleted(in: dir)) { max($0, $1) }
+            for id in back { all[id] = nil }
+            return all
+        }
+        write(current(local), in: local)
+        write(current(cloud), in: cloud)
         out.inCloud = days(in: cloud).count
         return out
     }

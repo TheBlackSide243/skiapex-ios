@@ -290,6 +290,9 @@ enum WatchFmt {
     private func startBarometer() {
         baro = nil
         offset = nil
+        // The altitude kept from the GPS is of where the recording last stopped: after a pause
+        // it would drag the first points towards there, and make a climb that never was.
+        gpsAlt = nil
         guard CMAltimeter.isRelativeAltitudeAvailable() else { return }
         altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
             guard let self, let data else { return }

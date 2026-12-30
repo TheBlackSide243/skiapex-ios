@@ -64,10 +64,18 @@ struct SkiApexApp: App {
                 .environment(Shared.social)
                 .onChange(of: phase) { _, now in
                     recorder.setActive(now == .active)
-                    if now == .active { Task { await library.enrichRecent() } }
+                    if now == .active {
+                        // What was left from another day is put in its place first.
+                        Session.closeStale()
+                        WatchDay.shared.expire()
+                        Task { await library.enrichRecent() }
+                    }
                 }
                 // The pistes and the weather of the newest days, without waiting for them to be opened.
-                .task { await library.enrichRecent() }
+                .task {
+                    await MainActor.run { Session.closeStale() }
+                    await library.enrichRecent()
+                }
                 .modifier(Dressed())
         }
     }
@@ -150,7 +158,7 @@ enum Demo {
     static var tab: Int {
         switch screen {
         case "days", "day", "timeline", "run", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin", "gear": 1
-        case "guide", "explore", "resort", "meet": 2
+        case "guide", "explore", "resort", "safety", "meet": 2
         case "friends", "friend": 3
         case "settings", "looks", "profile", "gps", "integrations": 4
         default: 0

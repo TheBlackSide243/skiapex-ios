@@ -26,3 +26,6 @@
 "Giornata finita: la trovi sull'iPhone appena è vicino." = "Day ended: you will find it on the iPhone as soon as it is near.";
 "Non riesco a salvare la giornata." = "Can't save the day.";
 "Inizia la giornata" = "Start the day";
+
+/* Fixes from the checks (0.14.0) */
+"Registra con il Watch" = "Record with the Watch";

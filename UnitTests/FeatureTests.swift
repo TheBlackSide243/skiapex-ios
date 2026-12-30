@@ -621,18 +621,21 @@ final class FeatureTests: XCTestCase {
     }
 
     func testTheNumbersOfASeason() throws {
-        func day(_ place: String, vertical: Double, runs: Int, speed: Double) -> DaySummary {
+        // Three days one after the other: the days on the snow are days of the calendar.
+        let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date(timeIntervalSince1970: 1_800_000_000)) ?? Date()
+        func day(_ place: String, vertical: Double, runs: Int, speed: Double, after days: Double) -> DaySummary {
             var stats = DayStats()
             stats.vertical = vertical
             stats.runs = runs
             stats.runDistance = vertical * 5
             stats.maxSpeed = speed
             stats.totalTime = 3600
-            return DaySummary(id: UUID(), start: Date(), end: Date(), place: place, stats: stats, sport: .ski, resort: nil, lat: nil, lon: nil, manual: nil)
+            let start = noon.addingTimeInterval(days * 86_400)
+            return DaySummary(id: UUID(), start: start, end: start, place: place, stats: stats, sport: .ski, resort: nil, lat: nil, lon: nil, manual: nil)
         }
-        let recap = SeasonRecap(label: "2026/27", days: [day("Cervinia", vertical: 5000, runs: 10, speed: 20),
-                                                        day("cervinia", vertical: 9000, runs: 14, speed: 24),
-                                                        day("Livigno", vertical: 4000, runs: 8, speed: 18)])
+        let recap = SeasonRecap(label: "2026/27", days: [day("Cervinia", vertical: 5000, runs: 10, speed: 20, after: 0),
+                                                        day("cervinia", vertical: 9000, runs: 14, speed: 24, after: 1),
+                                                        day("Livigno", vertical: 4000, runs: 8, speed: 18, after: 2)])
         XCTAssertEqual(recap.days, 3)
         XCTAssertEqual(recap.runs, 32)
         XCTAssertEqual(recap.vertical, 18_000)

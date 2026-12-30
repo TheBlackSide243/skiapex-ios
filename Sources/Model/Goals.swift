@@ -49,7 +49,8 @@ enum Goals {
     static func progress(_ goals: SeasonGoals, days: [DaySummary]) -> [GoalProgress] {
         var out: [GoalProgress] = []
         if let target = goals.days, target > 0 {
-            out.append(GoalProgress(kind: .days, target: Double(target), done: Double(days.count)))
+            // The days on the snow, not the recordings: a day recorded in two parts is one.
+            out.append(GoalProgress(kind: .days, target: Double(target), done: Double(Gears.snowDays(days))))
         }
         if let target = goals.vertical, target > 0 {
             out.append(GoalProgress(kind: .vertical, target: target, done: days.reduce(0) { $0 + $1.stats.vertical }))

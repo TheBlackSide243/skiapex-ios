@@ -39,9 +39,10 @@ extension GoalProgress {
             let days = Int(left.rounded(.up))
             let what = days == 1 ? String(localized: "Manca 1 giornata") : String(localized: "Mancano \(days) giornate")
             guard let weekly else { return what }
-            // Less than one a week reads better as one every so many weeks.
-            if weekly < 0.95 {
-                return String(localized: "\(what): una ogni \(max(2, Int((1 / weekly).rounded()))) settimane fino a metà aprile")
+            // One every two weeks or less reads better as one every so many weeks: rounded
+            // down, so that the pace said is never slower than the one it takes.
+            if weekly <= 0.5 {
+                return String(localized: "\(what): una ogni \(max(2, Int((1 / weekly).rounded(.down)))) settimane fino a metà aprile")
             }
             let pace = weekly.formatted(.number.precision(.fractionLength(weekly < 10 ? 1 : 0)))
             return String(localized: "\(what): \(pace) a settimana fino a metà aprile")

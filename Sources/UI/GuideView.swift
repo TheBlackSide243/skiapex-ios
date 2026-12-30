@@ -14,7 +14,7 @@ struct GuideView: View {
     @State private var searching = false
     @State private var noResults = false
     @State private var exploring = ["explore", "meet"].contains(Demo.screen ?? "")
-    @State private var showingResort = Demo.screen == "resort"
+    @State private var showingResort = ["resort", "safety"].contains(Demo.screen ?? "")
 
     var body: some View {
         NavigationStack {
@@ -198,6 +198,11 @@ struct ResortCard: View {
             }
             if let days = guide.forecasts[resort.id] {
                 SnowBars(days: days)
+            } else if guide.failed.contains(resort.id) {
+                // Asked for again the next time the card is looked at.
+                Label("Previsioni non disponibili", systemImage: "wifi.slash")
+                    .font(.caption).foregroundStyle(Theme.sub)
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: 70)
             } else {
                 ProgressView().frame(maxWidth: .infinity).frame(height: 70)
             }
@@ -271,6 +276,8 @@ struct ResortDetailView: View {
     /// The avalanche bulletin of its region and its lifts open now, where somebody publishes them.
     @State private var bulletin: SnowSafety.Bulletin?
     @State private var lifts: LiftsReport?
+    /// The forecast did not come and is being asked for again.
+    @State private var retrying = false
 
     private var look: MapLook { MapLook(rawValue: mapLook) ?? .standard }
 
@@ -284,97 +291,123 @@ struct ResortDetailView: View {
     var body: some View {
         let favorite = library.isFavorite(resort)
         let mine = library.days(near: resort)
-        ScrollView {
-            VStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(resort.name).font(.display(.title3)).foregroundStyle(Theme.text)
-                    if let region = resort.region {
-                        Text(region).font(.caption).foregroundStyle(Theme.sub)
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(resort.name).font(.display(.title3)).foregroundStyle(Theme.text)
+                        if let region = resort.region {
+                            Text(region).font(.caption).foregroundStyle(Theme.sub)
+                        }
+                        if let terrain, !terrain.ways.isEmpty {
+                            ResortFacts(terrain: terrain).padding(.top, 8)
+                        }
                     }
-                    if let terrain, !terrain.ways.isEmpty {
-                        ResortFacts(terrain: terrain).padding(.top, 8)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                HStack(spacing: 10) {
-                    Button { library.toggleFavorite(resort) } label: {
-                        Label(LocalizedStringKey(favorite ? "Seguita" : "Segui"), systemImage: favorite ? "star.fill" : "star")
+                    HStack(spacing: 10) {
+                        Button { library.toggleFavorite(resort) } label: {
+                            Label(LocalizedStringKey(favorite ? "Seguita" : "Segui"), systemImage: favorite ? "star.fill" : "star")
+                        }
+                        .buttonStyle(SecondaryButtonStyle(color: favorite ? Theme.warn : Theme.text))
+                        .sensoryFeedback(.selection, trigger: favorite)
+                        Button {
+                            let start = Calendar.current.date(byAdding: .day, value: 7, to: Calendar.current.startOfDay(for: Date())) ?? Date()
+                            planning = Trip(name: resort.name, start: start, end: start.addingTimeInterval(2 * 86_400), resort: resort)
+                        } label: { Label("Viaggio", systemImage: "calendar.badge.plus") }
+                            .buttonStyle(SecondaryButtonStyle())
                     }
-                    .buttonStyle(SecondaryButtonStyle(color: favorite ? Theme.warn : Theme.text))
-                    .sensoryFeedback(.selection, trigger: favorite)
+                    ResortMapButtons(resort: resort, terrain: terrain)
+                    if let now { TodayPanel(now: now) }
+                    if let lifts { LiftsPanel(report: lifts).id("safety") }
+                    if case .report(let report)? = bulletin {
+                        AvalanchePanel(report: report)
+                    } else if bulletin == .silent {
+                        NoBulletinNote()
+                    }
+
+                    if let days = guide.forecasts[resort.id] {
+                        StatGrid {
+                            StatTile(value: Fmt.snow(days.prefix(3).reduce(0) { $0 + $1.snow }), label: "Neve in 3 giorni", symbol: "snowflake")
+                            StatTile(value: Fmt.snow(days.reduce(0) { $0 + $1.snow }), label: "Neve in 8 giorni", symbol: "cloud.snow")
+                        }
+                        Panel("Previsioni") {
+                            SnowBars(days: days)
+                            ForEach(days) { day in
+                                Divider().overlay(Theme.line)
+                                HStack(spacing: 10) {
+                                    Image(systemName: day.symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).frame(width: 24)
+                                    Text(Self.day.string(from: day.date).capitalized).font(.subheadline).foregroundStyle(Theme.text).lineLimit(1)
+                                    Spacer(minLength: 6)
+                                    if day.windy {
+                                        Label(Fmt.wind(day.wind), systemImage: "wind").font(.caption2).foregroundStyle(Theme.warn)
+                                    }
+                                    Text("\(Fmt.temperature(day.tempMin)) / \(Fmt.temperature(day.tempMax))").font(.caption).monospacedDigit().foregroundStyle(Theme.sub)
+                                    Text(day.snow >= 0.5 ? Fmt.snow(day.snow) : "–").font(.subheadline.weight(.semibold)).monospacedDigit()
+                                        .foregroundStyle(day.snow >= 0.5 ? Theme.accent : Theme.sub)
+                                        .frame(minWidth: 52, alignment: .trailing)
+                                }
+                            }
+                        }
+                    } else if guide.failed.contains(resort.id) {
+                        Panel("Previsioni") {
+                            Text("Non riesco a scaricare le previsioni. Controlla la connessione e riprova.")
+                                .prose().font(.subheadline).foregroundStyle(Theme.text)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button {
+                                retrying = true
+                                Task {
+                                    await guide.load(resort)
+                                    retrying = false
+                                }
+                            } label: {
+                                if retrying { ProgressView() } else { Label("Riprova", systemImage: "arrow.clockwise") }
+                            }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .disabled(retrying)
+                        }
+                    } else {
+                        ProgressView().padding(30)
+                    }
+
+                    CommunityPanel(lat: resort.lat, lon: resort.lon)
+                    PassPricePanel(lat: resort.lat, lon: resort.lon)
+                    ResortCompletion(resort: resort, terrain: terrain)
+                    ResortPistes(resort: resort)
+
+                    if !mine.isEmpty {
+                        Panel("Le tue giornate qui") {
+                            ForEach(mine.prefix(10)) { day in
+                                NavigationLink(value: day.id) {
+                                    HStack {
+                                        Text(Fmt.dayShort(day.start)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+                                        Spacer()
+                                        Text("\(day.stats.runs) · \(Fmt.height(day.stats.vertical))").font(.caption).foregroundStyle(Theme.sub)
+                                        Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.sub)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(PressStyle())
+                            }
+                        }
+                    }
+
                     Button {
-                        let start = Calendar.current.date(byAdding: .day, value: 7, to: Calendar.current.startOfDay(for: Date())) ?? Date()
-                        planning = Trip(name: resort.name, start: start, end: start.addingTimeInterval(2 * 86_400), resort: resort)
-                    } label: { Label("Viaggio", systemImage: "calendar.badge.plus") }
+                        let item = MKMapItem(placemark: MKPlacemark(coordinate: resort.coordinate))
+                        item.name = resort.name
+                        item.openInMaps()
+                    } label: { Label("Apri in Mappe", systemImage: "map") }
                         .buttonStyle(SecondaryButtonStyle())
                 }
-                ResortMapButtons(resort: resort, terrain: terrain)
-                if let now { TodayPanel(now: now) }
-                if let lifts { LiftsPanel(report: lifts) }
-                if case .report(let report)? = bulletin {
-                    AvalanchePanel(report: report)
-                } else if bulletin == .silent {
-                    NoBulletinNote()
-                }
-
-                if let days = guide.forecasts[resort.id] {
-                    StatGrid {
-                        StatTile(value: Fmt.snow(days.prefix(3).reduce(0) { $0 + $1.snow }), label: "Neve in 3 giorni", symbol: "snowflake")
-                        StatTile(value: Fmt.snow(days.reduce(0) { $0 + $1.snow }), label: "Neve in 8 giorni", symbol: "cloud.snow")
-                    }
-                    Panel("Previsioni") {
-                        SnowBars(days: days)
-                        ForEach(days) { day in
-                            Divider().overlay(Theme.line)
-                            HStack(spacing: 10) {
-                                Image(systemName: day.symbol).font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).frame(width: 24)
-                                Text(Self.day.string(from: day.date).capitalized).font(.subheadline).foregroundStyle(Theme.text).lineLimit(1)
-                                Spacer(minLength: 6)
-                                if day.windy {
-                                    Label(Fmt.wind(day.wind), systemImage: "wind").font(.caption2).foregroundStyle(Theme.warn)
-                                }
-                                Text("\(Fmt.temperature(day.tempMin)) / \(Fmt.temperature(day.tempMax))").font(.caption).monospacedDigit().foregroundStyle(Theme.sub)
-                                Text(day.snow >= 0.5 ? Fmt.snow(day.snow) : "–").font(.subheadline.weight(.semibold)).monospacedDigit()
-                                    .foregroundStyle(day.snow >= 0.5 ? Theme.accent : Theme.sub)
-                                    .frame(minWidth: 52, alignment: .trailing)
-                            }
-                        }
-                    }
-                } else {
-                    ProgressView().padding(30)
-                }
-
-                CommunityPanel(lat: resort.lat, lon: resort.lon)
-                PassPricePanel(lat: resort.lat, lon: resort.lon)
-                ResortCompletion(resort: resort, terrain: terrain)
-                ResortPistes(resort: resort)
-
-                if !mine.isEmpty {
-                    Panel("Le tue giornate qui") {
-                        ForEach(mine.prefix(10)) { day in
-                            NavigationLink(value: day.id) {
-                                HStack {
-                                    Text(Fmt.dayShort(day.start)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                                    Spacer()
-                                    Text("\(day.stats.runs) · \(Fmt.height(day.stats.vertical))").font(.caption).foregroundStyle(Theme.sub)
-                                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.sub)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(PressStyle())
-                        }
-                    }
-                }
-
-                Button {
-                    let item = MKMapItem(placemark: MKPlacemark(coordinate: resort.coordinate))
-                    item.name = resort.name
-                    item.openInMaps()
-                } label: { Label("Apri in Mappe", systemImage: "map") }
-                    .buttonStyle(SecondaryButtonStyle())
+                .padding(16)
             }
-            .padding(16)
+            // For the pictures: the page already at the lifts and the bulletin.
+            .task(id: lifts != nil && bulletin != nil) {
+                guard Demo.screen == "safety", lifts != nil, bulletin != nil else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                reader.scrollTo("safety", anchor: .top)
+            }
         }
         .screen()
         .navigationTitle(resort.name)
