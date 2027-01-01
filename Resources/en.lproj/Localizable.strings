@@ -1233,3 +1233,9 @@
 "Scrivi quanto costa una giornata in questo posto: vale per tutte le giornate qui." = "Write what a day costs at this place: it applies to all the days here.";
 "Stagionale o giornalieri: quanto ti costa sciare" = "Season pass or day passes: what skiing costs you";
 "In Statistiche dici se hai lo stagionale o i giornalieri, scrivi quanto costa una giornata in ogni posto e vedi quanto ti costa ogni giornata, ogni discesa e ogni mille metri di dislivello." = "In Statistics say whether you have a season pass or day passes, write what a day costs at each place and see what each day, each run and each thousand meters of descent cost you.";
+
+/* What is new in 1.0.0 */
+"Segnala e blocca" = "Report and block";
+"Dai tre puntini accanto a un amico, o dal suo profilo, puoi segnalarlo a chi gestisce Ski Apex o bloccarlo. Chi è bloccato non rientra con nessun link: lo ritrovi nel tuo Profilo, tra le persone bloccate." = "From the three dots next to a friend, or from their profile, you can report them to the people who run Ski Apex or block them. A blocked person cannot come back with any link: you find them in your Profile, under Blocked people.";
+"Condizioni e informativa" = "Terms and privacy policy";
+"Le condizioni d'uso e l'informativa sulla privacy per esteso: dal Profilo e da Impostazioni → Privacy." = "The terms of use and the privacy policy in full: from your Profile and from Settings → Privacy.";

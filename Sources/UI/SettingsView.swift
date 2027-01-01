@@ -647,6 +647,8 @@ private struct NewsPage: View {
         : "In Statistiche dici se hai lo stagionale o i giornalieri, scrivi quanto costa una giornata in ogni posto e vedi quanto ti costa ogni giornata, ogni discesa e ogni mille metri di dislivello."
 
     private static let news: [(symbol: String, title: String, text: String)] = [
+        ("hand.raised.fill", "Segnala e blocca", "Dai tre puntini accanto a un amico, o dal suo profilo, puoi segnalarlo a chi gestisce Ski Apex o bloccarlo. Chi è bloccato non rientra con nessun link: lo ritrovi nel tuo Profilo, tra le persone bloccate."),
+        ("doc.text", "Condizioni e informativa", "Le condizioni d'uso e l'informativa sulla privacy per esteso: dal Profilo e da Impostazioni → Privacy."),
         ("arrow.left.arrow.right", "Curve e salti", "Mentre scendi l'iPhone conta le curve, quanto pieghi e i salti con il tempo in aria. Li trovi nella discesa, nella giornata e tra i record. Sono stime; si spengono in Impostazioni → Registrazione."),
         ("lock.fill", "La discesa sulla schermata di blocco", "Mentre scendi, la schermata di blocco e la Dynamic Island mostrano la velocità, quanto sei sceso e da quanto dura la discesa; in risalita, i numeri della giornata. Da lì metti anche in pausa e riprendi."),
         ("tag.fill", "Attrezzatura", "Sci e tavole con le giornate, i chilometri e il dislivello fatti con ognuno, e un promemoria per sciolina e lamine ogni tot giornate. In Statistiche; dal menu di una giornata scegli con cosa l'hai sciata."),

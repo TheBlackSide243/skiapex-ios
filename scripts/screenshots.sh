@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# Screenshots for the README, taken in the iOS Simulator with made-up ski days.
-# Needs the Xcode project generated (xcodegen generate).
+# Screenshots taken in the iOS Simulator with made-up ski days: for the README, or for the
+# App Store. Needs the Xcode project generated (xcodegen generate).
 # Usage: scripts/screenshots.sh <out dir>
+#
+# STORE=1: the pictures for the App Store. Each screen in Italian and in English, in
+# <out dir>/it and <out dir>/en, as JPEG (the store takes no transparency), on an iPhone of
+# the size the store asks for, with SnowitPass left out as in the build that goes there; and
+# the app on an Apple Watch, with a made-up day under way.
 set -euo pipefail
 
 OUT="${1:-screenshots}"
@@ -14,16 +19,17 @@ xcodebuild -project SkiApex.xcodeproj -scheme SkiApex -configuration Debug \
 APP="build/sim/Build/Products/Debug-iphonesimulator/SkiApex.app"
 test -d "$APP"
 
-# The newest iOS runtime's device whose name matches the first pattern that finds one.
+# The newest runtime's device (of iOS or of watchOS) whose name matches the first pattern that
+# finds one.
 pick() {
   xcrun simctl list devices available -j | python3 -c '
 import json, re, sys
-pats = sys.argv[1:]
+system, pats = sys.argv[1], sys.argv[2:]
 data = json.load(sys.stdin)["devices"]
 def ver(rt):
-    m = re.search(r"iOS-(\d+)-(\d+)", rt)
+    m = re.search(system + r"-(\d+)-(\d+)", rt)
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
-runtimes = sorted((rt for rt in data if "iOS" in rt), key=ver, reverse=True)
+runtimes = sorted((rt for rt in data if system + "-" in rt), key=ver, reverse=True)
 for p in pats:
     for rt in runtimes:
         for d in data[rt]:
@@ -34,7 +40,25 @@ sys.exit(1)
 ' "$@"
 }
 
-found="$(pick '^iPhone \d+ Pro$' '^iPhone \d+$' 'iPhone')"
+# The screens of a list in one language, each in its own picture.
+shoot() {  # language, locale, folder, screens, more arguments for the app
+  local lang="$1" locale="$2" dir="$3" screens="$4" more="$5" s tries
+  mkdir -p "$dir"
+  for s in $screens; do
+    xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
+    tries=0
+    until xcrun simctl launch "$udid" "$BUNDLE" -demo -screen "$s" $more -AppleLanguages "($lang)" -AppleLocale "$locale" >/dev/null; do
+      tries=$((tries + 1)); [ $tries -ge 4 ] && { echo "   $s: the app did not open"; continue 2; }
+      sleep 15
+    done
+    # The map needs a moment to download its tiles.
+    sleep 24
+    xcrun simctl io "$udid" screenshot --type=png "$dir/iphone-$s.png" >/dev/null
+    echo "   $dir/iphone-$s.png"
+  done
+}
+
+found="$(pick iOS '^iPhone \d+ Pro$' '^iPhone \d+$' 'iPhone')"
 udid="${found%%|*}"
 echo "== ${found#*|} ($udid)"
 xcrun simctl boot "$udid" 2>/dev/null || true
@@ -49,19 +73,49 @@ xcrun simctl install "$udid" "$APP"
 xcrun simctl launch "$udid" "$BUNDLE" -demo -screen ready -AppleLanguages "(${LANG_CODE:-it})" -AppleLocale "${LOCALE_CODE:-it_IT}" >/dev/null 2>&1 || true
 sleep 45
 
-for s in ${SCREENS:-ready live days day timeline run replay share manual stats heat guide explore friends settings empty}; do
-  xcrun simctl terminate "$udid" "$BUNDLE" 2>/dev/null || true
-  tries=0
-  until xcrun simctl launch "$udid" "$BUNDLE" -demo -screen "$s" ${ARGS:-} -AppleLanguages "(${LANG_CODE:-it})" -AppleLocale "${LOCALE_CODE:-it_IT}" >/dev/null; do
-    tries=$((tries + 1)); [ $tries -ge 4 ] && { echo "   $s: the app did not open"; continue 2; }
-    sleep 15
-  done
-  # The map needs a moment to download its tiles.
-  sleep 24
-  xcrun simctl io "$udid" screenshot --type=png "$OUT/iphone-$s.png" >/dev/null
-  echo "   iphone-$s.png"
-done
+if [ -n "${STORE:-}" ]; then
+  LIST="${SCREENS:-live day run explore resort friends stats share}"
+  shoot it it_IT "$OUT/it" "$LIST" "-snowit off ${ARGS:-}"
+  shoot en en_GB "$OUT/en" "$LIST" "-snowit off ${ARGS:-}"
+else
+  shoot "${LANG_CODE:-it}" "${LOCALE_CODE:-it_IT}" "$OUT" \
+    "${SCREENS:-ready live days day timeline run replay share manual stats heat guide explore friends settings empty}" "${ARGS:-}"
+fi
 xcrun simctl shutdown "$udid" || true
+
+if [ -n "${STORE:-}" ]; then
+  # The app on the Apple Watch: of a size the store takes (a 46 mm Series, or an Ultra).
+  WAPP="build/sim/Build/Products/Debug-watchsimulator/SkiApexWatch.app"
+  [ -d "$WAPP" ] || WAPP="$APP/Watch/SkiApexWatch.app"
+  if wfound="$(pick watchOS 'Apple Watch Series \d+ \(46mm\)' 'Apple Watch Ultra')" && [ -d "$WAPP" ]; then
+    wudid="${wfound%%|*}"
+    echo "== ${wfound#*|} ($wudid)"
+    xcrun simctl boot "$wudid" 2>/dev/null || true
+    xcrun simctl bootstatus "$wudid" -b >/dev/null
+    if xcrun simctl install "$wudid" "$WAPP"; then
+      for pair in "it it_IT" "en en_GB"; do
+        set -- $pair
+        xcrun simctl terminate "$wudid" "$BUNDLE.watchkitapp" 2>/dev/null || true
+        xcrun simctl launch "$wudid" "$BUNDLE.watchkitapp" -demo -AppleLanguages "($1)" -AppleLocale "$2" >/dev/null || { echo "   watch $1: the app did not open"; continue; }
+        sleep 25
+        xcrun simctl io "$wudid" screenshot --type=png "$OUT/$1/watch-now.png" >/dev/null
+        echo "   $OUT/$1/watch-now.png"
+      done
+    else
+      echo "::warning::The Apple Watch app could not be installed on the simulator"
+    fi
+    xcrun simctl shutdown "$wudid" || true
+  else
+    echo "::warning::No Apple Watch of a size the store takes, or no Apple Watch app built"
+  fi
+  # JPEG, which has no transparency, and the sizes said: the store takes only some.
+  for f in "$OUT"/it/*.png "$OUT"/en/*.png; do
+    [ -f "$f" ] || continue
+    sips -s format jpeg -s formatOptions 92 "$f" --out "${f%.png}.jpg" >/dev/null
+    rm "$f"
+    echo "   ${f%.png}.jpg $(sips -g pixelWidth -g pixelHeight "${f%.png}.jpg" | awk '/pixel/ {printf "%s ", $2}')"
+  done
+fi
 
 # Crash reports of the app from the simulator, if any.
 mkdir -p "$OUT/crashes"
