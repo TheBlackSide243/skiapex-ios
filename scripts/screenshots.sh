@@ -6,7 +6,8 @@
 # STORE=1: the pictures for the App Store. Each screen in Italian and in English, in
 # <out dir>/it and <out dir>/en, as JPEG (the store takes no transparency), on an iPhone of
 # the size the store asks for, with SnowitPass left out as in the build that goes there; and
-# the app on an Apple Watch, with a made-up day under way.
+# the app on an Apple Watch, with a made-up day under way. Inside the app and on the watch it
+# is ten in the morning, whatever the hour of the machine that takes the pictures.
 set -euo pipefail
 
 OUT="${1:-screenshots}"
@@ -58,6 +59,17 @@ shoot() {  # language, locale, folder, screens, more arguments for the app
   done
 }
 
+if [ -n "${STORE:-}" ]; then
+  # The hours the app shows come from the clock of this machine: a meeting point at four in
+  # the night under a status bar that says 9:41. So the simulators and the app are told a
+  # time zone in which it is ten in the morning now (Etc/GMT-6 is six hours ahead of UTC).
+  hour=$((10#$(date -u +%H)))
+  ahead=$(( (10 - hour + 24) % 24 ))
+  if [ "$ahead" -le 14 ]; then zone="Etc/GMT-$ahead"; else zone="Etc/GMT+$((24 - ahead))"; fi
+  export SIMCTL_CHILD_TZ="$zone"
+  echo "== the clock of the pictures: $zone"
+fi
+
 found="$(pick iOS '^iPhone \d+ Pro$' '^iPhone \d+$' 'iPhone')"
 udid="${found%%|*}"
 echo "== ${found#*|} ($udid)"
@@ -92,8 +104,7 @@ if [ -n "${STORE:-}" ]; then
     echo "== ${wfound#*|} ($wudid)"
     xcrun simctl boot "$wudid" 2>/dev/null || true
     xcrun simctl bootstatus "$wudid" -b >/dev/null
-    # The hour of the pictures of a watch, where the simulator lets it be set.
-    xcrun simctl status_bar "$wudid" override --time "10:09" 2>/dev/null || true
+    # The watch has no status bar to override: its clock follows the time zone given above.
     if xcrun simctl install "$wudid" "$WAPP"; then
       for pair in "it it_IT" "en en_GB"; do
         set -- $pair
