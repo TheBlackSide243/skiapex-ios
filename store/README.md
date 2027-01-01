@@ -18,6 +18,10 @@ i testi si caricano a mano con un comando, e l'invio in revisione si fa da App S
 
 `it` è l'italiano, `en` l'inglese (su App Store Connect «Inglese (Stati Uniti)»).
 
+Le schermate si rifanno dal flusso **Screenshots** di GitHub Actions con `store` acceso:
+otto dell'iPhone e una dell'Apple Watch per lingua, con giornate inventate. Dall'archivio che
+il flusso lascia si copiano qui, rinominate `01-…`, `02-…` nell'ordine in cui devono comparire.
+
 ## Come arrivano su App Store Connect
 
 Dal flusso **App Store Connect setup** di GitHub Actions, scegliendo cosa fare:
