@@ -1,0 +1,13 @@
+{
+  "bundle": "win.shadowbyte.skiapex",
+  "version": "1.0.0",
+  "locales": {
+    "it": "it",
+    "en-US": "en"
+  },
+  "primaryCategory": "SPORTS",
+  "secondaryCategory": "HEALTH_AND_FITNESS",
+  "supportUrl": "https://skiapex.tbsgaming.win/support",
+  "marketingUrl": "https://skiapex.tbsgaming.win/",
+  "privacyPolicyUrl": "https://skiapex.tbsgaming.win/privacy"
+}

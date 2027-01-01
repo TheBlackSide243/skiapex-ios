@@ -1,0 +1,45 @@
+Ski Apex records your days on the snow. Tap Start, put your iPhone in your pocket and ski: the app tells runs from lifts on its own and shows you the day on the map afterwards, piste by piste.
+
+THE DAY
+• Speed, vertical, distance, altitude and time of every run, with nothing to touch while you ski
+• Your track on a winter map, in the color of the piste or of your effort
+• The name of the piste as you go down and, on the ones you have done before, how you are doing against your best time
+• Turns, lean and jumps, estimated from the sensors of the iPhone
+• Speed and the run under way on the Lock Screen and in the Dynamic Island
+• Ski, snowboard, telemark or sled
+
+APPLE WATCH
+• Record from your wrist with the GPS of the watch, even without the iPhone, and with your heart rate
+• Start on the iPhone and carry on with the Watch
+• A complication to open Ski Apex from the watch face
+
+PISTES AND RESORTS
+• Pistes, lifts and huts of a resort, with the way from one point to another
+• Maps saved on the iPhone, for when there is no signal
+• Today's snow hour by hour, the snow of the last week and the avalanche bulletin of the area
+• Where the operators publish it, how many lifts and pistes are open now
+• The pistes you have skied and the ones still to do
+
+FRIENDS
+• The leaderboard of the season with your friends
+• Where they are, live on the map, for as long as you both keep it on
+• A meeting point to propose to those who ski there that day
+• The challenge of times on the same piste
+Friends are added only with an invitation link: nothing is public. You can report or block a person at any time.
+
+THE SEASON
+• Statistics, goals, trophies and medals
+• What skiing costs you with a season pass or day passes, per day and per run
+• Your skis and boards with the distance done on each, and a reminder for wax and edges
+• The video of the day and cards to share
+• Widgets with the snow on its way wherever you like
+
+HEALTH
+With your permission Ski Apex saves the day as a workout in the Health app, with distance and calories, and reads the heart rate measured by the Apple Watch to show your effort along the track.
+
+YOUR DATA
+Without an account everything stays on your iPhone and, if you like, in a copy in your iCloud. No ads and no tracking. An account is only for the friends: the server receives what the leaderboard and the map need, and you delete it whenever you want from your Profile. Your heart rate never leaves your iPhone.
+
+Maps and pistes: © OpenStreetMap contributors. Weather and snow: Open-Meteo.
+
+Skiing in the mountains has its risks: what the app shows is an indication and does not replace the signs on the slopes, the official bulletins and your own judgment.

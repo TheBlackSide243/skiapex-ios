@@ -1,0 +1,45 @@
+Ski Apex registra le tue giornate sulla neve. Premi Inizia, metti l'iPhone in tasca e scia: l'app riconosce da sola discese e risalite e alla fine ti mostra la giornata sulla mappa, pista per pista.
+
+LA GIORNATA
+• Velocità, dislivello, chilometri, quota e durata di ogni discesa, senza toccare niente mentre scii
+• La traccia sulla mappa invernale, nel colore della pista o dello sforzo
+• Il nome della pista mentre scendi e, sulle piste già fatte, il confronto con il tuo tempo migliore
+• Curve, inclinazione e salti, stimati dai sensori dell'iPhone
+• Velocità e discesa in corso sulla schermata di blocco e nella Dynamic Island
+• Sci, snowboard, telemark o slittino
+
+APPLE WATCH
+• Registra dal polso con il GPS dell'orologio, anche senza iPhone, e con il battito
+• Inizia sull'iPhone e continua sul Watch
+• Una complicazione per aprire Ski Apex dal quadrante
+
+PISTE E STAZIONI
+• Piste, impianti e rifugi di una stazione, con il percorso da un punto all'altro
+• Mappe scaricate sull'iPhone, per quando non c'è campo
+• La neve di oggi ora per ora, quella dell'ultima settimana e il bollettino valanghe della zona
+• Dove i gestori lo pubblicano, quanti impianti e piste sono aperti adesso
+• Le piste che hai già sciato e quelle che ti mancano
+
+AMICI
+• La classifica della stagione con i tuoi amici
+• Dove sono, in diretta sulla mappa, finché lo tenete acceso
+• Un punto d'incontro da proporre a chi quel giorno scia lì
+• La sfida dei tempi sulla stessa pista
+Gli amici si aggiungono solo con un link di invito: non c'è niente di pubblico. Puoi segnalare o bloccare una persona in ogni momento.
+
+LA STAGIONE
+• Statistiche, obiettivi, trofei e medaglie
+• Quanto ti costa sciare con lo stagionale o i giornalieri, a giornata e a discesa
+• Sci e tavole con i chilometri fatti, e un promemoria per sciolina e lamine
+• Il video della giornata e le schede da condividere
+• Widget con la neve in arrivo dove vuoi tu
+
+SALUTE
+Con il tuo permesso Ski Apex salva la giornata come allenamento nell'app Salute, con distanza e calorie, e legge il battito misurato dall'Apple Watch per mostrarti lo sforzo sulla traccia.
+
+I TUOI DATI
+Senza account tutto resta sul tuo iPhone, e se vuoi in una copia nel tuo iCloud. Niente pubblicità e niente tracciamento. L'account serve solo per gli amici: il server riceve quello che serve per la classifica e la mappa, e lo cancelli quando vuoi dal Profilo. Il battito non esce mai dal tuo iPhone.
+
+Mappe e piste: © i contributori di OpenStreetMap. Meteo e neve: Open-Meteo.
+
+Sciare in montagna ha i suoi rischi: quello che mostra l'app è un'indicazione e non sostituisce la segnaletica, i bollettini ufficiali e il tuo giudizio.
