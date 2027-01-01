@@ -210,13 +210,27 @@ enum Ink {
     }
 }
 
+/// For the pictures of the App Store (`-demo`): a made-up day under way, since a simulator has
+/// no mountain to go down.
+enum WatchDemo {
+    static let state: WatchState? = {
+        guard ProcessInfo.processInfo.arguments.contains("-demo") else { return nil }
+        return WatchState(state: "recording", phase: "run", start: Date().addingTimeInterval(-(2 * 3600 + 14 * 60)),
+                          speed: WatchFmt.speedValue(13.2), speedUnit: WatchFmt.speedUnit, runs: 9,
+                          vertical: WatchFmt.height(3420), distance: WatchFmt.distance(24_600),
+                          maxSpeed: WatchFmt.speed(19.6), altitude: WatchFmt.height(2340), heart: "128")
+    }()
+}
+
 struct WatchRootView: View {
     @Environment(PhoneLink.self) private var phone
     @Environment(WatchRecorder.self) private var recorder
 
     var body: some View {
         Group {
-            if recorder.state != .idle {
+            if let made = WatchDemo.state {
+                DayPages(state: made, note: nil, busy: false, send: { _ in })
+            } else if recorder.state != .idle {
                 // The watch is recording.
                 DayPages(state: recorder.watchState, note: recorder.note, busy: false, send: { recorder.handle($0) })
             } else if phone.state.state != "idle" {

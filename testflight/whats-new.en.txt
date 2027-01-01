@@ -1,11 +1,17 @@
-Ski Apex 0.14.0
+Ski Apex 1.0.0
+- Report and block: from the three dots next to a friend, or from their profile, you can report them to the people who run Ski Apex or block them. A blocked person is no longer among your friends and cannot come back with any link, until you unblock them in Profile, Blocked people.
+- Terms of use and privacy policy in full: from your Profile, from Settings, Privacy, and before you make an account.
+- Offensive names and meeting point names are refused.
+- Heart rate is no longer in the copy of your days in iCloud: it stays on the iPhone only, and what was already uploaded is removed.
+- Ski pass and costs: in this version the pass is a season pass or day passes, at the prices you write for each place. SnowitPass and its tariffs are not there: if you had chosen it, you find your days as day passes, with the prices written by hand.
+- Help opens the help page of Ski Apex.
+To test: Friends, the three dots next to a friend, Report and then Block; Profile, Blocked people, Unblock.
 - Turns and jumps: while you go down the iPhone counts your turns, how far you lean and your jumps with their time in the air. You find them in the run, in the day and among the records. They are estimates from the motion sensors; turn them off in Settings, Recording. Not for the days recorded by the Watch.
 - Lock Screen and Dynamic Island: while you go down you see your speed, how far down you are and how long the run has lasted; on the lifts the numbers of the day. Pause and resume from there.
 - Gear: your skis and boards with the days, distance and vertical done on each, and a reminder for wax and edges. In Stats, and from the menu of a day.
 - Estimated calories in every day, from the weight you set in Settings, Integrations. In Health the workout now has the runs one by one, the distance and the calories.
 - Avalanches and lifts: on the page of a ski area the avalanche bulletin of its region and, for now in the Dolomiti Superski area only, how many lifts and pistes are open now.
 - Fixed: the app could close in Ski pass and costs with a price of 0; after a pause the altitude started off wrong; with the Watch off the iPhone would not record, and the other way round; Discard the recording now asks first; a day recorded in two parts counts as one. The name of the piste under your skis follows the day far from where it started too. The app asks before removing a friend, a trip or a downloaded map.
-To test: a run with the iPhone in your pocket, then Turns and jumps in the run; the Lock Screen while you go down; a ski area in South Tyrol, to see the bulletin and the lifts.
 - Pistes when the OpenStreetMap servers do not answer too: the app asks the Ski Apex server first, which keeps a copy of the map of the places already asked about and answers at once. When it has none, it asks for it and keeps it for the next time.
 - Deleting a day is harder: the button has to be held, and the day stays 30 days in Recently deleted, at the bottom of Days, where you can restore it.
 - The map downloads by itself: when you start a day the app reads where you are and keeps the pistes, lifts and huts of that place on the iPhone, for when there is no signal too. Turn it off in Settings, Downloaded maps.
@@ -13,7 +19,3 @@ To test: a run with the iPhone in your pocket, then Turns and jumps in the run; 
 - Fixed: on short screens the buttons on the right covered the + of Days; a temperature could read -0; the map behind stayed off to one side after opening or closing the iPhone.
 - An invitation link that does not expire: it stays good until you change it, so you can put it in a story or a message without it going dead after a week. To close it: Friends, Change the link.
 - Fixed: the invitation link did not add the friend, and the code had to be typed by hand. Now opening the link and pressing Open in Ski Apex is enough, even when you make the account afterwards.
-- Go on on the Watch: the Watch records the day and your heart rate, and Record on the iPhone stays, with speed, heart rate and track almost live for as long as you keep it open.
-- Effort on the track: while you ski, the track on the map takes the color of your effort, from rest to maximum. It comes from your heart rate when the Apple Watch records or when you turn on Read the heart rate from Health; otherwise it is estimated from speed and turns.
-- Where you worked hardest: every day has an Effort panel and a page with the colored map and the hardest moments; in Statistics the effort of the season.
-- Medals: seven per season, bronze, silver and gold. In your profile, in Statistics and in your friends' profiles.

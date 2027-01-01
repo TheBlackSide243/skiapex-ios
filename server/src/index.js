@@ -24,6 +24,15 @@
 // out there. They are sent through Apple (APNs) only when the secrets APNS_KEY, APNS_KEY_ID and
 // APNS_TEAM_ID are set: without them nothing is sent and the app says so itself when it asks.
 //
+// Someone can be blocked: no link, old or new, makes them a friend again until they are unblocked.
+// And someone can be reported, for their name, their picture, what they called a place to meet or
+// how they behave: the report is kept, with who sent it, until the accounts named in the setting
+// MODERATORS have looked at it. They can take away the picture and the place to meet, or the
+// account itself, whose name (or identifier from Apple or Google) is then kept so that it does
+// not come back. Names and labels with plain insults are refused (src/words.js).
+//
+// The pages of the site are here too (src/pages.js): /privacy, /terms and /support.
+//
 // It also answers the questions the app asks OpenStreetMap about the pistes, the lifts and the
 // huts of a place (see `Maps`, at the bottom): it asks the public servers and keeps a copy of
 // what they say, for when they are full or broken. Of who asked nothing is kept.
@@ -32,9 +41,12 @@
 // of the place and which of its lifts and pistes are open, from the public sources. And it does
 // the one step of "Connect with Strava" that needs a secret (src/strava.js), keeping nothing.
 
+import { appleGrant, appleRevoke } from './apple.js';
+import { esc, html, page, sitePage } from './pages.js';
 import { sentBytes, sentJSON } from './sent.js';
 import { Snow } from './snow.js';
 import { Strava, stravaConfig } from './strava.js';
+import { objectionable } from './words.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const USERNAME = /^[A-Za-z0-9_.-]{3,20}$/;
@@ -71,6 +83,22 @@ const VISIT_AHEAD = 24 * 3600 * 1000;
 const MAX_BODY = 256 * 1024;
 // The friends taken away that an account remembers: its link does not bring them back.
 const MAX_BLOCKED = 200;
+// The people an account blocked: no link brings them back, until it unblocks them.
+const MAX_BARRED = 200;
+// A report: what it may be about, how long its note may be, how many one account may send in a
+// day and how many wait to be looked at, at most (beyond that, see `report`).
+const REPORT_REASONS = ['name', 'photo', 'meeting', 'behaviour', 'other'];
+const REPORT_KEY = /^\d{15}-[A-HJ-NP-Z2-9]{6}$/;
+const MAX_NOTE = 300;
+const REPORTS_PER_DAY = 10;
+const MAX_REPORTS = 300;
+// A report about an account that deleted itself waits to be looked at this long, and no longer.
+const GONE_REPORT_TIME = 30 * 24 * 3600 * 1000;
+// What who looks at a report can do: nothing, take away the picture and the place to meet, or
+// take away the account.
+const REPORT_ACTIONS = ['dismiss', 'content', 'account'];
+// The keys the storage takes away in one go.
+const MAX_DELETE = 100;
 // The pistes of an account, for the challenge among friends; a piste of the same name within
 // this many meters is the same piste.
 const MAX_PISTES = 300;
@@ -142,6 +170,8 @@ export default {
     const path = url.pathname;
     try {
       if (path === '/') return json({ name: 'Ski Apex', api: 1 });
+      const site = sitePage(path, request, env);
+      if (site) return site;
       const invite = path.match(/^\/f\/([^/]+)\/?$/);
       // A link pasted with the full stop or the bracket that came after it still opens.
       if (invite) return await invitePage(invite[1].toUpperCase().replace(/[^A-Z0-9]+$/, ''), request, env);
@@ -215,17 +245,7 @@ export class Accounts {
         return json({ error: 'wrong password' }, 403);
       }
       this.failures.delete(tries);
-      for (const f of user.friends || []) {
-        const other = await this.byID(f.id);
-        if (other) await this.unfriend(user, other);
-      }
-      if (user.invite) await this.state.storage.delete('invite:' + user.invite);
-      this.positions.delete(user.id);
-      const seasons = (user.seasons || []).map(year => `season:${user.id}:${year}`);
-      await this.forgetVisits(user);
-      const own = ['photo:' + user.id, 'pistes:' + user.id, 'medals:' + user.id, 'meet:' + user.id, 'here:' + user.id, ...(user.ext ? [user.ext] : []),
-        ...(user.devices || []).map(t => 'device:' + t)];
-      await this.state.storage.delete([...user.tokens.map(t => 'token:' + t), ...seasons, ...own, 'user:' + user.name.toLowerCase(), 'id:' + user.id]);
+      await this.erase(user);
       return json({ ok: true });
     }
     if (path === '/v1/me/photo' && method === 'PUT') return this.setPhoto(user, request);
@@ -249,6 +269,16 @@ export class Accounts {
       await this.unfriend(user, other);
       return json({ ok: true });
     }
+    if (path === '/v1/blocks' && method === 'GET') return json({ blocked: await this.barredBy(user) });
+    const barred = path.match(/^\/v1\/blocks\/([^/]+)$/);
+    if (barred && method === 'PUT') return this.bar(user, barred[1]);
+    if (barred && method === 'DELETE') return this.unbar(user, barred[1]);
+    if (path === '/v1/reports' && method === 'POST') return this.report(user, sent);
+    if (path === '/v1/reports' && method === 'GET') return this.reports(user);
+    const reportedPhoto = path.match(/^\/v1\/reports\/photos\/([^/]+)$/);
+    if (reportedPhoto && method === 'GET') return this.reportedPhoto(user, reportedPhoto[1]);
+    const settled = path.match(/^\/v1\/reports\/([^/]+)$/);
+    if (settled && method === 'PUT') return this.settle(user, settled[1], sent);
     if (path === '/v1/me/position' && method === 'PUT') return this.place(user, sent);
     if (path === '/v1/me/position' && method === 'DELETE') {
       this.positions.delete(user.id);
@@ -295,10 +325,11 @@ export class Accounts {
   async signUp(b, ip) {
     const name = typeof b?.username === 'string' ? b.username.trim() : '';
     if (!USERNAME.test(name)) return json({ error: 'bad username' }, 400);
+    if (objectionable(name)) return json({ error: 'bad words' }, 400);
     if (!goodPassword(b?.password)) return json({ error: 'password too short' }, 400);
     if (!this.count(this.signups, ip, SIGNUPS_PER_HOUR, 3600 * 1000)) return json({ error: 'too many accounts' }, 429);
     const key = 'user:' + name.toLowerCase();
-    if (await this.state.storage.get(key)) return json({ error: 'username taken' }, 409);
+    if ((await this.state.storage.get(key)) || !(await this.free(name))) return json({ error: 'username taken' }, 409);
     const user = { id: crypto.randomUUID(), name, created: Date.now(), tokens: [], friends: [], seasons: [], ...(await hashPassword(b.password)) };
     await this.state.storage.put({ [key]: user, ['id:' + user.id]: name.toLowerCase() });
     return json({ token: await this.issue(user), account: this.view(user) }, 201);
@@ -336,6 +367,13 @@ export class Accounts {
       return json({ error: 'bad token' }, 403);
     }
     const key = `ext:${provider}:${claims.sub}`;
+    // An account taken away for what it did does not come back by signing in again.
+    if (await this.state.storage.get('banned:' + key)) return json({ error: 'banned' }, 403);
+    // With Apple, the code of this sign-in gives the token that is revoked the day the account
+    // is deleted. Asked for before the account is looked up: it waits on the network, and in
+    // that wait another request may change the account.
+    const client = [].concat(claims.aud).find(a => audiences.includes(a));
+    const grant = provider === 'apple' ? await appleGrant(this.env, client, b?.code) : null;
     const id = await this.state.storage.get(key);
     let user = id ? await this.byID(id) : null;
     let status = 200;
@@ -346,6 +384,7 @@ export class Accounts {
       await this.state.storage.put({ ['user:' + name.toLowerCase()]: user, ['id:' + user.id]: name.toLowerCase(), [key]: user.id });
       status = 201;
     }
+    if (grant) await this.state.storage.put('apple:' + user.id, { token: grant, client });
     return json({ token: await this.issue(user), account: this.view(user) }, status);
   }
 
@@ -405,12 +444,19 @@ export class Accounts {
   async freeName(wanted) {
     let base = String(wanted).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, '.')
       .replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 16);
-    if (base.length < 3) base = 'sciatore';
+    if (base.length < 3 || objectionable(base)) base = 'sciatore';
     for (let i = 1; i < 60; i++) {
       const name = i === 1 ? base : base + (i < 40 ? i : randomCode(4).toLowerCase());
-      if (!(await this.state.storage.get('user:' + name.toLowerCase()))) return name;
+      if (!(await this.state.storage.get('user:' + name.toLowerCase())) && (await this.free(name))) return name;
     }
     return base.slice(0, 8) + randomCode(8).toLowerCase();
+  }
+
+  /// Whether a name nobody has may be taken. Not the names of who looks at the reports: one of
+  /// them given up would hand the reports to whoever took it next. Nor the names of the accounts
+  /// taken away.
+  async free(name) {
+    return !this.moderates({ name }) && !(await this.state.storage.get('banned:name:' + name.toLowerCase()));
   }
 
   // Profile pictures
@@ -584,9 +630,9 @@ export class Accounts {
   }
 
   /// An account as its owner sees it. `photo` is when the picture was set (0: none); `kind` is
-  /// how one signs in: password, apple or google.
+  /// how one signs in: password, apple or google; `moderator` is there for who looks at the reports.
   view(user) {
-    return { ...this.card(user), kind: user.kind || 'password', devices: (user.devices || []).length };
+    return { ...this.card(user), kind: user.kind || 'password', devices: (user.devices || []).length, ...(this.moderates(user) ? { moderator: true } : {}) };
   }
 
   /// An account as the others see it.
@@ -638,6 +684,10 @@ export class Accounts {
     // it: to them it is a link that no longer works. They can be friends again when the other
     // accepts an invitation of theirs, or gives them a new link.
     if ((other.blocked || []).includes(user.id)) return json({ error: 'no such invitation' }, 404);
+    // Nor who was blocked, with any link, old or new: and they are not told why.
+    if ((other.barred || []).some(x => x.id === user.id)) return json({ error: 'no such invitation' }, 404);
+    // Who blocked the one this link is of unblocks them first: it is not done by a tap on a link.
+    if ((user.barred || []).some(x => x.id === other.id)) return json({ error: 'blocked' }, 409);
     user.friends ||= [];
     other.friends ||= [];
     if (user.friends.some(f => f.id === other.id)) return json(this.friendView(other, user));
@@ -677,6 +727,243 @@ export class Accounts {
   friendView(other, user) {
     const since = (user.friends || []).find(f => f.id === other.id)?.since ?? null;
     return { ...this.card(other), since };
+  }
+
+  /// An account gone with everything it had: its friends lose it, its link stops working, and
+  /// nothing of what it shared is left. The reports it sent stay for who has to look at them,
+  /// without saying who sent them. The reports about it: taken away by who looks at them
+  /// (`settled`), they are done with and go too; deleted by who had it, they wait to be looked
+  /// at, with the name it had and its identifier from Apple or Google, so that deleting an
+  /// account is not a way out of what it was reported for (see `settle`).
+  async erase(user, settled = false) {
+    for (const f of user.friends || []) {
+      const other = await this.byID(f.id);
+      if (other) await this.unfriend(user, other);
+    }
+    if (user.invite) await this.state.storage.delete('invite:' + user.invite);
+    this.positions.delete(user.id);
+    const seasons = (user.seasons || []).map(year => `season:${user.id}:${year}`);
+    await this.forgetVisits(user);
+    const reports = [];
+    let kept = false;
+    for (const [key, r] of await this.waiting()) {
+      if (r.about.id === user.id) {
+        if (settled) reports.push(key);
+        else {
+          const about = { id: user.id, name: user.name, ...(user.ext ? { ext: user.ext } : {}) };
+          await this.state.storage.put(key, { ...r, about, gone: Date.now() });
+          kept = true;
+        }
+      } else if (r.from?.id === user.id) await this.state.storage.put(key, { ...r, from: null });
+    }
+    if (kept) await this.remind();
+    const apple = await this.state.storage.get('apple:' + user.id);
+    const own = ['photo:' + user.id, 'pistes:' + user.id, 'medals:' + user.id, 'meet:' + user.id, 'here:' + user.id, 'apple:' + user.id,
+      ...(user.ext ? [user.ext] : []), ...(user.devices || []).map(t => 'device:' + t)];
+    const keys = [...user.tokens.map(t => 'token:' + t), ...seasons, ...own, ...reports, 'user:' + user.name.toLowerCase(), 'id:' + user.id];
+    for (let i = 0; i < keys.length; i += MAX_DELETE) await this.state.storage.delete(keys.slice(i, i + MAX_DELETE));
+    // Last, when nothing of the account is left here: what the person allowed with Sign in
+    // with Apple is taken back there too. If Apple does not answer, the account is gone all the same.
+    if (apple) await appleRevoke(this.env, apple.client, apple.token);
+  }
+
+  // Blocking and reporting
+
+  /// Someone blocked: no longer a friend, and no link of yours makes them one again until you
+  /// unblock them. They are not told. The link you had stops working for everyone: who is
+  /// blocked may well have it, and with another account it would have let them back in. The
+  /// next link is made when you ask for one.
+  async bar(user, id) {
+    if (id === user.id) return json({ error: 'that is you' }, 409);
+    const other = await this.byID(id);
+    if (!other) return json({ error: 'not found' }, 404);
+    const already = (user.barred || []).some(x => x.id === other.id);
+    const others = (user.barred || []).filter(x => x.id !== other.id);
+    if (others.length >= MAX_BARRED) return json({ error: 'too many blocked' }, 409);
+    user.barred = [...others, { id: other.id, at: Date.now() }];
+    // Blocked twice is blocked once: a link made since the first time stays.
+    if (!already && user.invite) {
+      await this.state.storage.delete('invite:' + user.invite);
+      delete user.invite;
+    }
+    // `unfriend` saves the two accounts, this one with the block in it.
+    await this.unfriend(user, other);
+    return json({ ok: true, blocked: await this.barredBy(user) });
+  }
+
+  async unbar(user, id) {
+    if ((user.barred || []).some(x => x.id === id)) {
+      user.barred = user.barred.filter(x => x.id !== id);
+      await this.save(user);
+    }
+    return json({ ok: true, blocked: await this.barredBy(user) });
+  }
+
+  /// The people you blocked, by name; the ones whose account went are dropped on the way.
+  async barredBy(user) {
+    const out = [];
+    for (const x of user.barred || []) {
+      const other = await this.byID(x.id);
+      if (other) out.push({ id: other.id, name: other.name, at: x.at });
+    }
+    if (out.length !== (user.barred || []).length) {
+      user.barred = user.barred.filter(x => out.some(o => o.id === x.id));
+      await this.save(user);
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  }
+
+  /// Someone reported: a friend, or someone who was one. Kept with what there was to see at that
+  /// moment (the name, what they called their place to meet) for who looks at the reports, who
+  /// hears of it at once. Who is reported is not told. One from each account about each person:
+  /// sent again, it replaces the one before.
+  async report(user, b) {
+    if (!REPORT_REASONS.includes(b?.reason)) return json({ error: 'bad report' }, 400);
+    const known = typeof b.id === 'string' && b.id !== user.id && ((user.friends || []).some(f => f.id === b.id)
+      || (user.barred || []).some(x => x.id === b.id) || (user.blocked || []).includes(b.id));
+    const other = known ? await this.byID(b.id) : null;
+    if (!other) return json({ error: 'not found' }, 404);
+    // Not without end from one account. The times are kept with the account and not in memory,
+    // where they would be forgotten each time the object is put to sleep.
+    const now = Date.now();
+    const lately = (user.reported || []).filter(t => now - t < 24 * 3600 * 1000);
+    if (lately.length >= REPORTS_PER_DAY) return json({ error: 'too many reports' }, 429);
+    const meeting = await this.state.storage.get('meet:' + other.id);
+    const entry = {
+      at: now,
+      from: { id: user.id, name: user.name },
+      about: { id: other.id, name: other.name },
+      reason: b.reason,
+      note: typeof b.note === 'string' ? b.note.trim().slice(0, MAX_NOTE) : '',
+      label: meeting?.label || '',
+    };
+    const waiting = await this.waiting();
+    const gone = waiting.filter(([, r]) => r.from?.id === user.id && r.about.id === other.id).map(([key]) => key);
+    const again = gone.length > 0;
+    const left = waiting.filter(([key]) => !gone.includes(key));
+    // No room left: what goes is the oldest report of whoever has the most waiting, so that an
+    // account sending many does not push out what the others sent.
+    while (left.length >= MAX_REPORTS) {
+      const counts = new Map();
+      for (const [, r] of left) counts.set(r.from?.id, (counts.get(r.from?.id) || 0) + 1);
+      const most = [...counts].sort((x, y) => y[1] - x[1])[0][0];
+      gone.push(left.splice(left.findIndex(([, r]) => r.from?.id === most), 1)[0][0]);
+    }
+    for (let i = 0; i < gone.length; i += MAX_DELETE) await this.state.storage.delete(gone.slice(i, i + MAX_DELETE));
+    user.reported = [...lately, now];
+    await this.state.storage.put({
+      [`report:${String(entry.at).padStart(15, '0')}-${randomCode(6)}`]: entry,
+      ['user:' + user.name.toLowerCase()]: user,
+    });
+    // Who looks at the reports hears of a new one, not of one sent again.
+    if (!again) {
+      await this.push(await this.moderators(), { 'title-loc-key': 'Nuova segnalazione', 'loc-key': 'Apri Ski Apex per esaminarla.' }, { kind: 'report' });
+    }
+    return json({ ok: true }, 201);
+  }
+
+  /// The reports waiting, the oldest first. One about an account that deleted itself is kept
+  /// for a month from then, and no longer.
+  async waiting() {
+    const all = [...(await this.state.storage.list({ prefix: 'report:' }))];
+    const now = Date.now();
+    const old = all.filter(([, r]) => r.gone && now - r.gone >= GONE_REPORT_TIME).map(([key]) => key);
+    for (let i = 0; i < old.length; i += MAX_DELETE) await this.state.storage.delete(old.slice(i, i + MAX_DELETE));
+    return old.length ? all.filter(([key]) => !old.includes(key)) : all;
+  }
+
+  /// Sets `alarm` for when the first of the reports about accounts that deleted themselves is
+  /// due to go: they go then, whether or not anyone opens the reports.
+  async remind() {
+    const due = (await this.waiting()).filter(([, r]) => r.gone).map(([, r]) => r.gone + GONE_REPORT_TIME);
+    if (due.length) await this.state.storage.setAlarm(Math.min(...due) + 60 * 1000);
+  }
+
+  async alarm() {
+    await this.remind();
+  }
+
+  /// Whether an account looks at the reports: its name is in the setting MODERATORS of the worker.
+  moderates(user) {
+    return (list(this.env.MODERATORS) || []).some(name => name.toLowerCase() === user.name.toLowerCase());
+  }
+
+  async moderators() {
+    const out = [];
+    for (const name of list(this.env.MODERATORS) || []) {
+      const user = await this.state.storage.get('user:' + name.toLowerCase());
+      if (user) out.push(user);
+    }
+    return out;
+  }
+
+  /// The reports waiting, the newest first: for who looks at them only. To anyone else there is
+  /// no such thing. One about who is reading says neither who sent it nor what they wrote.
+  async reports(user) {
+    if (!this.moderates(user)) return json({ error: 'not found' }, 404);
+    const out = [];
+    for (const [key, r] of await this.waiting()) {
+      const about = await this.byID(r.about.id);
+      const own = r.about.id === user.id;
+      out.push({
+        key: key.slice('report:'.length),
+        at: r.at,
+        reason: r.reason,
+        note: own ? '' : r.note,
+        label: r.label,
+        from: own ? null : r.from?.name || null,
+        about: { id: r.about.id, name: r.about.name, photo: about?.photo || 0, gone: !about },
+        ...(own ? { own: true } : {}),
+      });
+    }
+    return json({ reports: out.reverse() });
+  }
+
+  /// The picture of someone reported, as it is now: for who looks at the reports.
+  async reportedPhoto(user, id) {
+    if (!this.moderates(user)) return json({ error: 'not found' }, 404);
+    const reported = (await this.waiting()).some(([, r]) => r.about.id === id);
+    const bytes = reported ? await this.state.storage.get('photo:' + id) : null;
+    if (!bytes) return json({ error: 'not found' }, 404);
+    return new Response(bytes, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' } });
+  }
+
+  /// A report looked at. `dismiss`: there was nothing to it. `content`: the picture and the place
+  /// to meet of who was reported are taken away. `account`: the account is, with everything it
+  /// had, and its name (and identifier from Apple or Google) is kept so that it does not come
+  /// back. That holds for an account that deleted itself after it was reported too: the name
+  /// and the identifier are the ones the report kept, and the account the same person made at
+  /// Apple or Google since then, if any, goes with them. The answer has the reports still waiting.
+  async settle(user, key, b) {
+    if (!this.moderates(user)) return json({ error: 'not found' }, 404);
+    if (!REPORT_KEY.test(key) || !REPORT_ACTIONS.includes(b?.action)) return json({ error: 'bad report' }, 400);
+    const report = await this.state.storage.get('report:' + key);
+    if (!report) return json({ error: 'not found' }, 404);
+    const about = await this.byID(report.about.id);
+    if (about && b.action === 'content') {
+      about.photo = 0;
+      await this.state.storage.delete(['photo:' + about.id, 'meet:' + about.id]);
+      await this.save(about);
+    }
+    if (b.action === 'account') {
+      const again = !about && report.about.ext ? await this.byID(await this.state.storage.get(report.about.ext)) : null;
+      const name = about ? about.name : report.about.name;
+      const ext = about ? about.ext : report.about.ext;
+      // Not from here: who looks at the reports is taken out of the setting first.
+      if (this.moderates({ name }) || (again && this.moderates(again))) return json({ error: 'not allowed' }, 409);
+      const now = Date.now();
+      await this.state.storage.put({ ['banned:name:' + name.toLowerCase()]: now, ...(ext ? { ['banned:' + ext]: now } : {}) });
+      // The other reports about it go with the account.
+      for (const account of [about, again]) {
+        if (account) await this.erase(account, true);
+      }
+      if (!about) {
+        const rest = (await this.waiting()).filter(([, r]) => r.about.id === report.about.id).map(([k]) => k);
+        for (let i = 0; i < rest.length; i += MAX_DELETE) await this.state.storage.delete(rest.slice(i, i + MAX_DELETE));
+      }
+    }
+    await this.state.storage.delete('report:' + key);
+    return this.reports(user);
   }
 
   // Seasons and leaderboards
@@ -809,6 +1096,8 @@ export class Accounts {
     }
     const now = Date.now();
     const label = typeof b.label === 'string' ? b.label.trim().slice(0, 80) : '';
+    // Friends read it, in a notification too.
+    if (label && objectionable(label)) return json({ error: 'bad words' }, 400);
     const when = typeof b.when === 'number' && b.when > now - 3600 * 1000 && b.when < now + MAX_MEETING ? Math.round(b.when) : null;
     // Over an hour after its time; half a day after it was set when it has none.
     const until = when ? when + 3600 * 1000 : now + MEETING_TTL;
@@ -1124,6 +1413,8 @@ const PAGE_TEXT = {
     body: 'Apri l\'invito nell\'app per diventare amici e confrontare le vostre stagioni sugli sci: giorni sulla neve, dislivello, chilometri.',
     open: 'Apri in Ski Apex',
     app: 'Non hai ancora l\'app? Ski Apex è su TestFlight e su GitHub.',
+    store: 'Non hai ancora l\'app?',
+    get: 'Scarica Ski Apex dall\'App Store',
     goneTitle: 'Invito non più valido',
     gone: 'Chi te l\'ha mandato ha cambiato link, oppure il link è arrivato incompleto. Chiedigliene uno nuovo.',
   },
@@ -1132,6 +1423,8 @@ const PAGE_TEXT = {
     body: 'Open the invitation in the app to become friends and compare your seasons on skis: days on the snow, vertical, distance.',
     open: 'Open in Ski Apex',
     app: 'No app yet? Ski Apex is on TestFlight and on GitHub.',
+    store: 'No app yet?',
+    get: 'Get Ski Apex on the App Store',
     goneTitle: 'Invitation no longer valid',
     gone: 'Whoever sent it changed their link, or the link came through incomplete. Ask them for a new one.',
   },
@@ -1146,58 +1439,25 @@ async function invitePage(code, request, env) {
   }
   const { name } = await res.json();
   const title = t.title(name);
+  // Where the app is found: on the App Store once the setting STORE_URL of the worker says so,
+  // and until then where it has been so far.
+  const store = typeof env.STORE_URL === 'string' && /^https:\/\/apps\.apple\.com\/[\w./?=&-]+$/.test(env.STORE_URL.trim()) ? env.STORE_URL.trim() : null;
+  const where = store
+    ? `${esc(t.store)} <a href="${esc(store)}">${esc(t.get)}</a>`
+    : `${esc(t.app)} <a href="https://github.com/TheBlackSide243/skiapex-ios">github.com/TheBlackSide243/skiapex-ios</a>`;
   return html(page(lang, title, `
 <p class="kicker">SKI APEX</p>
 <h1>${esc(title)}</h1>
 <p>${esc(t.body)}</p>
 <p><a class="open" href="skiapex://friend/${code}">${esc(t.open)}</a></p>
 <p class="code">${code}</p>
-<p class="small">${esc(t.app)} <a href="https://github.com/TheBlackSide243/skiapex-ios">github.com/TheBlackSide243/skiapex-ios</a></p>`));
-}
-
-function page(lang, title, body) {
-  return `<!doctype html>
-<html lang="${lang}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<meta property="og:title" content="${esc(title)}">
-<title>${esc(title)}</title>
-<style>
-  :root { color-scheme: dark; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b1626; color: #f2f6fb;
-         font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  main { max-width: 30rem; margin: 1rem; padding: 2rem; background: #15253c; border: 1px solid rgba(255,255,255,.12); border-radius: 22px; }
-  h1 { font-size: 1.5rem; line-height: 1.25; margin: .2rem 0 1rem; }
-  p { color: #98a9bf; font-family: system-ui, sans-serif; }
-  .kicker { color: #5ccfff; font: 700 .8rem ui-monospace, monospace; letter-spacing: .12em; margin: 0; }
-  .open { display: block; text-align: center; padding: 1rem; border-radius: 999px; background: #5ccfff; color: #07121f;
-          font: 600 1rem ui-monospace, monospace; text-decoration: none; }
-  .code { text-align: center; font: 600 1.3rem ui-monospace, monospace; letter-spacing: .2em; color: #f2f6fb; }
-  .small { font-size: .85rem; }
-  a { color: #5ccfff; }
-</style>
-</head>
-<body><main>${body}</main></body>
-</html>`;
+<p class="small">${where}</p>`));
 }
 
 // Helpers
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-}
-
-function html(body, status = 200) {
-  return new Response(body, {
-    status,
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" },
-  });
-}
-
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 function randomCode(length) {

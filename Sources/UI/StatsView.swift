@@ -147,7 +147,8 @@ struct StatsView: View {
         let summary = Passes.summary(plan, days: days, book: Snowit.tariffs(for: season))
         let detail: String
         if plan.kind == .off {
-            detail = String(localized: "Stagionale, giornalieri o SnowitPass: quanto ti costa sciare")
+            detail = Snowit.shown ? String(localized: "Stagionale, giornalieri o SnowitPass: quanto ti costa sciare")
+                : String(localized: "Stagionale o giornalieri: quanto ti costa sciare")
         } else if let perDay = summary.perDay {
             detail = String(localized: "\(Fmt.money(summary.total)) · \(Fmt.money(perDay)) a giornata")
         } else {

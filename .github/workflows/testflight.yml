@@ -31,6 +31,10 @@ jobs:
       TEAM: ${{ secrets.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      # NO: this build, the one that goes to TestFlight and to the App Store, does not name
+      # SnowitPass and does not carry its tariffs (Snowit.shown in Sources/Model/SkiPass.swift).
+      # They are Snowit's: YES once Snowit has agreed to their use.
+      SNOWIT_TARIFFS: 'NO'
     steps:
       - uses: actions/checkout@v4
 
@@ -60,6 +64,16 @@ jobs:
       - name: App icons
         run: python3 scripts/icons.py
 
+      # What the app does not show, it does not carry either.
+      - name: Tariffs of Snowit
+        run: |
+          if [ "$SNOWIT_TARIFFS" = "YES" ]; then
+            echo "This build names SnowitPass"
+          else
+            rm -f Resources/snowit.json
+            echo "This build leaves SnowitPass out"
+          fi
+
       - name: Xcode project
         run: xcodegen generate
 
@@ -87,11 +101,14 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath "$PWD/build/SkiApex.xcarchive" \
             APP_ID="$BUNDLE" DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            CURRENT_PROJECT_VERSION="$BUILD" \
+            CURRENT_PROJECT_VERSION="$BUILD" SNOWIT_TARIFFS="$SNOWIT_TARIFFS" \
             archive 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD|ARCHIVE|Signing" || true
           test -d build/SkiApex.xcarchive/Products/Applications/SkiApex.app || { grep -E "error" build.log | head -60; exit 1; }
           test -d build/SkiApex.xcarchive/Products/Applications/SkiApex.app/Watch/SkiApexWatch.app || { echo "::error::The Apple Watch app is not inside the iPhone app"; exit 1; }
           test -d build/SkiApex.xcarchive/Products/Applications/SkiApex.app/Watch/SkiApexWatch.app/PlugIns/SkiApexWatchFace.appex || { echo "::error::The complication is not inside the Apple Watch app"; exit 1; }
+
+      - name: What is inside
+        run: bash scripts/check_app.sh build/SkiApex.xcarchive/Products/Applications/SkiApex.app "$SNOWIT_TARIFFS"
 
       # An unsigned archive has no entitlements, and the export would sign it without them. A
       # signature of its own carries them (Apple Health) to the export, which signs the app for

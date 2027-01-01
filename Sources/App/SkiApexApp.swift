@@ -109,6 +109,9 @@ enum Prefs {
     static let sharePistes = "sharePistes"
     /// Keep a copy of the days in iCloud. Off unless set on.
     static let cloud = "cloudCopy"
+    /// The copy in iCloud was read through once, to take out of it the heart rate that the
+    /// versions before 1.0.0 put there.
+    static let cloudHeartOut = "cloudHeartOut"
     /// While a day is recorded, tell the server in which area it is, so that the places to meet
     /// of the friends skiing there arrive. On unless set off.
     static let presence = "presence"
@@ -160,7 +163,7 @@ enum Demo {
         switch screen {
         case "days", "day", "timeline", "run", "turns", "numbers", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin", "gear", "gearedit": 1
         case "guide", "explore", "resort", "safety", "bulletin", "meet": 2
-        case "friends", "friend": 3
+        case "friends", "friend", "report", "blocked", "reports": 3
         case "settings", "looks", "profile", "gps", "integrations", "news", "privacy", "credits": 4
         default: 0
         }

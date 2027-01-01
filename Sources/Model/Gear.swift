@@ -183,14 +183,15 @@ enum Gears {
     }
 
     /// For the screenshots: two pairs of skis and a board, with the days of the demo on them.
+    /// Named by what they are for, not by who makes them: the pictures go on the App Store.
     static func demo(for days: [DaySummary]) -> [GearItem] {
         let old = Date().addingTimeInterval(-60 * 86_400)
         return [
-            GearItem(name: "Atomic Redster S9", sport: .ski, note: "165 cm", main: true, daysBefore: 4, waxEvery: 5, edgesEvery: 10,
+            GearItem(name: "Slalom 165", sport: .ski, note: "165 cm", main: true, daysBefore: 4, waxEvery: 5, edgesEvery: 10,
                      edgesDone: days.last.map { $0.start.addingTimeInterval(-86_400) }, added: old),
-            GearItem(name: "Burton Custom", sport: .snowboard, note: "158 cm", main: true, waxEvery: 4,
+            GearItem(name: "Freestyle 158", sport: .snowboard, note: "158 cm", main: true, waxEvery: 4,
                      waxDone: days.first.map { $0.start.addingTimeInterval(-20 * 86_400) }, added: old),
-            GearItem(name: "Rossignol Hero", sport: .ski, retired: true, daysBefore: 38, added: old.addingTimeInterval(-700 * 86_400)),
+            GearItem(name: "Carving 170", sport: .ski, retired: true, daysBefore: 38, added: old.addingTimeInterval(-700 * 86_400)),
         ]
     }
 }

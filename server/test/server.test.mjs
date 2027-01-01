@@ -7,6 +7,7 @@ const { default: worker, Accounts } = await import('../src/index.js');
 
 function fakeState() {
   const data = new Map();
+  let alarm = null;
   return {
     storage: {
       async get(k) {
@@ -19,15 +20,28 @@ function fakeState() {
       async delete(k) {
         for (const key of Array.isArray(k) ? k : [k]) data.delete(key);
       },
+      async list({ prefix = '' } = {}) {
+        const found = [...data.entries()].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+        return new Map(found.map(([k, v]) => [k, structuredClone(v)]));
+      },
+      async setAlarm(when) {
+        alarm = when;
+      },
+      async getAlarm() {
+        return alarm;
+      },
       data,
     },
   };
 }
 
-function server(objectEnv) {
+/// `objectEnv`: the settings as the object of the accounts has them; `workerEnv`: the ones the
+/// worker itself reads, for the pages.
+function server(objectEnv, workerEnv = {}) {
   const state = fakeState();
   const object = new Accounts(state, objectEnv);
   const env = {
+    ...workerEnv,
     ACCOUNTS: {
       idFromName: name => name,
       get: () => ({ fetch: (input, init) => object.fetch(input instanceof Request ? input : new Request(input, init)) }),
@@ -92,6 +106,20 @@ async function appleKey() {
   const { privateKey } = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const pkcs8 = Buffer.from(await crypto.subtle.exportKey('pkcs8', privateKey)).toString('base64');
   return `-----BEGIN PRIVATE KEY-----\n${pkcs8.match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----`;
+}
+
+/// What Apple would sign for someone who signs in with it: the object is given the key to check
+/// it with, and the answer makes the token of a person there.
+async function appleTokens(object) {
+  const pair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  object.jwks.set('apple', { keys: [{ ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1' }], at: Date.now() });
+  const b64 = bytes => Buffer.from(bytes).toString('base64url');
+  return async sub => {
+    const claims = { iss: 'https://appleid.apple.com', aud: 'win.shadowbyte.skiapex', sub, exp: Math.floor(Date.now() / 1000) + 600 };
+    const head = b64(JSON.stringify({ alg: 'RS256', kid: 'k1' })) + '.' + b64(JSON.stringify(claims));
+    return head + '.' + b64(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(head))));
+  };
 }
 
 test('an account signs up, signs in and out, and is not kept in clear', async () => {
@@ -1002,4 +1030,606 @@ test('what is too long to be the app is not read to its end, and one piste too l
   // The same for an account being made: nobody is signed in yet.
   assert.equal((await call('POST', '/v1/accounts', { body: { username: 'Lungo', password: 'neve-2026', more: 'x'.repeat(500 * 1024) } })).status, 400);
   assert.ok(!data.has('user:lungo'));
+});
+
+test('someone blocked does not come back with any link, and is not told', async () => {
+  const { call, signUp, befriend } = server();
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const c = await signUp('Carla');
+  const link = async (who, renew = false) => (await call('POST', '/v1/me/invite', { token: who.token, body: { renew } })).body.code;
+  const accept = (who, code) => call('POST', '/v1/friends', { token: who.token, body: { code } });
+  const names = async who => (await call('GET', '/v1/friends', { token: who.token })).body.friends.map(f => f.name);
+  const blocked = async who => (await call('GET', '/v1/blocks', { token: who.token })).body.blocked.map(x => x.name);
+
+  await befriend(a, b);
+  const first = await link(a);
+  assert.equal((await call('PUT', '/v1/blocks/' + a.id, { token: a.token })).status, 409, 'not oneself');
+  assert.equal((await call('PUT', '/v1/blocks/nobody', { token: a.token })).status, 404);
+  assert.equal((await call('PUT', '/v1/blocks/' + b.id)).status, 401);
+  const done = await call('PUT', '/v1/blocks/' + b.id, { token: a.token });
+  assert.equal(done.status, 200);
+  assert.deepEqual(done.body.blocked.map(x => x.name), ['Alex']);
+  assert.deepEqual(await names(a), []);
+  assert.deepEqual(await names(b), [], 'gone from the friends of both');
+  assert.deepEqual(await blocked(b), [], 'who is blocked has nothing that says so');
+
+  // The link Alessio had is gone for everyone. Alex has it, and with another account it would
+  // have let him back in: it does not, and the page of the link says it is an old one.
+  const alias = await signUp('Xela');
+  assert.equal((await accept(alias, first)).status, 404);
+  assert.equal((await accept(c, first)).status, 404);
+  assert.equal((await call('GET', '/v1/invites/' + first)).status, 404);
+
+  // The next link is made when Alessio asks for one. It does not work for Alex, and neither does
+  // the one after it: that is what tells blocking from taking a friend away.
+  const second = await link(a);
+  assert.notEqual(second, first);
+  assert.equal((await accept(b, second)).status, 404);
+  const fresh = await link(a, true);
+  const refused = await accept(b, fresh);
+  assert.equal(refused.status, 404);
+  assert.equal(refused.body.error, 'no such invitation', 'the answer a link that does not exist gets');
+  // For anyone else it is a link like any other.
+  assert.equal((await accept(c, fresh)).status, 201);
+  // Alessio does not undo it by opening a link of Alex's: he unblocks first.
+  const mine = await accept(a, await link(b));
+  assert.equal(mine.status, 409);
+  assert.equal(mine.body.error, 'blocked');
+  assert.deepEqual(await names(a), ['Carla']);
+
+  // Unblocked, Alex can be a friend again: with the link of now, not with the one of before.
+  const undone = await call('DELETE', '/v1/blocks/' + b.id, { token: a.token });
+  assert.deepEqual(undone.body.blocked, []);
+  assert.equal((await accept(b, first)).status, 404, 'unblocking does not bring the old link back');
+  assert.equal((await accept(b, fresh)).status, 201);
+  assert.deepEqual(await names(a), ['Alex', 'Carla']);
+
+  // Someone who is not a friend at the time can be blocked too. Blocked twice is blocked once:
+  // the link made since the first time stays.
+  await call('DELETE', '/v1/friends/' + b.id, { token: a.token });
+  assert.equal((await call('PUT', '/v1/blocks/' + b.id, { token: a.token })).status, 200);
+  const third = await link(a);
+  assert.notEqual(third, fresh);
+  assert.equal((await call('PUT', '/v1/blocks/' + b.id, { token: a.token })).status, 200, 'twice is once');
+  assert.equal(await link(a), third);
+  assert.deepEqual(await blocked(a), ['Alex']);
+
+  // When their account goes, they go from the list; and back under the same name, with a new
+  // account, none of the links they had lets them in.
+  assert.equal((await call('DELETE', '/v1/me', { token: b.token, body: { password: 'neve-2026' } })).status, 200);
+  assert.deepEqual(await blocked(a), []);
+  const back = await signUp('Alex');
+  for (const code of [first, second, fresh]) assert.equal((await accept(back, code)).status, 404);
+  assert.deepEqual(await names(a), ['Carla']);
+});
+
+test('a report is kept for who looks at the reports, and nobody else knows of it', async () => {
+  const env = {};
+  const { call, signUp, befriend, object } = server(env);
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const c = await signUp('Carla');
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'guardia, NonEsiste';
+  const report = (who, about, more = {}) => call('POST', '/v1/reports', { token: who.token, body: { id: about.id, reason: 'name', ...more } });
+  const waiting = async () => (await call('GET', '/v1/reports', { token: m.token })).body.reports;
+
+  await befriend(a, b);
+  assert.equal((await report(a, c)).status, 404, 'only someone you have or had as a friend');
+  assert.equal((await report(a, a)).status, 404);
+  assert.equal((await report(a, b, { reason: 'ugly' })).status, 400);
+  assert.equal((await call('POST', '/v1/reports', { body: { id: b.id, reason: 'name' } })).status, 401);
+
+  // What Alex called his place to meet is kept with the report, and the note is cut to size.
+  await call('PUT', '/v1/me/meeting', { token: b.token, body: { lat: 45.9, lon: 7.6, label: 'Da me' } });
+  assert.equal((await report(a, b, { reason: 'meeting', note: '  Non mi piace. ' + 'x'.repeat(400) })).status, 201);
+  let all = await waiting();
+  assert.equal(all.length, 1);
+  assert.equal(all[0].reason, 'meeting');
+  assert.equal(all[0].from, 'Alessio');
+  assert.deepEqual(all[0].about, { id: b.id, name: 'Alex', photo: 0, gone: false });
+  assert.equal(all[0].label, 'Da me');
+  assert.ok(all[0].note.startsWith('Non mi piace.') && all[0].note.length === 300);
+  assert.match(all[0].key, /^\d{15}-[A-Z2-9]{6}$/);
+
+  // Nobody but who looks at them knows there are reports: not who sent one, not who it is about.
+  for (const who of [a, b, c]) {
+    assert.equal((await call('GET', '/v1/reports', { token: who.token })).status, 404);
+    assert.equal((await call('PUT', '/v1/reports/' + all[0].key, { token: who.token, body: { action: 'dismiss' } })).status, 404);
+    assert.equal((await call('GET', '/v1/me', { token: who.token })).body.moderator, undefined);
+  }
+  assert.equal((await call('GET', '/v1/me', { token: m.token })).body.moderator, true);
+  assert.equal((await waiting()).length, 1);
+
+  // Sent again it replaces the one before; someone taken away, or blocked, can still be reported.
+  await call('DELETE', '/v1/friends/' + b.id, { token: a.token });
+  assert.equal((await report(a, b, { reason: 'behaviour' })).status, 201);
+  await call('PUT', '/v1/blocks/' + b.id, { token: a.token });
+  assert.equal((await report(a, b, { reason: 'other' })).status, 201);
+  all = await waiting();
+  assert.deepEqual(all.map(r => r.reason), ['other']);
+
+  // Looked at and found to be nothing: it goes, and nothing else changes.
+  assert.equal((await call('PUT', '/v1/reports/' + all[0].key, { token: m.token, body: { action: 'burn' } })).status, 400);
+  assert.equal((await call('PUT', '/v1/reports/not-a-key', { token: m.token, body: { action: 'dismiss' } })).status, 400);
+  const done = await call('PUT', '/v1/reports/' + all[0].key, { token: m.token, body: { action: 'dismiss' } });
+  assert.deepEqual(done.body.reports, []);
+  assert.equal((await call('GET', '/v1/me', { token: b.token })).status, 200);
+  assert.equal((await call('PUT', '/v1/reports/' + all[0].key, { token: m.token, body: { action: 'dismiss' } })).status, 404);
+
+  // Not without end from one account: ten in a day, and three were sent above.
+  const statuses = [];
+  for (let i = 0; i < 8; i++) statuses.push((await report(a, b)).status);
+  assert.deepEqual(statuses, [201, 201, 201, 201, 201, 201, 201, 429]);
+  assert.equal((await waiting()).length, 1);
+
+  // The count is kept with the account: the object put to sleep and woken has not forgotten it.
+  const woken = new Accounts(object.state, env);
+  const asked = await woken.fetch(new Request('https://skiapex.test/v1/reports', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + a.token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: b.id, reason: 'name' }),
+  }));
+  assert.equal(asked.status, 429);
+  // A day later there is room again.
+  const clock = Date.now;
+  Date.now = () => clock() + 24 * 3600 * 1000 + 1000;
+  try {
+    assert.equal((await report(a, b)).status, 201);
+  } finally {
+    Date.now = clock;
+  }
+});
+
+test('when the reports waiting are too many, what goes is one of whoever sent the most', async () => {
+  const env = {};
+  const { call, signUp, befriend, data } = server(env);
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  await befriend(a, b);
+  // The one report of someone, the oldest of all, and after it 299 of one account.
+  const key = n => `report:${String(1000 + n).padStart(15, '0')}-AAAAAA`;
+  data.set(key(0), { at: 1000, from: { id: 'quiet', name: 'Piano' }, about: { id: 'x', name: 'X' }, reason: 'name', note: '', label: '' });
+  for (let n = 1; n < 300; n++) {
+    data.set(key(n), { at: 1000 + n, from: { id: 'loud', name: 'Forte' }, about: { id: 'y' + n, name: 'Y' }, reason: 'name', note: '', label: '' });
+  }
+  assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: b.id, reason: 'name' } })).status, 201);
+  assert.equal([...data.keys()].filter(k => k.startsWith('report:')).length, 300);
+  assert.ok(data.has(key(0)), 'the one report of someone else is still there');
+  assert.ok(!data.has(key(1)), 'the oldest of the 299 went');
+  assert.equal((await call('GET', '/v1/reports', { token: m.token })).body.reports[0].about.name, 'Alex');
+});
+
+test('who looks at the reports takes away a picture, or an account that does not come back', async () => {
+  const env = {};
+  const { call, signUp, befriend, send, data } = server(env);
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const c = await signUp('Carla');
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  const jpeg = new Uint8Array(400).fill(7);
+  jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
+  const report = (who, about, reason) => call('POST', '/v1/reports', { token: who.token, body: { id: about.id, reason } });
+  const waiting = async () => (await call('GET', '/v1/reports', { token: m.token })).body.reports;
+  const settle = (key, action) => call('PUT', '/v1/reports/' + key, { token: m.token, body: { action } });
+
+  await befriend(a, b);
+  await befriend(c, b);
+  assert.equal((await send('PUT', '/v1/me/photo', { token: b.token, bytes: jpeg })).status, 200);
+  await call('PUT', '/v1/me/meeting', { token: b.token, body: { lat: 45.9, lon: 7.6, label: 'Qui' } });
+  assert.equal((await report(a, b, 'photo')).status, 201);
+  assert.equal((await report(c, b, 'behaviour')).status, 201);
+  let all = await waiting();
+  assert.deepEqual(all.map(r => r.reason).sort(), ['behaviour', 'photo']);
+  assert.ok(all[0].about.photo > 0);
+
+  // The picture as it is now: for who looks at the reports, and of who was reported only.
+  const seen = await send('GET', '/v1/reports/photos/' + b.id, { token: m.token });
+  assert.equal(seen.status, 200);
+  assert.deepEqual(new Uint8Array(await seen.arrayBuffer()), jpeg);
+  assert.equal((await send('GET', '/v1/reports/photos/' + a.id, { token: m.token })).status, 404, 'nobody reported Alessio');
+  assert.equal((await send('GET', '/v1/reports/photos/' + b.id, { token: c.token })).status, 404);
+
+  // The picture and the place to meet go; the account stays, and so does the other report.
+  const after = await settle(all.find(r => r.reason === 'photo').key, 'content');
+  assert.deepEqual(after.body.reports.map(r => r.reason), ['behaviour']);
+  assert.equal(after.body.reports[0].about.photo, 0);
+  assert.equal((await call('GET', '/v1/me', { token: b.token })).body.photo, 0);
+  assert.ok(!data.has('photo:' + b.id) && !data.has('meet:' + b.id));
+  assert.equal((await send('GET', '/v1/photos/' + b.id, { token: a.token })).status, 404);
+  assert.equal((await call('GET', '/v1/friends', { token: a.token })).body.friends.length, 1, 'still friends');
+
+  // The account goes with everything it had, the other reports about it too, and its name
+  // does not come back.
+  assert.equal((await report(a, b, 'name')).status, 201);
+  all = await waiting();
+  assert.equal(all.length, 2);
+  const gone = await settle(all[0].key, 'account');
+  assert.equal(gone.status, 200);
+  assert.deepEqual(gone.body.reports, []);
+  assert.equal((await call('GET', '/v1/me', { token: b.token })).status, 401);
+  assert.deepEqual((await call('GET', '/v1/friends', { token: a.token })).body.friends, []);
+  assert.ok(![...data.keys()].some(k => k.includes(b.id)) && !data.has('user:alex'), 'nothing of the account is left');
+  assert.equal((await call('POST', '/v1/accounts', { body: { username: 'alex', password: 'neve-2026' } })).status, 409);
+  assert.equal((await call('POST', '/v1/sessions', { body: { username: 'Alex', password: 'neve-2026' } })).status, 403);
+
+  // Who looks at the reports is not taken away from here.
+  await befriend(a, m);
+  assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: m.id, reason: 'other', note: 'Sei tu.' } })).status, 201);
+  all = await waiting();
+  assert.equal((await settle(all[0].key, 'account')).status, 409);
+  // Nor are they shown who reported them, or what was written: someone else who looks at the
+  // reports is.
+  assert.equal(all[0].own, true);
+  assert.equal(all[0].from, null);
+  assert.equal(all[0].note, '');
+  env.MODERATORS = 'Guardia, Carla';
+  const [other] = (await call('GET', '/v1/reports', { token: c.token })).body.reports;
+  assert.equal(other.own, undefined);
+  assert.equal(other.from, 'Alessio');
+  assert.equal(other.note, 'Sei tu.');
+  assert.equal((await call('GET', '/v1/me', { token: m.token })).status, 200);
+  assert.equal((await waiting()).length, 1);
+});
+
+test('deleting an account made with Apple takes back what Apple was told, when the key is set', async () => {
+  const asked = [];
+  let answer = () => new Response(JSON.stringify({ refresh_token: 'r-one' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const env = {
+    APPLE_SIGNIN_KEY: await appleKey(),
+    APPLE_SIGNIN_KEY_ID: 'KEY123',
+    APPLE_TEAM_ID: 'TEAM456',
+    APPLE_SEND: async (url, init) => {
+      asked.push({ url, fields: Object.fromEntries(new URLSearchParams(init.body)), type: init.headers['Content-Type'] });
+      return url.endsWith('/auth/token') ? answer() : new Response('', { status: 200 });
+    },
+  };
+  const { call, object, data } = server(env);
+  const pair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1' };
+  const b64 = bytes => Buffer.from(bytes).toString('base64url');
+  const token = async sub => {
+    const claims = { iss: 'https://appleid.apple.com', aud: 'win.shadowbyte.skiapex', sub, exp: Math.floor(Date.now() / 1000) + 600 };
+    const head = b64(JSON.stringify({ alg: 'RS256', kid: 'k1' })) + '.' + b64(JSON.stringify(claims));
+    return head + '.' + b64(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(head))));
+  };
+  object.jwks.set('apple', { keys: [jwk], at: Date.now() });
+  const part = s => JSON.parse(Buffer.from(s, 'base64url').toString());
+
+  // The code of the sign-in is exchanged, signed as the developer, and what Apple gives is kept.
+  const a = await call('POST', '/v1/sessions/apple', { body: { token: await token('001.a'), name: 'Anna', code: 'code-a' } });
+  assert.equal(a.status, 201);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].url, 'https://appleid.apple.com/auth/token');
+  assert.equal(asked[0].type, 'application/x-www-form-urlencoded');
+  assert.equal(asked[0].fields.client_id, 'win.shadowbyte.skiapex');
+  assert.equal(asked[0].fields.code, 'code-a');
+  assert.equal(asked[0].fields.grant_type, 'authorization_code');
+  const [head, claims, signature] = asked[0].fields.client_secret.split('.');
+  assert.deepEqual(part(head), { alg: 'ES256', kid: 'KEY123' });
+  assert.equal(part(claims).iss, 'TEAM456');
+  assert.equal(part(claims).sub, 'win.shadowbyte.skiapex');
+  assert.equal(part(claims).aud, 'https://appleid.apple.com');
+  assert.ok(part(claims).exp - part(claims).iat <= 600 && signature.length > 40);
+  assert.deepEqual(data.get('apple:' + a.body.account.id), { token: 'r-one', client: 'win.shadowbyte.skiapex' });
+  // It is not something the app, or a friend, is ever told.
+  assert.ok(!JSON.stringify(a.body).includes('r-one'));
+  assert.ok(!JSON.stringify((await call('GET', '/v1/me', { token: a.body.token })).body).includes('r-one'));
+
+  // Deleting the account revokes it at Apple and leaves nothing of it here.
+  assert.equal((await call('DELETE', '/v1/me', { token: a.body.token, body: { confirm: true } })).status, 200);
+  assert.equal(asked.length, 2);
+  assert.equal(asked[1].url, 'https://appleid.apple.com/auth/revoke');
+  assert.equal(asked[1].fields.token, 'r-one');
+  assert.equal(asked[1].fields.token_type_hint, 'refresh_token');
+  assert.equal(asked[1].fields.client_id, 'win.shadowbyte.skiapex');
+  assert.ok(![...data.keys()].some(k => k.startsWith('apple:')));
+
+  // Apple saying no, or not answering, does not keep anyone out; with no token there is nothing to revoke.
+  answer = () => new Response('{"error":"invalid_grant"}', { status: 400 });
+  const b = await call('POST', '/v1/sessions/apple', { body: { token: await token('001.b'), name: 'Bruno', code: 'code-b' } });
+  assert.equal(b.status, 201);
+  answer = () => { throw new Error('no network'); };
+  assert.equal((await call('POST', '/v1/sessions/apple', { body: { token: await token('001.b'), code: 'code-b2' } })).status, 200);
+  assert.ok(![...data.keys()].some(k => k.startsWith('apple:')));
+  const before = asked.length;
+  assert.equal((await call('DELETE', '/v1/me', { token: b.body.token, body: { confirm: true } })).status, 200);
+  assert.equal(asked.length, before);
+
+  // An app of before sends no code: nothing is asked.
+  const c = await call('POST', '/v1/sessions/apple', { body: { token: await token('001.c'), name: 'Carla' } });
+  assert.equal(c.status, 201);
+  assert.equal(asked.length, before);
+});
+
+test('without the key of Sign in with Apple nothing is asked of Apple', async () => {
+  let asked = 0;
+  const { call, object, data } = server({ APPLE_SEND: async () => { asked += 1; return new Response('{}', { status: 200 }); } });
+  const pair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1' };
+  const b64 = bytes => Buffer.from(bytes).toString('base64url');
+  const claims = { iss: 'https://appleid.apple.com', aud: 'win.shadowbyte.skiapex', sub: '001.z', exp: Math.floor(Date.now() / 1000) + 600 };
+  const head = b64(JSON.stringify({ alg: 'RS256', kid: 'k1' })) + '.' + b64(JSON.stringify(claims));
+  const token = head + '.' + b64(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(head))));
+  object.jwks.set('apple', { keys: [jwk], at: Date.now() });
+  const z = await call('POST', '/v1/sessions/apple', { body: { token, name: 'Zeno', code: 'code-z' } });
+  assert.equal(z.status, 201);
+  assert.ok(![...data.keys()].some(k => k.startsWith('apple:')));
+  assert.equal((await call('DELETE', '/v1/me', { token: z.body.token, body: { confirm: true } })).status, 200);
+  assert.equal(asked, 0);
+});
+
+test('an account made with Apple that was taken away does not come back by signing in again', async () => {
+  const env = {};
+  const { call, signUp, object } = server(env);
+  const pair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1' };
+  const b64 = bytes => Buffer.from(bytes).toString('base64url');
+  const token = async sub => {
+    const claims = { iss: 'https://appleid.apple.com', aud: 'win.shadowbyte.skiapex', sub, exp: Math.floor(Date.now() / 1000) + 600 };
+    const head = b64(JSON.stringify({ alg: 'RS256', kid: 'k1' })) + '.' + b64(JSON.stringify(claims));
+    return head + '.' + b64(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(head))));
+  };
+  object.jwks.set('apple', { keys: [jwk], at: Date.now() });
+  const enter = async (sub, name) => call('POST', '/v1/sessions/apple', { body: { token: await token(sub), name } });
+
+  const a = await signUp('Alessio');
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  const bruto = await enter('001.bad', 'Bruto');
+  assert.equal(bruto.status, 201);
+  const { body } = await call('POST', '/v1/me/invite', { token: a.token, body: {} });
+  assert.equal((await call('POST', '/v1/friends', { token: bruto.body.token, body: { code: body.code } })).status, 201);
+  assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: bruto.body.account.id, reason: 'behaviour' } })).status, 201);
+  const [waiting] = (await call('GET', '/v1/reports', { token: m.token })).body.reports;
+  assert.equal((await call('PUT', '/v1/reports/' + waiting.key, { token: m.token, body: { action: 'account' } })).status, 200);
+
+  const again = await enter('001.bad', 'Bruto');
+  assert.equal(again.status, 403);
+  assert.equal(again.body.error, 'banned');
+  // Someone else gets in as ever, and is not given the name that was taken away.
+  const other = await enter('001.good', 'Bruto');
+  assert.equal(other.status, 201);
+  assert.equal(other.body.account.name, 'Bruto2');
+});
+
+test('the reports about an account that deletes itself wait to be looked at, and it can still be kept out', async () => {
+  const env = {};
+  const { call, signUp, befriend, data } = server(env);
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const c = await signUp('Carla');
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  const waiting = async () => (await call('GET', '/v1/reports', { token: m.token })).body.reports;
+  const settle = (key, action) => call('PUT', '/v1/reports/' + key, { token: m.token, body: { action } });
+  await befriend(a, b);
+  await befriend(c, b);
+  assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: b.id, reason: 'name', note: 'Guarda il nome.' } })).status, 201);
+  assert.equal((await call('POST', '/v1/reports', { token: b.token, body: { id: a.id, reason: 'behaviour' } })).status, 201);
+  assert.equal((await call('POST', '/v1/reports', { token: b.token, body: { id: c.id, reason: 'other' } })).status, 201);
+
+  // Alessio deletes his account. The report he sent stays, without his name. The one about him
+  // waits, with the name he had; nothing else of the account is left.
+  assert.equal((await call('DELETE', '/v1/me', { token: a.token, body: { password: 'neve-2026' } })).status, 200);
+  let left = await waiting();
+  assert.equal(left.length, 3);
+  const sent = left.find(r => r.about.name === 'Alex');
+  assert.equal(sent.from, null);
+  assert.equal(sent.note, 'Guarda il nome.');
+  const about = left.find(r => r.about.name === 'Alessio');
+  assert.deepEqual(about.about, { id: a.id, name: 'Alessio', photo: 0, gone: true });
+  assert.equal(about.from, 'Alex');
+  const rest = JSON.stringify([...data.entries()].filter(([k]) => !k.startsWith('report:')));
+  assert.ok(!rest.includes(a.id) && !rest.includes('Alessio'), 'only the report says who it was');
+
+  // Found to be nothing, a report like that goes and the name is anybody's again.
+  assert.equal((await call('DELETE', '/v1/me', { token: c.token, body: { password: 'neve-2026' } })).status, 200);
+  left = await waiting();
+  const carla = left.find(r => r.about.name === 'Carla');
+  assert.equal(carla.about.gone, true);
+  assert.equal((await settle(carla.key, 'dismiss')).status, 200);
+  assert.equal((await call('POST', '/v1/accounts', { body: { username: 'Carla', password: 'neve-2026' } })).status, 201);
+
+  // Found to be true, the name does not come back: deleting the account was not a way out.
+  const done = await settle(about.key, 'account');
+  assert.equal(done.status, 200);
+  assert.deepEqual(done.body.reports.map(r => r.about.name), ['Alex']);
+  assert.equal((await call('POST', '/v1/accounts', { body: { username: 'alessio', password: 'neve-2026' } })).status, 409);
+  assert.ok(data.has('banned:name:alessio'));
+  const stored = JSON.stringify([...data.entries()]);
+  assert.ok(!stored.includes(a.id) && !stored.includes('Alessio'), 'nothing else says who it was');
+});
+
+test('a report about an account that deleted itself is kept for a month and no longer', async () => {
+  const env = {};
+  const { call, signUp, befriend, data, object } = server(env);
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const c = await signUp('Carla');
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  await befriend(a, b);
+  await befriend(a, c);
+  assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: b.id, reason: 'name' } })).status, 201);
+  assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: c.id, reason: 'photo' } })).status, 201);
+  assert.equal(await object.state.storage.getAlarm(), null, 'nothing to wake up for yet');
+  const before = Date.now();
+  assert.equal((await call('DELETE', '/v1/me', { token: b.token, body: { password: 'neve-2026' } })).status, 200);
+  const month = 30 * 24 * 3600 * 1000;
+  const due = await object.state.storage.getAlarm();
+  assert.ok(due >= before + month && due < before + month + 5 * 60 * 1000, 'the object is woken when the report is due to go');
+  const about = async () => (await call('GET', '/v1/reports', { token: m.token })).body.reports.map(r => r.about.name).sort();
+  const clock = Date.now;
+  try {
+    Date.now = () => clock() + month - 3600 * 1000;
+    await object.alarm();
+    assert.deepEqual(await about(), ['Alex', 'Carla'], 'not before its time');
+    assert.ok(await object.state.storage.getAlarm() >= before + month, 'and the object is woken again');
+    // A month on it goes by itself, whether or not anyone opens the reports. The one about an
+    // account that is still there waits for as long as it takes.
+    Date.now = () => clock() + month + 3600 * 1000;
+    await object.alarm();
+    assert.equal([...data.keys()].filter(k => k.startsWith('report:')).length, 1);
+    assert.deepEqual(await about(), ['Carla']);
+  } finally {
+    Date.now = clock;
+  }
+  assert.ok(!JSON.stringify([...data.entries()]).includes(b.id), 'nothing of the account is left');
+});
+
+test('an account made with Apple that deleted itself when reported, and came back, is kept out all the same', async () => {
+  const env = {};
+  const { call, signUp, object, data } = server(env);
+  const token = await appleTokens(object);
+  const enter = async (sub, name) => call('POST', '/v1/sessions/apple', { body: { token: await token(sub), name } });
+  const a = await signUp('Alessio');
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  const bruto = await enter('001.bad', 'Bruto');
+  assert.equal(bruto.status, 201);
+  const { body } = await call('POST', '/v1/me/invite', { token: a.token, body: {} });
+  assert.equal((await call('POST', '/v1/friends', { token: bruto.body.token, body: { code: body.code } })).status, 201);
+  assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: bruto.body.account.id, reason: 'behaviour' } })).status, 201);
+
+  // Reported, Bruto deletes the account and signs in again: a new account, of the same person
+  // at Apple.
+  assert.equal((await call('DELETE', '/v1/me', { token: bruto.body.token, body: { confirm: true } })).status, 200);
+  const back = await enter('001.bad', 'Bruto');
+  assert.equal(back.status, 201);
+  assert.notEqual(back.body.account.id, bruto.body.account.id);
+  const [waiting] = (await call('GET', '/v1/reports', { token: m.token })).body.reports;
+  assert.deepEqual(waiting.about, { id: bruto.body.account.id, name: 'Bruto', photo: 0, gone: true }, 'the identifier from Apple is not shown');
+
+  // The report looked at and found true: the account made since goes too, and that person at
+  // Apple does not get in again.
+  assert.equal((await call('PUT', '/v1/reports/' + waiting.key, { token: m.token, body: { action: 'account' } })).status, 200);
+  assert.equal((await call('GET', '/v1/me', { token: back.body.token })).status, 401);
+  const again = await enter('001.bad', 'Bruto');
+  assert.equal(again.status, 403);
+  assert.equal(again.body.error, 'banned');
+  assert.ok(![...data.keys()].some(k => k.includes(back.body.account.id) || k.includes(bruto.body.account.id)));
+  assert.deepEqual((await call('GET', '/v1/reports', { token: m.token })).body.reports, []);
+});
+
+test('the name of who looks at the reports cannot be taken by someone else', async () => {
+  const { call, object } = server({ MODERATORS: 'Guardia' });
+  const taken = await call('POST', '/v1/accounts', { body: { username: 'guardia', password: 'neve-2026' } });
+  assert.equal(taken.status, 409);
+  assert.equal(taken.body.error, 'username taken');
+  assert.equal(await object.freeName('Guardia'), 'Guardia2', 'nor by who comes in with Apple or Google');
+});
+
+test('who looks at the reports hears of a new one at once, with no names in it', async () => {
+  const sent = [];
+  const env = {
+    APNS_KEY: await appleKey(),
+    APNS_KEY_ID: 'KEY1234567',
+    APNS_TEAM_ID: 'TEAM123456',
+    APNS_SEND: async (url, init) => {
+      sent.push({ token: url.split('/').pop(), body: JSON.parse(init.body) });
+      return new Response('', { status: 200 });
+    },
+  };
+  const { call, signUp, befriend } = server(env);
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  await call('PUT', '/v1/me/device', { token: m.token, body: { token: 'c'.repeat(64) } });
+  await call('PUT', '/v1/me/device', { token: b.token, body: { token: 'b'.repeat(64) } });
+  await befriend(a, b);
+  sent.length = 0;
+  assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: b.id, reason: 'name' } })).status, 201);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].token, 'c'.repeat(64));
+  assert.deepEqual(sent[0].body.aps.alert, { 'title-loc-key': 'Nuova segnalazione', 'loc-key': 'Apri Ski Apex per esaminarla.' });
+  assert.equal(sent[0].body.kind, 'report');
+  assert.ok(!/Alex|Alessio/.test(JSON.stringify(sent[0].body)));
+  // Sent again it takes the place of the one before, and nobody is told twice.
+  assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: b.id, reason: 'photo' } })).status, 201);
+  assert.equal(sent.length, 1);
+});
+
+test('a name or a label that is an insult is refused, and a surname that looks like one is not', async () => {
+  const { objectionable } = await import('../src/words.js');
+  for (const bad of ['Cazzo', 'cazzo99', 'M3rda', 'f.u.c.k', 'porco dio', 'PorcoDio', 'Dio cane!', 'xX_stronzo_Xx', 'figlio di puttana',
+    'H1tler', 'b1tch', 'Vaffanculo', 'sei una puttana', 'Pòrcodìo', 'p.o.r.c.o.d.i.o', 'rapist', 'Frocio', 'porco_dio']) {
+    assert.ok(objectionable(bad), bad);
+  }
+  for (const fine of ['Alessio', 'Cazzola', 'Monte Cazzola', 'Troiano', 'Ignazio', 'Scunthorpe', 'Negri', 'Studio Canepa', 'Rifugio Culatello',
+    'Baita del Sole', 'Marco1990', 'sciatore', 'Figari', 'Zoccolan', 'Bocchino', 'Slutsky', 'Nigg Alm', 'Madonna di Campiglio', 'Fuchs',
+    'Passo Pordoi', 'Cogne', 'a.b.c.d', 'Audio cane', '',
+    // Names written as one word, as the name of an account is, and plain words with an insult inside.
+    'StudioCanepa', 'RadioCanelli', 'Audiocane', 'Fisioterapista', 'Therapist', 'Puttanesca', 'AfroCity', 'Marco.Troia', 'Troia']) {
+    assert.ok(!objectionable(fine), fine);
+  }
+
+  const { call, signUp, object } = server();
+  const refused = await call('POST', '/v1/accounts', { body: { username: 'M3rda', password: 'neve-2026' } });
+  assert.equal(refused.status, 400);
+  assert.equal(refused.body.error, 'bad words');
+  assert.equal((await call('POST', '/v1/accounts', { body: { username: 'Cazzola', password: 'neve-2026' } })).status, 201);
+  assert.equal(await object.freeName('Stronzo Totale'), 'sciatore', 'who comes in with Apple gets a plain name instead');
+  const a = await signUp('Alessio');
+  const meet = label => call('PUT', '/v1/me/meeting', { token: a.token, body: { lat: 45.9, lon: 7.6, label } });
+  const bad = await meet('porco dio');
+  assert.equal(bad.status, 400);
+  assert.equal(bad.body.error, 'bad words');
+  assert.equal((await meet('Baita del Sole')).status, 201);
+});
+
+test('the pages of the site are in two languages and say who to write to', async () => {
+  const { call } = server({}, { CONTACT_EMAIL: 'aiuto@example.org', OWNER_NAME: 'Mario Rossi' });
+  const privacy = await call('GET', '/privacy', { headers: { 'Accept-Language': 'it-IT,it;q=0.9' } });
+  assert.equal(privacy.status, 200);
+  assert.ok(privacy.body.includes('<html lang="it">') && privacy.body.includes('Informativa sulla privacy'));
+  assert.ok(privacy.body.includes('href="mailto:aiuto@example.org"') && privacy.body.includes('Mario Rossi'));
+  const terms = await call('GET', '/terms?lang=en', { headers: { 'Accept-Language': 'it-IT' } });
+  assert.ok(terms.body.includes('<html lang="en">') && terms.body.includes('Terms of use'), 'the language asked for wins');
+  assert.ok(terms.body.includes('within 24 hours') && terms.body.includes('no tolerance'));
+  const support = await call('GET', '/support/');
+  assert.equal(support.status, 200);
+  assert.ok(support.body.includes('How do I delete my account') && support.body.includes('href="/privacy?lang=en"'));
+  for (const kind of ['privacy', 'terms', 'support']) {
+    for (const lang of ['it', 'en']) {
+      const page = await call('GET', `/${kind}?lang=${lang}`);
+      assert.equal(page.status, 200);
+      assert.ok(!/\$\{|undefined|\[object/.test(page.body), `${kind} ${lang} is whole`);
+    }
+  }
+  assert.equal((await call('GET', '/privacy/other')).status, 404);
+  assert.equal((await call('POST', '/privacy', { body: {} })).status, 404);
+
+  // With nothing set, nobody's address and nobody's name are made up.
+  const bare = server();
+  const help = await bare.call('GET', '/support?lang=it');
+  assert.ok(!help.body.includes('mailto:') && help.body.includes('/issues'));
+  assert.ok((await bare.call('GET', '/privacy?lang=en')).body.includes('the developer of Ski Apex'));
+  // What is not an address is not shown as one.
+  const odd = server({}, { CONTACT_EMAIL: '"><script>alert(1)</script>', OWNER_NAME: '<b>x</b>' });
+  const shown = (await odd.call('GET', '/privacy')).body;
+  assert.ok(!shown.includes('<script>') && !shown.includes('<b>x</b>') && shown.includes('/issues'));
+});
+
+test('the page of an invitation says where the app is: the App Store once it is there', async () => {
+  const page = async workerEnv => {
+    const { call, signUp } = server({}, workerEnv);
+    const a = await signUp('Alessio');
+    const { body } = await call('POST', '/v1/me/invite', { token: a.token, body: {} });
+    return (await call('GET', '/f/' + body.code, { headers: { 'Accept-Language': 'it' } })).body;
+  };
+  const before = await page({});
+  assert.ok(before.includes('TestFlight') && !before.includes('apps.apple.com'));
+  const after = await page({ STORE_URL: 'https://apps.apple.com/app/id6838224949' });
+  assert.ok(after.includes('href="https://apps.apple.com/app/id6838224949"') && after.includes('App Store') && !after.includes('TestFlight'));
+  const odd = await page({ STORE_URL: 'javascript:alert(1)' });
+  assert.ok(odd.includes('TestFlight') && !odd.includes('javascript:'));
 });

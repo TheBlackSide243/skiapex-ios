@@ -1,0 +1,26 @@
+Ski Apex records days of skiing with the GPS of the iPhone or of the Apple Watch, and shows them on a map.
+
+SEEING IT WITHOUT SNOW
+Nothing needs an account except the Friends screen. To see every screen at a desk: Settings > Help and trial > Make a sample day. It makes a day of skiing with runs, lifts, a map and numbers, which then appears under Days.
+
+THE ACCOUNT, FOR FRIENDS ONLY
+An account is made in the app, in Friends, with a name and a password (no email address is asked) or with Sign in with Apple. The demo account given on this page already has a friend, so that the friend's menu can be seen. To delete an account: Profile > Delete the account; the server erases everything it had.
+
+CONTENT MADE BY USERS
+There is no public feed, no search for people and no chat. Two people become friends only when one opens the invitation link of the other. A friend sees of another: the name, the profile picture, the numbers of the season, the live position while it is on, and the name given to a meeting point.
+- Terms: shown before an account is made, in Friends, with links to the Terms of use (https://skiapex.tbsgaming.win/terms) and to the Privacy policy. No tolerance for objectionable content or abusive users.
+- Filter: the server refuses names and meeting point names with offensive words.
+- Report: Friends > the three dots next to a friend > Report. Also from the friend's profile, top right.
+- Block: the same menu > Block. The person is removed at once and cannot become a friend again with any invitation link, until unblocked in Profile > Blocked people. The invitation link the user had stops working for everyone, so it cannot be used again from another account.
+- Within 24 hours: each report reaches the developer with a notification and is looked at inside the app (Profile > Reports, a row that only the developer's account sees). From there the content is removed and the account ejected; its name and its sign-in cannot come back.
+- Contact: https://skiapex.tbsgaming.win/support
+
+BACKGROUND MODES
+- Location: the day is recorded with the iPhone in a pocket and the screen off. Recording starts and stops only when the user taps.
+- Bluetooth, central and peripheral: Friends nearby. Two friends who are both recording find each other over Bluetooth where there is no mobile signal, as it often is on a mountain. Only between friends, and only while both keep it on.
+
+HEALTH
+With permission the app saves the day as a workout, with distance and energy, and reads the heart rate measured by the Apple Watch to color the track by effort. Heart rate stays on the device: it is not sent to the server and it is left out of the iCloud copy of the days.
+
+DATA OF OTHERS
+Names of pistes, lifts and huts: OpenStreetMap (ODbL). Weather, snow and elevation: Open-Meteo (CC BY 4.0). Avalanche bulletins: the European avalanche warning services, open data. Lifts and pistes open: Open Data Hub of South Tyrol (CC0). All credited in Settings > Credits.

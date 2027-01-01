@@ -233,7 +233,13 @@ struct MedalsView: View {
 /// A friend: the picture, since when, the season among you two and the medals.
 struct FriendProfileView: View {
     let friend: Friend
+    /// Reporting and blocking are asked by the screen this was opened from, which stays when
+    /// this one closes: blocked, the friend goes from the lists, what was opened from their row
+    /// closes with it, and the thanks of the report would close in the middle if it hung from here.
+    @Binding var reporting: Friend?
+    @Binding var blocking: Friend?
     @Environment(Social.self) private var social
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         // The friend as the server last said: the medals may have come after this was opened.
@@ -279,5 +285,19 @@ struct FriendProfileView: View {
         .screen()
         .navigationTitle(now.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { reporting = now } label: { Label("Segnala", systemImage: "exclamationmark.bubble") }
+                    Button(role: .destructive) { blocking = now } label: { Label("Blocca", systemImage: "hand.raised") }
+                } label: {
+                    Label("Altro", systemImage: "ellipsis.circle")
+                }
+            }
+        }
+        // Blocked, they are no longer a friend: there is nothing left to show here.
+        .onChange(of: social.friends.contains { $0.id == friend.id }) { _, still in
+            if !still { dismiss() }
+        }
     }
 }

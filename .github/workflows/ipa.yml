@@ -42,6 +42,10 @@ jobs:
             archive 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD|ARCHIVE" || true
           test -d build/SkiApex.xcarchive/Products/Applications/SkiApex.app || { grep -E "error" build.log | head -80; exit 1; }
 
+      # Before the Apple Watch app is taken out below: its privacy file is looked for too.
+      - name: What is inside
+        run: bash scripts/check_app.sh build/SkiApex.xcarchive/Products/Applications/SkiApex.app YES
+
       - name: Package the .ipa
         run: |
           set -eu

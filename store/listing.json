@@ -1,0 +1,41 @@
+{
+  "bundle": "win.shadowbyte.skiapex",
+  "version": "1.0.0",
+  "locales": {
+    "it": "it",
+    "en-US": "en"
+  },
+  "primaryCategory": "SPORTS",
+  "secondaryCategory": "HEALTH_AND_FITNESS",
+  "supportUrl": "https://skiapex.tbsgaming.win/support",
+  "marketingUrl": "https://skiapex.tbsgaming.win/",
+  "privacyPolicyUrl": "https://skiapex.tbsgaming.win/privacy",
+  "ageRating": {
+    "advertising": false,
+    "ageAssurance": false,
+    "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+    "contests": "NONE",
+    "datingAndRelationships": false,
+    "gambling": false,
+    "gamblingSimulated": "NONE",
+    "gunsOrOtherWeapons": "NONE",
+    "healthOrWellnessTopics": true,
+    "horrorOrFearThemes": "NONE",
+    "lootBox": false,
+    "matureOrSuggestiveThemes": "NONE",
+    "medicalOrTreatmentInformation": "NONE",
+    "messagingAndChat": false,
+    "parentalControls": false,
+    "profanityOrCrudeHumor": "NONE",
+    "sexualContentGraphicAndNudity": "NONE",
+    "sexualContentOrNudity": "NONE",
+    "sharedLocation": true,
+    "socialMedia": false,
+    "socialMediaAgeRestricted": false,
+    "unrestrictedWebAccess": false,
+    "userGeneratedContent": true,
+    "violenceCartoonOrFantasy": "NONE",
+    "violenceRealistic": "NONE",
+    "violenceRealisticProlongedGraphicOrSadistic": "NONE"
+  }
+}

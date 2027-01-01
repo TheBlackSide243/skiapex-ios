@@ -163,6 +163,22 @@ struct PassBill: Equatable {
 }
 
 enum Snowit {
+    /// Whether this build names SnowitPass and reckons with its tariffs. They are Snowit's, read
+    /// from its public pages, and Ski Apex is not connected to Snowit: the build for the App
+    /// Store leaves them out (the build setting SNOWIT_TARIFFS, NO in testflight.yml) until
+    /// Snowit has agreed. Without them the pass is a season pass or day passes, at the prices
+    /// written by hand. With `-demo`, `-snowit off` shows the screens as that build has them.
+    static let shown: Bool = {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-demo"), let i = args.firstIndex(of: "-snowit"), i + 1 < args.count, args[i + 1] == "off" { return false }
+        return isShown(Bundle.main.object(forInfoDictionaryKey: "SnowitTariffs") as? String)
+    }()
+
+    /// What the build setting says: shown, unless it says NO.
+    static func isShown(_ setting: String?) -> Bool {
+        setting?.trimmingCharacters(in: .whitespaces).uppercased() != "NO"
+    }
+
     /// The tariffs that come with the app.
     static let book: SnowitBook? = {
         guard let url = Bundle(for: Library.self).url(forResource: "snowit", withExtension: "json"),
@@ -416,6 +432,11 @@ struct PassPlan: Codable, Equatable {
             case .snowit: "SnowitPass"
             }
         }
+
+        /// The ways to pay this build offers: without SnowitPass where it is not named.
+        static func offered(snowit: Bool = Snowit.shown) -> [Kind] {
+            snowit ? allCases : allCases.filter { $0 != .snowit }
+        }
     }
 
     var kind = Kind.off
@@ -433,6 +454,15 @@ struct PassPlan: Codable, Equatable {
     var paid: [String: Double] = [:]
     /// The Snowit place chosen by hand for the days of a place, by the name of the place. "-": none.
     var zones: [String: String] = [:]
+
+    /// The plan as a build that does not name SnowitPass reads it: paid by the day, at what
+    /// was written by hand for each day and each place. What was kept is left as it was.
+    func offered(snowit: Bool = Snowit.shown) -> PassPlan {
+        guard !snowit, kind == .snowit else { return self }
+        var plan = self
+        plan.kind = .daily
+        return plan
+    }
 }
 
 /// What skiing cost in a season.
@@ -470,7 +500,7 @@ enum Passes {
     }
 
     static func plan(of season: Season, in defaults: UserDefaults = .standard) -> PassPlan {
-        all(defaults)[String(season.year)] ?? PassPlan()
+        (all(defaults)[String(season.year)] ?? PassPlan()).offered()
     }
 
     static func set(_ plan: PassPlan, for season: Season, in defaults: UserDefaults = .standard) {
@@ -545,6 +575,12 @@ enum Passes {
         return out
     }
 
-    /// For the screenshots.
-    static let demo = PassPlan(kind: .snowit)
+    /// For the screenshots: SnowitPass where it is named, otherwise a season pass with the
+    /// price of a day written for each of the places of the made-up days.
+    static var demo: PassPlan { demo(snowit: Snowit.shown) }
+
+    static func demo(snowit: Bool) -> PassPlan {
+        snowit ? PassPlan(kind: .snowit)
+            : PassPlan(kind: .season, seasonPrice: 890, prices: ["Breuil-Cervinia": 61, "Courmayeur": 64, "Livigno": 66, "Madesimo": 52])
+    }
 }

@@ -26,9 +26,9 @@ extension PassCharge {
 }
 
 extension Snowit {
-    /// The tariffs, when they are those of that season.
+    /// The tariffs, when they are those of that season and this build shows them.
     static func tariffs(for season: Season) -> SnowitBook? {
-        guard let book, book.season == season.year else { return nil }
+        guard shown, let book, book.season == season.year else { return nil }
         return book
     }
 
@@ -156,7 +156,11 @@ struct PassView: View {
                     .buttonStyle(PressStyle())
                     Divider().overlay(Theme.line)
                 }
-                words("Dove Snowit non pubblica i prezzi, o se sono cambiati, tocca il posto e scrivi quanto costa una giornata: vale per tutte le giornate lì.")
+                if book != nil {
+                    words("Dove Snowit non pubblica i prezzi, o se sono cambiati, tocca il posto e scrivi quanto costa una giornata: vale per tutte le giornate lì.")
+                } else {
+                    words("Tocca un posto e scrivi quanto costa una giornata: vale per tutte le giornate lì.")
+                }
             }
         }
     }
@@ -164,7 +168,7 @@ struct PassView: View {
     private var how: some View {
         Panel("Come paghi lo skipass") {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                ForEach(PassPlan.Kind.allCases) { kind in
+                ForEach(PassPlan.Kind.offered()) { kind in
                     Button {
                         withAnimation(.snappy) { plan.kind = kind }
                     } label: {
@@ -181,7 +185,11 @@ struct PassView: View {
                 age
             case .daily:
                 age
-                words("Per ogni giornata scrivi quanto hai pagato. Dove conosco il prezzo del giornaliero lo propongo io.")
+                if book != nil {
+                    words("Per ogni giornata scrivi quanto hai pagato. Dove conosco il prezzo del giornaliero lo propongo io.")
+                } else {
+                    words("Per ogni giornata scrivi quanto hai pagato, oppure dai un prezzo al posto in Prezzi dei posti: vale per tutte le giornate lì.")
+                }
             case .snowit:
                 age
                 Toggle(isOn: $plan.activation) {
@@ -329,7 +337,11 @@ struct PassView: View {
                         .buttonStyle(SecondaryButtonStyle())
                 }
             case .daily, .season:
-                words("I prezzi dei giornalieri sono quelli che Snowit pubblica per i comprensori di SnowitPass, stagione \(season.label): negli altri posti scrivi tu il prezzo. Ski Apex non è collegata a Snowit.")
+                if book != nil {
+                    words("I prezzi dei giornalieri sono quelli che Snowit pubblica per i comprensori di SnowitPass, stagione \(season.label): negli altri posti scrivi tu il prezzo. Ski Apex non è collegata a Snowit.")
+                } else {
+                    words("I prezzi li scrivi tu, posto per posto o giornata per giornata: Ski Apex non ha le tariffe dei comprensori.")
+                }
             case .off:
                 EmptyView()
             }
@@ -436,8 +448,12 @@ struct PassPlaceEditor: View {
                             Text("Lascia vuoto per usare le tariffe di Snowit. Se lo scrivi, ogni giornata qui costa così al posto di quelle tariffe: serve se sono cambiate.")
                                 .prose().font(.caption).foregroundStyle(Theme.sub)
                                 .fixedSize(horizontal: false, vertical: true)
-                        } else {
+                        } else if book != nil {
                             Text("Di questo posto non ho i prezzi di Snowit: scrivi quanto costa una giornata e vale per tutte le giornate qui.")
+                                .prose().font(.caption).foregroundStyle(Theme.sub)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Text("Scrivi quanto costa una giornata in questo posto: vale per tutte le giornate qui.")
                                 .prose().font(.caption).foregroundStyle(Theme.sub)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

@@ -1,0 +1,1 @@
+snowboard,snow,gps,tracking,runs,speed,vertical,lifts,avalanche,mountain,skiing,resort,trail

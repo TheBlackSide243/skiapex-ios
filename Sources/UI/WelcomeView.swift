@@ -157,7 +157,7 @@ struct WelcomeView: View {
                               detail: "Ogni giornata finita diventa un allenamento di sci o snowboard, con il percorso.",
                               isOn: $healthAuto)
                 if healthRefused {
-                    Text("Qui Salute non si può usare: succede con l'app installata da Feather. Con quella di TestFlight funziona.")
+                    Text("Qui Salute non si può usare.")
                         .font(.caption).foregroundStyle(Theme.warn)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -200,7 +200,7 @@ struct WelcomeView: View {
                           detail: "L'app chiede a OpenStreetMap, attraverso il server di Ski Apex, e a Open-Meteo le piste e il meteo della zona di una giornata. Senza account e senza il tuo nome.",
                           isOn: $online)
             WelcomeSwitch(symbol: "icloud.fill", title: "Copia le giornate su iCloud",
-                          detail: "Per ritrovarle se cambi iPhone. Dove iCloud è disponibile: con l'app di TestFlight.",
+                          detail: "Per ritrovarle se cambi iPhone.",
                           isOn: $cloud)
                 .onChange(of: cloud) { _, on in
                     if on { Task { await CloudCopy.shared.sync(library) } } else { CloudCopy.shared.stop() }

@@ -77,10 +77,18 @@ struct ProfileView: View {
                     Panel("Account") {
                         InfoRow("Nome", account.name)
                         InfoRow("Amici", "\(social.friends.count)")
+                        NavigationLink { BlockedView() } label: { Self.link("Persone bloccate", symbol: "hand.raised") }
+                            .buttonStyle(PressStyle())
+                        // Only for the accounts the server names as the ones that look at the reports.
+                        if account.moderator == true {
+                            NavigationLink { ReportsView() } label: { Self.link("Segnalazioni", symbol: "exclamationmark.bubble") }
+                                .buttonStyle(PressStyle())
+                        }
                         Button { Task { await social.signOut() } } label: { Label("Esci", systemImage: "rectangle.portrait.and.arrow.right") }
                             .buttonStyle(SecondaryButtonStyle())
                         Button { deleting = true } label: { Label("Elimina l'account", systemImage: "trash") }
                             .buttonStyle(SecondaryButtonStyle(color: Theme.bad))
+                        LegalLinks()
                     }
                 } else {
                     SignInPanel()
@@ -152,6 +160,18 @@ struct ProfileView: View {
         }
     }
 
+    /// A row of the profile that opens a page.
+    private static func link(_ title: String, symbol: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent).frame(width: 24)
+            Text(LocalizedStringKey(title)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.sub)
+        }
+        .frame(minHeight: 36)
+        .contentShape(Rectangle())
+    }
+
     static func kindLabel(_ kind: String?) -> String {
         switch kind {
         case "apple": "Accesso con Apple"
@@ -182,6 +202,8 @@ struct SignInPanel: View {
                     .prose().font(.subheadline).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
             }
             .padding(.vertical, 8)
+            // Said before any of the ways in: all of them make an account.
+            TermsNote()
             Panel("Accesso rapido") {
                 SignInWithAppleButton(.continue) { request in
                     request.requestedScopes = [.fullName]
@@ -248,11 +270,12 @@ struct SignInPanel: View {
                 return
             }
             let name = credential.fullName.map { PersonNameComponentsFormatter().string(from: $0) }
-            Task { await social.enter(with: "apple", token: token, name: name) }
+            let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+            Task { await social.enter(with: "apple", token: token, name: name, code: code) }
         case .failure(let error):
             if (error as? ASAuthorizationError)?.code == .canceled { return }
-            // The app installed from outside TestFlight is signed without this permission.
-            social.error = String(localized: "Accedi con Apple funziona solo con l'app installata da TestFlight. Qui usa un nome e una password.")
+            // A build signed without this permission cannot sign in with Apple.
+            social.error = String(localized: "Qui Accedi con Apple non è disponibile: usa un nome e una password.")
         }
     }
 
