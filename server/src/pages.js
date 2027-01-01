@@ -72,7 +72,7 @@ function privacy(lang, who) {
 <h2>Quello che arriva al server di Ski Apex, solo con un account</h2>
 <p>L'account non è obbligatorio: serve per gli amici. Se lo crei, il server conserva:</p>
 <ul>
-<li>il nome dell'account e, se accedi con una password, la sua impronta non reversibile; se accedi con Apple o con Google, l'identificativo che loro ci danno e il nome: nessuna email;</li>
+<li>il nome dell'account e, se accedi con una password, la sua impronta non reversibile; se accedi con Apple o con Google, l'identificativo che loro ci danno e il nome: nessuna email. Con Apple anche un codice che serve solo a dire ad Apple, quando elimini l'account, che qui non usi più «Accedi con Apple»;</li>
 <li>la foto del profilo, se la metti: la vedono i tuoi amici;</li>
 <li>i totali della stagione (giorni, dislivello, chilometri, discese, velocità massima, tempo) e le medaglie: li vedono i tuoi amici;</li>
 <li>chi sono i tuoi amici e da quando, e le persone che hai tolto o bloccato;</li>
@@ -136,7 +136,7 @@ function privacy(lang, who) {
 <h2>What reaches the Ski Apex server, only with an account</h2>
 <p>An account is not required: it is for friends. If you make one, the server keeps:</p>
 <ul>
-<li>the name of the account and, if you sign in with a password, a one-way hash of it; if you sign in with Apple or Google, the identifier they give us and the name: no email;</li>
+<li>the name of the account and, if you sign in with a password, a one-way hash of it; if you sign in with Apple or Google, the identifier they give us and the name: no email. With Apple also a token used only to tell Apple, when you delete your account, that you no longer use Sign in with Apple here;</li>
 <li>your profile picture, if you set one: your friends see it;</li>
 <li>the totals of your season (days, vertical, distance, runs, top speed, time) and your medals: your friends see them;</li>
 <li>who your friends are and since when, and the people you removed or blocked;</li>

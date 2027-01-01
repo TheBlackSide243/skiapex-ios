@@ -412,11 +412,14 @@ enum SocialError: LocalizedError {
     }
 
     /// In with Apple or with Google: the token they gave the iPhone goes to the server, which
-    /// checks it and finds the account, or makes it with the name given the first time.
-    @MainActor func enter(with provider: String, token: String, name: String?) async {
+    /// checks it and finds the account, or makes it with the name given the first time. With
+    /// Apple there is a code too: with it the server can tell Apple, the day the account is
+    /// deleted, that the person no longer uses Sign in with Apple here.
+    @MainActor func enter(with provider: String, token: String, name: String?, code: String? = nil) async {
         await run {
             var body: [String: Any] = ["token": token]
             if let name, !name.isEmpty { body["name"] = name }
+            if let code, !code.isEmpty { body["code"] = code }
             let data = try await self.call("POST", "/v1/sessions/\(provider)", body, signed: false)
             struct Answer: Decodable { let token: String; let account: SocialAccount }
             let answer = try JSONDecoder().decode(Answer.self, from: data)

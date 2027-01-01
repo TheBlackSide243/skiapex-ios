@@ -270,7 +270,8 @@ struct SignInPanel: View {
                 return
             }
             let name = credential.fullName.map { PersonNameComponentsFormatter().string(from: $0) }
-            Task { await social.enter(with: "apple", token: token, name: name) }
+            let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+            Task { await social.enter(with: "apple", token: token, name: name, code: code) }
         case .failure(let error):
             if (error as? ASAuthorizationError)?.code == .canceled { return }
             // A build signed without this permission cannot sign in with Apple.

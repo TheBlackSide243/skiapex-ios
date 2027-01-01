@@ -1185,6 +1185,95 @@ test('who looks at the reports takes away a picture, or an account that does not
   assert.equal((await waiting()).length, 1);
 });
 
+test('deleting an account made with Apple takes back what Apple was told, when the key is set', async () => {
+  const asked = [];
+  let answer = () => new Response(JSON.stringify({ refresh_token: 'r-one' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const env = {
+    APPLE_SIGNIN_KEY: await appleKey(),
+    APPLE_SIGNIN_KEY_ID: 'KEY123',
+    APPLE_TEAM_ID: 'TEAM456',
+    APPLE_SEND: async (url, init) => {
+      asked.push({ url, fields: Object.fromEntries(new URLSearchParams(init.body)), type: init.headers['Content-Type'] });
+      return url.endsWith('/auth/token') ? answer() : new Response('', { status: 200 });
+    },
+  };
+  const { call, object, data } = server(env);
+  const pair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1' };
+  const b64 = bytes => Buffer.from(bytes).toString('base64url');
+  const token = async sub => {
+    const claims = { iss: 'https://appleid.apple.com', aud: 'win.shadowbyte.skiapex', sub, exp: Math.floor(Date.now() / 1000) + 600 };
+    const head = b64(JSON.stringify({ alg: 'RS256', kid: 'k1' })) + '.' + b64(JSON.stringify(claims));
+    return head + '.' + b64(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(head))));
+  };
+  object.jwks.set('apple', { keys: [jwk], at: Date.now() });
+  const part = s => JSON.parse(Buffer.from(s, 'base64url').toString());
+
+  // The code of the sign-in is exchanged, signed as the developer, and what Apple gives is kept.
+  const a = await call('POST', '/v1/sessions/apple', { body: { token: await token('001.a'), name: 'Anna', code: 'code-a' } });
+  assert.equal(a.status, 201);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].url, 'https://appleid.apple.com/auth/token');
+  assert.equal(asked[0].type, 'application/x-www-form-urlencoded');
+  assert.equal(asked[0].fields.client_id, 'win.shadowbyte.skiapex');
+  assert.equal(asked[0].fields.code, 'code-a');
+  assert.equal(asked[0].fields.grant_type, 'authorization_code');
+  const [head, claims, signature] = asked[0].fields.client_secret.split('.');
+  assert.deepEqual(part(head), { alg: 'ES256', kid: 'KEY123' });
+  assert.equal(part(claims).iss, 'TEAM456');
+  assert.equal(part(claims).sub, 'win.shadowbyte.skiapex');
+  assert.equal(part(claims).aud, 'https://appleid.apple.com');
+  assert.ok(part(claims).exp - part(claims).iat <= 600 && signature.length > 40);
+  assert.deepEqual(data.get('apple:' + a.body.account.id), { token: 'r-one', client: 'win.shadowbyte.skiapex' });
+  // It is not something the app, or a friend, is ever told.
+  assert.ok(!JSON.stringify(a.body).includes('r-one'));
+  assert.ok(!JSON.stringify((await call('GET', '/v1/me', { token: a.body.token })).body).includes('r-one'));
+
+  // Deleting the account revokes it at Apple and leaves nothing of it here.
+  assert.equal((await call('DELETE', '/v1/me', { token: a.body.token, body: { confirm: true } })).status, 200);
+  assert.equal(asked.length, 2);
+  assert.equal(asked[1].url, 'https://appleid.apple.com/auth/revoke');
+  assert.equal(asked[1].fields.token, 'r-one');
+  assert.equal(asked[1].fields.token_type_hint, 'refresh_token');
+  assert.equal(asked[1].fields.client_id, 'win.shadowbyte.skiapex');
+  assert.ok(![...data.keys()].some(k => k.startsWith('apple:')));
+
+  // Apple saying no, or not answering, does not keep anyone out; with no token there is nothing to revoke.
+  answer = () => new Response('{"error":"invalid_grant"}', { status: 400 });
+  const b = await call('POST', '/v1/sessions/apple', { body: { token: await token('001.b'), name: 'Bruno', code: 'code-b' } });
+  assert.equal(b.status, 201);
+  answer = () => { throw new Error('no network'); };
+  assert.equal((await call('POST', '/v1/sessions/apple', { body: { token: await token('001.b'), code: 'code-b2' } })).status, 200);
+  assert.ok(![...data.keys()].some(k => k.startsWith('apple:')));
+  const before = asked.length;
+  assert.equal((await call('DELETE', '/v1/me', { token: b.body.token, body: { confirm: true } })).status, 200);
+  assert.equal(asked.length, before);
+
+  // An app of before sends no code: nothing is asked.
+  const c = await call('POST', '/v1/sessions/apple', { body: { token: await token('001.c'), name: 'Carla' } });
+  assert.equal(c.status, 201);
+  assert.equal(asked.length, before);
+});
+
+test('without the key of Sign in with Apple nothing is asked of Apple', async () => {
+  let asked = 0;
+  const { call, object, data } = server({ APPLE_SEND: async () => { asked += 1; return new Response('{}', { status: 200 }); } });
+  const pair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1' };
+  const b64 = bytes => Buffer.from(bytes).toString('base64url');
+  const claims = { iss: 'https://appleid.apple.com', aud: 'win.shadowbyte.skiapex', sub: '001.z', exp: Math.floor(Date.now() / 1000) + 600 };
+  const head = b64(JSON.stringify({ alg: 'RS256', kid: 'k1' })) + '.' + b64(JSON.stringify(claims));
+  const token = head + '.' + b64(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, new TextEncoder().encode(head))));
+  object.jwks.set('apple', { keys: [jwk], at: Date.now() });
+  const z = await call('POST', '/v1/sessions/apple', { body: { token, name: 'Zeno', code: 'code-z' } });
+  assert.equal(z.status, 201);
+  assert.ok(![...data.keys()].some(k => k.startsWith('apple:')));
+  assert.equal((await call('DELETE', '/v1/me', { token: z.body.token, body: { confirm: true } })).status, 200);
+  assert.equal(asked, 0);
+});
+
 test('an account made with Apple that was taken away does not come back by signing in again', async () => {
   const env = {};
   const { call, signUp, object } = server(env);

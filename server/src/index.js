@@ -41,6 +41,7 @@
 // of the place and which of its lifts and pistes are open, from the public sources. And it does
 // the one step of "Connect with Strava" that needs a secret (src/strava.js), keeping nothing.
 
+import { appleGrant, appleRevoke } from './apple.js';
 import { esc, html, page, sitePage } from './pages.js';
 import { sentBytes, sentJSON } from './sent.js';
 import { Snow } from './snow.js';
@@ -367,6 +368,11 @@ export class Accounts {
     const key = `ext:${provider}:${claims.sub}`;
     // An account taken away for what it did does not come back by signing in again.
     if (await this.state.storage.get('banned:' + key)) return json({ error: 'banned' }, 403);
+    // With Apple, the code of this sign-in gives the token that is revoked the day the account
+    // is deleted. Asked for before the account is looked up: it waits on the network, and in
+    // that wait another request may change the account.
+    const client = [].concat(claims.aud).find(a => audiences.includes(a));
+    const grant = provider === 'apple' ? await appleGrant(this.env, client, b?.code) : null;
     const id = await this.state.storage.get(key);
     let user = id ? await this.byID(id) : null;
     let status = 200;
@@ -377,6 +383,7 @@ export class Accounts {
       await this.state.storage.put({ ['user:' + name.toLowerCase()]: user, ['id:' + user.id]: name.toLowerCase(), [key]: user.id });
       status = 201;
     }
+    if (grant) await this.state.storage.put('apple:' + user.id, { token: grant, client });
     return json({ token: await this.issue(user), account: this.view(user) }, status);
   }
 
@@ -738,10 +745,14 @@ export class Accounts {
       if (r.about.id === user.id) reports.push(key);
       else if (r.from?.id === user.id) await this.state.storage.put(key, { ...r, from: null });
     }
-    const own = ['photo:' + user.id, 'pistes:' + user.id, 'medals:' + user.id, 'meet:' + user.id, 'here:' + user.id, ...(user.ext ? [user.ext] : []),
-      ...(user.devices || []).map(t => 'device:' + t)];
+    const apple = await this.state.storage.get('apple:' + user.id);
+    const own = ['photo:' + user.id, 'pistes:' + user.id, 'medals:' + user.id, 'meet:' + user.id, 'here:' + user.id, 'apple:' + user.id,
+      ...(user.ext ? [user.ext] : []), ...(user.devices || []).map(t => 'device:' + t)];
     const keys = [...user.tokens.map(t => 'token:' + t), ...seasons, ...own, ...reports, 'user:' + user.name.toLowerCase(), 'id:' + user.id];
     for (let i = 0; i < keys.length; i += MAX_DELETE) await this.state.storage.delete(keys.slice(i, i + MAX_DELETE));
+    // Last, when nothing of the account is left here: what the person allowed with Sign in
+    // with Apple is taken back there too. If Apple does not answer, the account is gone all the same.
+    if (apple) await appleRevoke(this.env, apple.client, apple.token);
   }
 
   // Blocking and reporting

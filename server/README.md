@@ -220,3 +220,22 @@ npx wrangler secret put APNS_KEY       # the contents of the .p8 file
 npx wrangler secret put APNS_KEY_ID    # the ten characters of the key
 npx wrangler secret put APNS_TEAM_ID   # the ten characters of the team
 ```
+
+## Sign in with Apple, taken back when an account is deleted
+
+Apple asks an app that lets people in with Sign in with Apple to revoke that permission when they
+delete their account. The app sends, with the token of a sign-in, the code Apple gave it; the
+worker exchanges it for a token it keeps (`apple:<id>`, never sent to anyone) and revokes it when
+the account is deleted or taken away.
+
+It needs a key for Sign in with Apple, made on developer.apple.com (Keys, with the app's
+identifier as the primary one), set as secrets of the worker. Without them nothing is asked of
+Apple and deleting an account deletes what the worker has, as before.
+
+```
+npx wrangler secret put APPLE_SIGNIN_KEY      # the contents of the .p8 file
+npx wrangler secret put APPLE_SIGNIN_KEY_ID   # the ten characters of the key
+npx wrangler secret put APPLE_TEAM_ID         # the ten characters of the team (APNS_TEAM_ID is used if this is not set)
+```
+
+An account that signed in before the key was set has no token to revoke until it signs in again.

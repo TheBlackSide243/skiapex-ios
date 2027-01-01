@@ -61,6 +61,11 @@ pubblicato il server di questa versione. Vanno anche impostati, con `wrangler se
 - `MODERATORS`: il nome del tuo account in Ski Apex, per ricevere le segnalazioni e vederle in
   Profilo, Segnalazioni. L'account va creato prima di scrivere il nome qui.
 
+Consigliato: `APPLE_SIGNIN_KEY` e `APPLE_SIGNIN_KEY_ID`, una chiave «Sign in with Apple» da creare
+su developer.apple.com (Keys). Con quella, quando qualcuno elimina un account fatto con «Accedi
+con Apple», il server lo dice anche ad Apple, come chiedono le sue regole; senza, l'account
+viene cancellato lo stesso ma sull'iPhone l'app resta nell'elenco di quelle che usano l'ID Apple.
+
 Dopo l'approvazione: `STORE_URL` con l'indirizzo dell'app sull'App Store, così la pagina di un
 invito porta lì.
 
