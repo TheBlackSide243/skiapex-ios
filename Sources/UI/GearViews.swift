@@ -251,7 +251,7 @@ struct GearEditor: View {
             ScrollView {
                 VStack(spacing: 14) {
                     Panel("Cos'è") {
-                        field("Nome, per esempio Atomic Redster", text: $item.name)
+                        field("Nome, per esempio Slalom 165", text: $item.name)
                         Picker("Attività", selection: $item.sport) {
                             ForEach(Sport.allCases) { Text(LocalizedStringKey($0.label)).tag($0) }
                         }

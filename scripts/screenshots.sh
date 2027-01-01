@@ -92,6 +92,8 @@ if [ -n "${STORE:-}" ]; then
     echo "== ${wfound#*|} ($wudid)"
     xcrun simctl boot "$wudid" 2>/dev/null || true
     xcrun simctl bootstatus "$wudid" -b >/dev/null
+    # The hour of the pictures of a watch, where the simulator lets it be set.
+    xcrun simctl status_bar "$wudid" override --time "10:09" 2>/dev/null || true
     if xcrun simctl install "$wudid" "$WAPP"; then
       for pair in "it it_IT" "en en_GB"; do
         set -- $pair
