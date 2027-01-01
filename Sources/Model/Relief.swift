@@ -237,7 +237,9 @@ final class ReliefOverlay: MKTileOverlay {
         }
         let key = "\(path.z)/\(path.x)/\(path.y)" as NSString
         if let kept = Self.drawn.object(forKey: key) {
-            result(kept as Data, nil)
+            // Handed over a moment later and never from inside this call, like a square that
+            // comes from the internet: the map asks while it is working out what it can draw.
+            DispatchQueue.global(qos: .userInitiated).async { result(kept as Data, nil) }
             return
         }
         guard let url = URL(string: "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/\(path.z)/\(path.x)/\(path.y).png") else {
