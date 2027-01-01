@@ -1225,3 +1225,11 @@
 "L'account viene cancellato dal server con tutto quello che aveva, e non potrà rientrare con lo stesso nome né con lo stesso accesso. Non si può annullare." = "The account is deleted from the server with everything it had, and cannot come back with the same name or the same sign-in. This cannot be undone.";
 "Nuova segnalazione" = "New report";
 "Apri Ski Apex per esaminarla." = "Open Ski Apex to look at it.";
+
+/* Ski pass and costs without the tariffs of Snowit */
+"Tocca un posto e scrivi quanto costa una giornata: vale per tutte le giornate lì." = "Touch a place and write what a day costs: it applies to all the days there.";
+"Per ogni giornata scrivi quanto hai pagato, oppure dai un prezzo al posto in Prezzi dei posti: vale per tutte le giornate lì." = "For each day write what you paid, or give the place a price in Prices of the places: it applies to all the days there.";
+"I prezzi li scrivi tu, posto per posto o giornata per giornata: Ski Apex non ha le tariffe dei comprensori." = "You write the prices, place by place or day by day: Ski Apex does not have the tariffs of the ski areas.";
+"Scrivi quanto costa una giornata in questo posto: vale per tutte le giornate qui." = "Write what a day costs at this place: it applies to all the days here.";
+"Stagionale o giornalieri: quanto ti costa sciare" = "Season pass or day passes: what skiing costs you";
+"In Statistiche dici se hai lo stagionale o i giornalieri, scrivi quanto costa una giornata in ogni posto e vedi quanto ti costa ogni giornata, ogni discesa e ogni mille metri di dislivello." = "In Statistics say whether you have a season pass or day passes, write what a day costs at each place and see what each day, each run and each thousand meters of descent cost you.";

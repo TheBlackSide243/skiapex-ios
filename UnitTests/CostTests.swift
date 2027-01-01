@@ -297,6 +297,53 @@ final class CostTests: XCTestCase {
         XCTAssertNil(read.activationPrice)
     }
 
+    /// A build that does not name SnowitPass (`Snowit.shown`: the one for the App Store): the
+    /// pass is a season pass or day passes, at the prices written by hand.
+    func testWithoutSnowitThePassIsPaidAtThePricesWritten() {
+        XCTAssertTrue(Snowit.isShown(nil))
+        XCTAssertTrue(Snowit.isShown(""))
+        XCTAssertTrue(Snowit.isShown("YES"))
+        XCTAssertFalse(Snowit.isShown("NO"))
+        XCTAssertFalse(Snowit.isShown(" no "))
+        XCTAssertEqual(PassPlan.Kind.offered(snowit: true), PassPlan.Kind.allCases)
+        XCTAssertEqual(PassPlan.Kind.offered(snowit: false), [.off, .season, .daily])
+
+        // What was kept with SnowitPass is read as day passes, with all that was written by hand.
+        let days = (0..<3).map { summary(date(2027, 2, 1 + 2 * $0, 9)) }
+        let kept = PassPlan(kind: .snowit, activation: true, activationPrice: 10, prices: ["Livigno": 70],
+                            paid: [days[0].id.uuidString: 55])
+        XCTAssertEqual(kept.offered(snowit: true), kept)
+        let read = kept.offered(snowit: false)
+        XCTAssertEqual(read.kind, .daily)
+        var back = read
+        back.kind = .snowit
+        XCTAssertEqual(back, kept, "nothing else is touched")
+        XCTAssertEqual(PassPlan(kind: .season, seasonPrice: 800).offered(snowit: false), PassPlan(kind: .season, seasonPrice: 800))
+
+        // Reckoned without tariffs: what was paid for a day, the price written for the place, and
+        // nothing of SnowitPass.
+        var cost = Passes.summary(read, days: days, book: nil)
+        XCTAssertEqual(cost.total, 55 + 2 * 70)
+        XCTAssertEqual(cost.bill.activation, 0)
+        XCTAssertTrue(cost.bill.goals.isEmpty)
+        XCTAssertEqual(cost.bill.unknown, 0)
+        XCTAssertEqual(cost.perDay, 65)
+        XCTAssertEqual(cost.bill.charges[days[1].id], PassCharge(amount: 70, tariff: .yours, zone: nil))
+        // A place with no price written: not known, and not counted.
+        cost = Passes.summary(PassPlan(kind: .daily), days: days, book: nil)
+        XCTAssertEqual(cost.bill.unknown, 3)
+        XCTAssertNil(cost.perDay)
+
+        // The season of the pictures: SnowitPass where it is named, a season pass where it is not.
+        XCTAssertEqual(Passes.demo(snowit: true).kind, .snowit)
+        let demo = Passes.demo(snowit: false)
+        XCTAssertEqual(demo.kind, .season)
+        cost = Passes.summary(demo, days: days, book: nil)
+        XCTAssertEqual(cost.total, 890)
+        XCTAssertEqual(cost.list, 3 * 66, "the days at the price written for the place")
+        XCTAssertNotNil(cost.daysToPayOff)
+    }
+
     func testSumsAreReadAndWritten() {
         XCTAssertEqual(MoneyField.parse("74,50"), 74.5)
         XCTAssertEqual(MoneyField.parse(" 74.5 "), 74.5)

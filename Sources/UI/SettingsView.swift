@@ -641,6 +641,11 @@ private struct HelpPage: View {
 
 /// What came with this version.
 private struct NewsPage: View {
+    /// What is said of the ski pass: with SnowitPass where this build names it (`Snowit.shown`).
+    private static let passText: String = Snowit.shown
+        ? "In Statistiche dici se hai lo stagionale, i giornalieri o SnowitPass e vedi quanto ti costa ogni giornata e ogni discesa. Con SnowitPass l'app stima gli addebiti dalle tariffe di Snowit e segue i traguardi di spesa."
+        : "In Statistiche dici se hai lo stagionale o i giornalieri, scrivi quanto costa una giornata in ogni posto e vedi quanto ti costa ogni giornata, ogni discesa e ogni mille metri di dislivello."
+
     private static let news: [(symbol: String, title: String, text: String)] = [
         ("arrow.left.arrow.right", "Curve e salti", "Mentre scendi l'iPhone conta le curve, quanto pieghi e i salti con il tempo in aria. Li trovi nella discesa, nella giornata e tra i record. Sono stime; si spengono in Impostazioni → Registrazione."),
         ("lock.fill", "La discesa sulla schermata di blocco", "Mentre scendi, la schermata di blocco e la Dynamic Island mostrano la velocità, quanto sei sceso e da quanto dura la discesa; in risalita, i numeri della giornata. Da lì metti anche in pausa e riprendi."),
@@ -660,7 +665,7 @@ private struct NewsPage: View {
         ("film", "Video della giornata", "Dalla pagina di una giornata crei un video con la traccia che si disegna sulla mappa e i numeri che salgono, da mandare o pubblicare."),
         ("stopwatch.fill", "Contro il tuo migliore", "Mentre scendi una pista già fatta, in Registra vedi se sei avanti o indietro rispetto al tuo tempo migliore, e in seggiovia com'è andata."),
         ("target", "Obiettivi della stagione", "In Statistiche scegli un traguardo di giornate, dislivello o chilometri e vedi a che punto sei, con il ritmo che serve per arrivarci."),
-        ("ticket.fill", "Skipass e costi", "In Statistiche dici se hai lo stagionale, i giornalieri o SnowitPass e vedi quanto ti costa ogni giornata e ogni discesa. Con SnowitPass l'app stima gli addebiti dalle tariffe di Snowit e segue i traguardi di spesa."),
+        ("ticket.fill", "Skipass e costi", passText),
         ("bell.badge.fill", "Notifiche degli amici", "L'invito a un punto d'incontro, le risposte e le nuove amicizie arrivano come notifica anche ad app chiusa."),
         ("checkmark.circle.fill", "Ci sono, non vengo", "Un punto d'incontro arriva solo agli amici che quel giorno sciano lì. Rispondono se ci sono o no, e chi l'ha proposto vede chi ha accettato e chi ha rifiutato."),
         ("person.2.fill", "Punto d'incontro", "In Esplora tocca un rifugio, una pista o un impianto e scegli Troviamoci qui: gli amici lo vedono sulla mappa, con il percorso per arrivarci."),

@@ -16,6 +16,9 @@ settings:
     APP_ID: com.local.skiapex
     # The app's OAuth client ID at Google (type iOS), for "Continue with Google"; empty: no button.
     GOOGLE_CLIENT_ID: ""
+    # Whether the app names SnowitPass and reckons with its tariffs (Snowit.shown in
+    # Sources/Model/SkiPass.swift). The build for the App Store says NO: see testflight.yml.
+    SNOWIT_TARIFFS: "YES"
 targets:
   SkiApex:
     type: application
