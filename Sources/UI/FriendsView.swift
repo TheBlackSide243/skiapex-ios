@@ -54,7 +54,7 @@ struct FriendsView: View {
             .navigationTitle("Amici")
             .navigationDestination(for: UUID.self) { DayDetailView(id: $0) }
             .navigationDestination(isPresented: $showingFriend) {
-                if let first = social.friends.first { FriendProfileView(friend: first) }
+                if let first = social.friends.first { FriendProfileView(friend: first, reporting: $reporting, blocking: $blocking) }
             }
             .navigationDestination(isPresented: $showingBlocked) { BlockedView() }
             .navigationDestination(isPresented: $showingReports) { ReportsView() }
@@ -86,7 +86,8 @@ struct FriendsView: View {
                 Text("Scrivi il codice che ti ha mandato il tuo amico.")
             }
             // From the screen and not from the list of friends: blocking the only friend empties
-            // the list, and what hangs from it would close in the middle of its thanks.
+            // the list, and what hangs from it would close in the middle of its thanks. The profile
+            // of a friend asks through here too, for the same reason.
             .friendSafety(reporting: $reporting, blocking: $blocking)
             // For the pictures: `-screen report` opens the report of the first friend.
             .onAppear {
@@ -135,7 +136,8 @@ struct FriendsView: View {
                             ProfileView()
                         } else {
                             FriendProfileView(friend: social.friends.first { $0.id == entry.row.id }
-                                              ?? Friend(id: entry.row.id, name: entry.row.name, photo: entry.row.photo))
+                                              ?? Friend(id: entry.row.id, name: entry.row.name, photo: entry.row.photo),
+                                              reporting: $reporting, blocking: $blocking)
                         }
                     } label: {
                     HStack(spacing: 12) {
@@ -215,7 +217,7 @@ struct FriendsView: View {
             Panel("I tuoi amici") {
                 ForEach(social.friends) { friend in
                     HStack {
-                        NavigationLink { FriendProfileView(friend: friend) } label: {
+                        NavigationLink { FriendProfileView(friend: friend, reporting: $reporting, blocking: $blocking) } label: {
                             HStack {
                                 Avatar(id: friend.id, name: friend.name, photo: friend.photo, size: 36)
                                 VStack(alignment: .leading, spacing: 2) {

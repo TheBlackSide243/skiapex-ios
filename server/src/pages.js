@@ -107,7 +107,7 @@ function privacy(lang, who) {
 <p>Il server gira sulla rete di Cloudflare, che può trattare i dati anche fuori dall'Unione Europea, con le garanzie previste dalla legge (clausole contrattuali standard).</p>
 
 <h2>Per quanto tempo</h2>
-<p>Finché hai l'account. «Elimina l'account», nel tuo Profilo dentro l'app, cancella subito dal server tutto quello che aveva: nome, foto, amici, totali, piste, neve, codici delle notifiche. Di un account escluso perché ha violato le Condizioni d'uso resta solo il segno che serve a non farlo rientrare (il nome o l'identificativo di accesso). Le altre scadenze sono scritte sopra.</p>
+<p>Finché hai l'account. «Elimina l'account», nel tuo Profilo dentro l'app, cancella subito dal server tutto quello che aveva: nome, foto, amici, totali, piste, neve, codici delle notifiche. Fa eccezione una segnalazione su di te non ancora esaminata: resta, con il nome che avevi e l'identificativo di accesso, finché non viene esaminata e al massimo per 30 giorni. Di un account escluso perché ha violato le Condizioni d'uso resta solo il segno che serve a non farlo rientrare (il nome o l'identificativo di accesso). Le altre scadenze sono scritte sopra.</p>
 
 <h2>I tuoi diritti</h2>
 <p>Puoi vedere e correggere i tuoi dati nell'app e cancellarli eliminando l'account. Puoi chiederci copia, rettifica, cancellazione, limitazione od opposizione scrivendo a: ${who.contact}. Se sei nell'Unione Europea puoi anche rivolgerti all'autorità di controllo del tuo paese (in Italia il Garante per la protezione dei dati personali).</p>
@@ -171,7 +171,7 @@ function privacy(lang, who) {
 <p>The server runs on Cloudflare's network, which may process data outside the European Union too, with the safeguards the law provides (standard contractual clauses).</p>
 
 <h2>For how long</h2>
-<p>For as long as you have the account. "Delete account", in your Profile inside the app, deletes from the server at once everything it had: name, picture, friends, totals, pistes, snow, notification tokens. Of an account removed for breaking the Terms of use only the mark that keeps it from coming back is kept (the name or the sign-in identifier). The other time limits are given above.</p>
+<p>For as long as you have the account. "Delete account", in your Profile inside the app, deletes from the server at once everything it had: name, picture, friends, totals, pistes, snow, notification tokens. The one exception is a report about you that has not been looked at yet: it stays, with the name you had and the sign-in identifier, until it has been looked at, and for 30 days at most. Of an account removed for breaking the Terms of use only the mark that keeps it from coming back is kept (the name or the sign-in identifier). The other time limits are given above.</p>
 
 <h2>Your rights</h2>
 <p>You can see and correct your data in the app and delete it by deleting the account. You can ask us for a copy, correction, deletion, restriction or to object by writing to: ${who.contact}. If you are in the European Union you can also turn to the supervisory authority of your country.</p>
@@ -311,7 +311,7 @@ function support(lang, who) {
 <h3>Come sposto le giornate su un altro iPhone</h3>
 <p>In Impostazioni, Copia di sicurezza: con «Copia le giornate su iCloud» oppure con un file da ripristinare sull'altro telefono.</p>
 <h3>Come segnalo o blocco una persona</h3>
-<p>In Amici tocca i tre puntini accanto al suo nome, poi «Segnala» o «Blocca». Chi è bloccato non può più tornare tra i tuoi amici finché non lo sblocchi dal tuo Profilo.</p>
+<p>In Amici tocca i tre puntini accanto al suo nome, poi «Segnala» o «Blocca». Chi è bloccato non può più tornare tra i tuoi amici finché non lo sblocchi dal tuo Profilo. Quando blocchi qualcuno, il link di invito che avevi smette di funzionare per tutti: per invitare ne crei uno nuovo. Se qualcuno che non vuoi continua a rientrare con il tuo link, cambialo: in Amici, «Cambia link».</p>
 <h3>Come elimino l'account</h3>
 <p>In Impostazioni tocca il tuo profilo in alto, poi «Elimina l'account». Il server cancella subito tutto quello che aveva. Le giornate restano sul tuo iPhone.</p>`;
   }
@@ -330,7 +330,7 @@ function support(lang, who) {
 <h3>How do I move my days to another iPhone</h3>
 <p>In Settings, Backup: with "Copy days to iCloud", or with a file to restore on the other phone.</p>
 <h3>How do I report or block a person</h3>
-<p>In Friends tap the three dots next to their name, then "Report" or "Block". A blocked person cannot become your friend again until you unblock them from your Profile.</p>
+<p>In Friends tap the three dots next to their name, then "Report" or "Block". A blocked person cannot become your friend again until you unblock them from your Profile. When you block someone, the invitation link you had stops working for everyone: to invite people you make a new one. If someone you do not want keeps coming back with your link, change it: in Friends, "Change the link".</p>
 <h3>How do I delete my account</h3>
 <p>In Settings tap your profile at the top, then "Delete account". The server deletes at once everything it had. Your days stay on your iPhone.</p>`;
 }

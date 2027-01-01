@@ -9,19 +9,22 @@ const PHRASES = [
   'heilhitler', 'siegheil',
 ];
 
-/// Refused wherever they are, inside a longer word too: nobody's name has them.
+/// Refused wherever they are, inside a longer word too: nobody's name has them. The phrases
+/// above are not here: written as one word with no spaces, as the name of an account is, they
+/// are inside innocent ones ("StudioCanepa", "RadioCanelli").
 const ANYWHERE = [
-  ...PHRASES,
-  'fuck', 'nigger', 'nigga', 'faggot', 'bitch', 'whore', 'asshole', 'cocksuck', 'rapist', 'pedophil', 'paedophil', 'hitler',
-  'fanculo', 'stronz', 'puttan', 'coglion', 'froci', 'minchia', 'mignott', 'sborr', 'ricchion', 'culatton', 'bagascia',
+  'fuck', 'nigger', 'nigga', 'faggot', 'bitch', 'whore', 'asshole', 'cocksuck', 'pedophil', 'paedophil', 'hitler',
+  'fanculo', 'stronz', 'coglion', 'minchia', 'mignott', 'sborr', 'ricchion', 'culatton', 'bagascia',
   'succhiacazz', 'pedofil', 'stuprator',
 ];
 
-/// Refused only as a word of their own: inside a longer one they are surnames and places
-/// (Cazzola, Troiano, Ignazio, Scunthorpe).
+/// Refused only as a word of their own: inside a longer one they are surnames, places and
+/// plain words (Cazzola, Troiano, Ignazio, Scunthorpe, fisioterapista, puttanesca, AfroCity).
+/// "Troia" is not here at all: it is a surname and a town.
 const ALONE = new Set([
-  'cazzo', 'cazzi', 'merda', 'merde', 'troia', 'troie', 'culo', 'zoccola', 'zoccole', 'pompino', 'pompini', 'stupro',
-  'cunt', 'cunts', 'shit', 'slut', 'sluts', 'nazi', 'nazis', 'porn', 'porno', 'kkk',
+  'cazzo', 'cazzi', 'merda', 'merde', 'troie', 'culo', 'zoccola', 'zoccole', 'pompino', 'pompini', 'stupro',
+  'puttana', 'puttane', 'frocio', 'froci', 'frocia',
+  'cunt', 'cunts', 'shit', 'slut', 'sluts', 'nazi', 'nazis', 'porn', 'porno', 'kkk', 'rapist', 'rapists',
 ]);
 
 /// Digits and signs written in place of letters.

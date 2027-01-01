@@ -80,6 +80,8 @@ struct Report: Codable, Identifiable, Hashable {
     /// The name of who sent it; nil when their account is gone.
     var from: String?
     var about: About
+    /// True when it is about the account reading it: who sent it and the note are not told then.
+    var own: Bool? = nil
 
     var id: String { key }
 }
@@ -552,12 +554,15 @@ enum SocialError: LocalizedError {
     // MARK: Blocking and reporting
 
     /// Blocks someone: no longer a friend, and no link of yours makes them one again until you
-    /// unblock them. They are not told. True when done.
+    /// unblock them. They are not told. The invitation link you had stops working for everyone
+    /// (who is blocked may have it, and could use it from another account): the next one is
+    /// made when you ask for it. True when done.
     @MainActor func block(_ friend: Friend) async -> Bool {
         if demo {
             friends.removeAll { $0.id == friend.id }
             rows.removeAll { $0.id == friend.id }
             blocked.append(Blocked(id: friend.id, name: friend.name, at: Date().timeIntervalSince1970 * 1000))
+            inviteCode = nil
             return true
         }
         var done = false
@@ -571,6 +576,8 @@ enum SocialError: LocalizedError {
             self.rows.removeAll { $0.id == friend.id }
             self.live.removeAll { $0.id == friend.id }
             self.meetings.removeAll { $0.id == friend.id }
+            // The link of before is gone with the block.
+            self.inviteCode = nil
             done = true
         }
         return done
@@ -589,12 +596,14 @@ enum SocialError: LocalizedError {
     }
 
     /// Reads the people you blocked. Silent: when it cannot be asked, the list stays as it was.
-    @MainActor func loadBlocked() async {
-        guard signedIn, !demo else { return }
+    /// True when it was read: an empty list that was not read does not mean nobody is blocked.
+    @discardableResult @MainActor func loadBlocked() async -> Bool {
+        guard signedIn, !demo else { return true }
         struct Answer: Decodable { let blocked: [Blocked] }
         guard let data = try? await call("GET", "/v1/blocks"),
-              let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return }
+              let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return false }
         blocked = answer.blocked
+        return true
     }
 
     /// Reports a friend to who looks after Ski Apex: why, and a note. True when sent.

@@ -11,7 +11,7 @@ There is no public feed, no search for people and no chat. Two people become fri
 - Terms: shown before an account is made, in Friends, with links to the Terms of use (https://skiapex.tbsgaming.win/terms) and to the Privacy policy. No tolerance for objectionable content or abusive users.
 - Filter: the server refuses names and meeting point names with offensive words.
 - Report: Friends > the three dots next to a friend > Report. Also from the friend's profile, top right.
-- Block: the same menu > Block. The person is removed at once and cannot become a friend again with any invitation link, until unblocked in Profile > Blocked people.
+- Block: the same menu > Block. The person is removed at once and cannot become a friend again with any invitation link, until unblocked in Profile > Blocked people. The invitation link the user had stops working for everyone, so it cannot be used again from another account.
 - Within 24 hours: each report reaches the developer with a notification and is looked at inside the app (Profile > Reports, a row that only the developer's account sees). From there the content is removed and the account ejected; its name and its sign-in cannot come back.
 - Contact: https://skiapex.tbsgaming.win/support
 

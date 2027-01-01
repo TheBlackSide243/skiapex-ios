@@ -40,6 +40,9 @@ struct ReportSheet: View {
     /// Sent: what is left to say is thanks, and whether the friend was blocked too.
     @State private var sent = false
     @State private var blocked = false
+    /// The friend was to be blocked too, and that did not work: said with the thanks, with a
+    /// way to try again.
+    @State private var blockFailed = false
 
     var body: some View {
         @Bindable var social = social
@@ -94,6 +97,11 @@ struct ReportSheet: View {
                 Text("Blocca anche questa persona").font(.subheadline).foregroundStyle(Theme.text)
             }
             .tint(Theme.accent)
+            if alsoBlock {
+                Text("Se la blocchi, il link di invito che hai adesso smette di funzionare per tutti: per invitare ne crei uno nuovo.")
+                    .prose().font(.caption).foregroundStyle(Theme.sub)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         Button { send() } label: {
             if sending { ProgressView() } else { Label("Invia la segnalazione", systemImage: "paperplane.fill") }
@@ -113,16 +121,32 @@ struct ReportSheet: View {
                 .frame(width: 84, height: 84)
                 .iconBox(Theme.good)
             Text("Segnalazione inviata").font(.display(.headline)).foregroundStyle(Theme.text)
-            Text(LocalizedStringKey(blocked
-                ? "Grazie. La esaminiamo entro 24 ore. Questa persona è stata bloccata: la ritrovi nel tuo Profilo, tra le persone bloccate."
-                : "Grazie. La esaminiamo entro 24 ore."))
+            Text(LocalizedStringKey(thanksText))
                 .prose().font(.subheadline).foregroundStyle(Theme.sub).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            if blockFailed {
+                Button { block() } label: {
+                    if sending { ProgressView() } else { Label("Riprova a bloccare", systemImage: "hand.raised") }
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(sending)
+            }
             Button("OK") { dismiss() }
                 .buttonStyle(PrimaryButtonStyle())
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 24)
+    }
+
+    /// The report went; whether the friend was blocked too is said apart, since one can work
+    /// and the other not.
+    private var thanksText: String {
+        if blocked {
+            return "Grazie. La esaminiamo entro 24 ore. Questa persona è stata bloccata: la ritrovi nel tuo Profilo, tra le persone bloccate. Il link di invito che avevi non funziona più: quando vuoi invitare qualcuno, creane uno nuovo."
+        }
+        return blockFailed
+            ? "Grazie. La esaminiamo entro 24 ore. Non sono riuscito a bloccare questa persona: riprova qui sotto."
+            : "Grazie. La esaminiamo entro 24 ore."
     }
 
     private func send() {
@@ -131,9 +155,21 @@ struct ReportSheet: View {
         Task { @MainActor in
             let words = String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
             let done = await social.report(friend, reason: reason, note: words)
-            if done, alsoBlock { blocked = await social.block(friend) }
+            if done, alsoBlock {
+                blocked = await social.block(friend)
+                blockFailed = !blocked
+            }
             sending = false
             sent = done
+        }
+    }
+
+    private func block() {
+        sending = true
+        Task { @MainActor in
+            blocked = await social.block(friend)
+            blockFailed = !blocked
+            sending = false
         }
     }
 }
@@ -160,7 +196,7 @@ struct FriendSafety: ViewModifier {
                 }
                 Button("Annulla", role: .cancel) {}
             } message: { _ in
-                Text("Non sarete più amici e questa persona non potrà tornare tra i tuoi amici con nessun link, finché non la sblocchi dal tuo Profilo. Non le viene detto.")
+                Text("Non sarete più amici e questa persona non potrà tornare tra i tuoi amici finché non la sblocchi dal tuo Profilo. Il link di invito che hai adesso smette di funzionare per tutti: per invitare ne crei uno nuovo. Non le viene detto.")
             }
     }
 }
@@ -174,6 +210,9 @@ extension View {
 /// The people you blocked, and the way to unblock them.
 struct BlockedView: View {
     @Environment(Social.self) private var social
+    /// Whether the list was read, nil while it is asked for: an empty list that could not be
+    /// read does not say that nobody is blocked.
+    @State private var read: Bool?
 
     var body: some View {
         @Bindable var social = social
@@ -182,7 +221,15 @@ struct BlockedView: View {
                 ErrorBanner(error: $social.error)
                 Panel {
                     if social.blocked.isEmpty {
-                        Text("Non hai bloccato nessuno.").font(.subheadline).foregroundStyle(Theme.sub)
+                        if read == true {
+                            Text("Non hai bloccato nessuno.").font(.subheadline).foregroundStyle(Theme.sub)
+                        } else if read == false {
+                            Text("Non riesco a leggere l'elenco in questo momento.").font(.subheadline).foregroundStyle(Theme.sub)
+                            Button("Riprova") { Task { await load() } }
+                                .buttonStyle(SecondaryButtonStyle())
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity).padding(8)
+                        }
                     }
                     ForEach(social.blocked) { person in
                         HStack(spacing: 12) {
@@ -207,7 +254,11 @@ struct BlockedView: View {
         .navigationTitle("Persone bloccate")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { social.error = nil }
-        .task { await social.loadBlocked() }
+        .task { await load() }
+    }
+
+    private func load() async {
+        read = await social.loadBlocked()
     }
 }
 
@@ -216,6 +267,9 @@ struct BlockedView: View {
 struct ReportsView: View {
     @Environment(Social.self) private var social
     @State private var reports: [Report]?
+    /// They could not be read, and there are none from before to show: "none waiting" is said
+    /// only of a list that was read.
+    @State private var failed = false
     /// The report whose account is about to be taken away, while it is asked once more.
     @State private var removing: Report?
 
@@ -231,6 +285,12 @@ struct ReportsView: View {
                         }
                     }
                     ForEach(reports) { report in card(report) }
+                } else if failed {
+                    Panel {
+                        Text("Non riesco a leggere le segnalazioni in questo momento.").font(.subheadline).foregroundStyle(Theme.sub)
+                        Button("Riprova") { Task { await load() } }
+                            .buttonStyle(SecondaryButtonStyle())
+                    }
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(30)
                 }
@@ -247,8 +307,10 @@ struct ReportsView: View {
                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { report in
             Button("Escludi l'account", role: .destructive) { act(report, "account") }
             Button("Annulla", role: .cancel) {}
-        } message: { _ in
-            Text("L'account viene cancellato dal server con tutto quello che aveva, e non potrà rientrare con lo stesso nome né con lo stesso accesso. Non si può annullare.")
+        } message: { report in
+            Text(LocalizedStringKey(report.about.gone == true
+                ? "Chi aveva questo account l'ha già eliminato. Il nome e l'accesso che usava non potranno più rientrare in Ski Apex; se nel frattempo è rientrato con lo stesso accesso, anche quell'account viene cancellato. Non si può annullare."
+                : "L'account viene cancellato dal server con tutto quello che aveva, e non potrà rientrare con lo stesso nome né con lo stesso accesso. Non si può annullare."))
         }
     }
 
@@ -268,11 +330,23 @@ struct ReportsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !report.label.isEmpty { InfoRow("Punto d'incontro", report.label) }
-            InfoRow("Segnalato da", report.from ?? String(localized: "Account eliminato"))
+            if report.own == true {
+                Text("Riguarda il tuo account: non ti viene mostrato chi l'ha mandata né cosa ha scritto.")
+                    .prose().font(.caption).foregroundStyle(Theme.sub)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                InfoRow("Segnalato da", report.from ?? String(localized: "Account eliminato"))
+            }
             InfoRow("Quando", Date(timeIntervalSince1970: report.at / 1000).formatted(date: .abbreviated, time: .shortened))
             if report.about.gone == true {
-                Text("L'account segnalato non c'è più.").font(.caption).foregroundStyle(Theme.sub)
-            } else {
+                // Deleting the account is not a way out of a report: what can still be done is
+                // to keep its name and its sign-in from coming back.
+                Text("Chi è stato segnalato ha eliminato l'account. Se la segnalazione è fondata puoi ancora impedire che rientri con lo stesso nome o lo stesso accesso.")
+                    .prose().font(.caption).foregroundStyle(Theme.sub)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Impedisci che rientri") { removing = report }
+                    .buttonStyle(SecondaryButtonStyle(color: Theme.bad))
+            } else if report.own != true {
                 Button("Togli foto e punto d'incontro") { act(report, "content") }
                     .buttonStyle(SecondaryButtonStyle())
                 Button("Escludi l'account") { removing = report }
@@ -285,7 +359,12 @@ struct ReportsView: View {
     }
 
     private func load() async {
-        reports = await social.loadReports() ?? reports ?? []
+        if let read = await social.loadReports() {
+            reports = read
+            failed = false
+        } else {
+            failed = reports == nil
+        }
     }
 
     private func act(_ report: Report, _ action: String) {

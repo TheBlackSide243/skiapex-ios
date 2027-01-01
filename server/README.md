@@ -13,7 +13,9 @@ it runs on the free plan).
   distance, time, top speed.
 - The people an account blocked, and the reports waiting to be looked at: who sent each, who it
   is about, why, and a note. Of an account taken away for what it did, its name (or the
-  identifier Apple or Google gave) so that it does not come back.
+  identifier Apple or Google gave) so that it does not come back. A report about an account
+  that deleted itself waits to be looked at, with the name it had and that identifier, for
+  thirty days at most.
 
 It never receives the tracks or the places of the days. A position shared live (off unless turned on in
 the app, sent only while a day is recorded) is held **in memory only**: the last one, never written to
@@ -97,7 +99,7 @@ All under `/v1`, JSON in and out. Signed-in calls carry `Authorization: Bearer <
 | `PUT /v1/places/visits` `{date, lat, lon, snow?, friends?, stats?}` · `DELETE /v1/places/visits` `{date}` | a day told: where (kept to the kilometer), how the snow was, its numbers · taken back |
 | `GET /v1/places?lat=&lon=` | a ski area: the snow of the last five days as people found it, the average day, the friends who have been |
 
-| `GET /v1/blocks` · `PUT /v1/blocks/<id>` · `DELETE /v1/blocks/<id>` | the people you blocked · block (no link of yours, old or new, brings them back; they are not told) · unblock |
+| `GET /v1/blocks` · `PUT /v1/blocks/<id>` · `DELETE /v1/blocks/<id>` | the people you blocked · block (no link of yours brings them back, and the link you had stops working for everyone; they are not told) · unblock |
 | `POST /v1/reports` `{id, reason, note?}` | report a friend, or someone who was one: `reason` is `name`, `photo`, `meeting`, `behaviour` or `other`; ten a day |
 
 `/f/<code>` is the page of an invitation link: it opens the app with `skiapex://friend/<code>`.
@@ -146,8 +148,11 @@ A notification tells the moderators of each new report.
 | `GET /v1/reports/photos/<id>` | the picture, as it is now, of someone reported |
 | `PUT /v1/reports/<key>` `{action}` | `dismiss`: nothing to it · `content`: their picture and place to meet are taken away · `account`: the account is, with everything it had, and does not come back |
 
-To anyone else these three answer "not found". A report goes when it has been looked at, when
-the account it is about is deleted, and the oldest go beyond three hundred.
+To anyone else these three answer "not found". A report goes when it has been looked at. One
+about an account that deleted itself waits all the same, for thirty days at most: `account`
+then keeps its name and its sign-in from coming back, and takes away the account the same
+person made with Apple or Google since. One about the moderator reading does not say who sent
+it. Beyond three hundred waiting, what goes is the oldest of whoever sent the most.
 
 ## Run the tests
 
