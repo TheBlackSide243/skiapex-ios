@@ -722,6 +722,7 @@ private struct PrivacyPage: View {
                 Words("Nomi delle piste e meteo: la zona della giornata, a OpenStreetMap (attraverso il server di Ski Apex, che tiene una copia della mappa e non di chi la chiede) e a Open-Meteo, senza il tuo nome. Si spegne da Integrazioni.")
                 Words("Mappa invernale: i riquadri della zona che guardi, chiesti come quote a un archivio pubblico (AWS Open Data), senza il tuo nome. Si spegne con lo stesso interruttore, e resta la mappa di Apple.")
                 Words("Amici: il nome, la foto se la metti, i totali della stagione e le medaglie che hai vinto. Se accedi con Apple o Google, al server arriva solo un identificativo: niente email.")
+                Words("Blocchi e segnalazioni: il server sa chi hai bloccato, per non farlo rientrare. Una segnalazione arriva a chi gestisce Ski Apex con il tuo nome, la persona segnalata, il motivo e la nota, e resta finché non è stata esaminata.")
                 Words("Battito: resta nella giornata, sul tuo iPhone. Agli amici, al server e nella copia su iCloud non arriva.")
                 Words("Posizione in diretta: solo se la accendi e solo mentre registri. Il server tiene l'ultima, non la salva e la dimentica dopo dieci minuti.")
                 Words("Bluetooth: solo se lo accendi. Passa un codice che cambia ogni giorno, non la posizione.")
@@ -738,6 +739,10 @@ private struct PrivacyPage: View {
             }
             Panel("Mai") {
                 Words("Niente pubblicità, niente tracciamento, niente dati venduti. Eliminando l'account dal Profilo, il server cancella tutto quello che aveva.")
+            }
+            Panel("Per esteso") {
+                Words("L'informativa completa e le condizioni d'uso sono sul sito di Ski Apex.")
+                LegalLinks()
             }
         }
     }

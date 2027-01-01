@@ -11,6 +11,12 @@ struct FriendsView: View {
     @State private var changingLink = false
     /// The friend about to be taken away, while it is asked once more.
     @State private var leaving: Friend?
+    /// The friend being reported, and the one about to be blocked.
+    @State private var reporting: Friend?
+    @State private var blocking: Friend?
+    /// For the pictures: `-screen blocked` and `-screen reports` open those pages.
+    @State private var showingBlocked = Demo.screen == "blocked"
+    @State private var showingReports = Demo.screen == "reports"
     /// For the pictures: `-screen friend` opens the profile of the first friend.
     @State private var showingFriend = Demo.screen == "friend"
     @State private var code = ""
@@ -50,6 +56,8 @@ struct FriendsView: View {
             .navigationDestination(isPresented: $showingFriend) {
                 if let first = social.friends.first { FriendProfileView(friend: first) }
             }
+            .navigationDestination(isPresented: $showingBlocked) { BlockedView() }
+            .navigationDestination(isPresented: $showingReports) { ReportsView() }
             .toolbar {
                 if social.busy {
                     ToolbarItem(placement: .topBarTrailing) { ProgressView() }
@@ -76,6 +84,13 @@ struct FriendsView: View {
                 Button("Annulla", role: .cancel) { code = "" }
             } message: {
                 Text("Scrivi il codice che ti ha mandato il tuo amico.")
+            }
+            // From the screen and not from the list of friends: blocking the only friend empties
+            // the list, and what hangs from it would close in the middle of its thanks.
+            .friendSafety(reporting: $reporting, blocking: $blocking)
+            // For the pictures: `-screen report` opens the report of the first friend.
+            .onAppear {
+                if Demo.screen == "report", reporting == nil { reporting = social.friends.first }
             }
         }
     }
@@ -217,6 +232,12 @@ struct FriendsView: View {
                         }
                         .buttonStyle(PressStyle())
                         Menu {
+                            Button { reporting = friend } label: {
+                                Label("Segnala", systemImage: "exclamationmark.bubble")
+                            }
+                            Button(role: .destructive) { blocking = friend } label: {
+                                Label("Blocca", systemImage: "hand.raised")
+                            }
                             Button(role: .destructive) { leaving = friend } label: {
                                 Label("Togli dagli amici", systemImage: "person.badge.minus")
                             }

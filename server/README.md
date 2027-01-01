@@ -11,6 +11,9 @@ it runs on the free plan).
   tokens of the phones signed in, the list of friends, an invitation code.
 - For each season an account shares: the **totals** only — days on the snow, vertical, runs,
   distance, time, top speed.
+- The people an account blocked, and the reports waiting to be looked at: who sent each, who it
+  is about, why, and a note. Of an account taken away for what it did, its name (or the
+  identifier Apple or Google gave) so that it does not come back.
 
 It never receives the tracks or the places of the days. A position shared live (off unless turned on in
 the app, sent only while a day is recorded) is held **in memory only**: the last one, never written to
@@ -94,7 +97,57 @@ All under `/v1`, JSON in and out. Signed-in calls carry `Authorization: Bearer <
 | `PUT /v1/places/visits` `{date, lat, lon, snow?, friends?, stats?}` · `DELETE /v1/places/visits` `{date}` | a day told: where (kept to the kilometer), how the snow was, its numbers · taken back |
 | `GET /v1/places?lat=&lon=` | a ski area: the snow of the last five days as people found it, the average day, the friends who have been |
 
+| `GET /v1/blocks` · `PUT /v1/blocks/<id>` · `DELETE /v1/blocks/<id>` | the people you blocked · block (no link of yours, old or new, brings them back; they are not told) · unblock |
+| `POST /v1/reports` `{id, reason, note?}` | report a friend, or someone who was one: `reason` is `name`, `photo`, `meeting`, `behaviour` or `other`; ten a day |
+
 `/f/<code>` is the page of an invitation link: it opens the app with `skiapex://friend/<code>`.
+It says the app is on the App Store once the setting `STORE_URL` has its address there.
+
+## The pages of the site
+
+`/privacy`, `/terms` and `/support` (`src/pages.js`): what happens to the data, the terms of use
+and where to ask for help, in Italian and in English (`?lang=it`, `?lang=en`, or the language of
+the browser). The app links to them and so does its page on the App Store. Who to write to is a
+setting, not a line of the source:
+
+```
+npx wrangler secret put CONTACT_EMAIL   # the address shown on the three pages
+npx wrangler secret put OWNER_NAME      # who answers for the data, on the privacy policy
+npx wrangler secret put STORE_URL       # https://apps.apple.com/app/id…, once the app is there
+```
+
+They are not secrets, but set this way they stay out of the repository and are kept from one
+deploy to the next. Without `CONTACT_EMAIL` the pages send to the issues of the repository;
+without `OWNER_NAME` they say "the developer of Ski Apex, named on the page of the app on the
+App Store".
+
+## Reports
+
+What people write for others to read is little: the name of an account, its picture, what a
+place to meet is called. Names and labels with plain insults are refused (`src/words.js`, a
+short list on purpose). Anything else is what the reports are for: in the app, next to each
+friend, **Segnala** and **Blocca**.
+
+The reports are looked at inside the app, by the accounts named in the setting `MODERATORS`
+(names of accounts, with commas):
+
+```
+npx wrangler secret put MODERATORS
+```
+
+Make the account first, then name it: a name in the list that nobody has cannot be taken by
+anyone, so that a moderator's name given up does not hand the reports to whoever takes it next.
+A notification tells the moderators of each new report.
+
+| Call | What it does |
+| --- | --- |
+| `GET /v1/me` | has `moderator: true` for those accounts |
+| `GET /v1/reports` | the reports waiting, the newest first: who sent each, who it is about, why, the note, what their place to meet was called |
+| `GET /v1/reports/photos/<id>` | the picture, as it is now, of someone reported |
+| `PUT /v1/reports/<key>` `{action}` | `dismiss`: nothing to it · `content`: their picture and place to meet are taken away · `account`: the account is, with everything it had, and does not come back |
+
+To anyone else these three answer "not found". A report goes when it has been looked at, when
+the account it is about is deleted, and the oldest go beyond three hundred.
 
 ## Run the tests
 

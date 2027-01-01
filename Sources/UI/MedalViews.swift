@@ -234,6 +234,9 @@ struct MedalsView: View {
 struct FriendProfileView: View {
     let friend: Friend
     @Environment(Social.self) private var social
+    @Environment(\.dismiss) private var dismiss
+    @State private var reporting: Friend?
+    @State private var blocking: Friend?
 
     var body: some View {
         // The friend as the server last said: the medals may have come after this was opened.
@@ -279,5 +282,19 @@ struct FriendProfileView: View {
         .screen()
         .navigationTitle(now.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { reporting = now } label: { Label("Segnala", systemImage: "exclamationmark.bubble") }
+                    Button(role: .destructive) { blocking = now } label: { Label("Blocca", systemImage: "hand.raised") }
+                } label: {
+                    Label("Altro", systemImage: "ellipsis.circle")
+                }
+            }
+        }
+        // Blocked, they are no longer a friend: there is nothing left to show here.
+        .friendSafety(reporting: $reporting, blocking: $blocking) {
+            if !social.friends.contains(where: { $0.id == friend.id }) { dismiss() }
+        }
     }
 }

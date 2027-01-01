@@ -1176,3 +1176,52 @@
 "Eliminare la mappa di %@?" = "Delete the map of %@?";
 "Piste, impianti e rifugi di qui non saranno più sull'iPhone: senza campo non potrai riscaricarli." = "The pistes, lifts and huts of this place will no longer be on the iPhone: without signal you cannot download them again.";
 "Eliminare il viaggio?" = "Delete the trip?";
+
+/* Reporting and blocking */
+"Segnala" = "Report";
+"Blocca" = "Block";
+"Sblocca" = "Unblock";
+"Segnala %@" = "Report %@";
+"Cosa non va?" = "What is wrong?";
+"Nome offensivo" = "Offensive name";
+"Foto offensiva" = "Offensive picture";
+"Punto d'incontro offensivo" = "Offensive meeting point";
+"Molestie o comportamento scorretto" = "Harassment or bad behavior";
+"Altro motivo" = "Something else";
+"Vuoi aggiungere qualcosa? (facoltativo)" = "Anything to add? (optional)";
+"Blocca anche questa persona" = "Block this person too";
+"Invia la segnalazione" = "Send the report";
+"La segnalazione arriva a chi gestisce Ski Apex, che la esamina entro 24 ore: quello che viola le Condizioni d'uso viene tolto e chi l'ha messo viene escluso. Alla persona segnalata non viene detto chi è stato." = "The report goes to the people who run Ski Apex, who look at it within 24 hours: what breaks the Terms of use is removed, and so is whoever posted it. The person you report is not told who it was.";
+"Segnalazione inviata" = "Report sent";
+"Grazie. La esaminiamo entro 24 ore. Questa persona è stata bloccata: la ritrovi nel tuo Profilo, tra le persone bloccate." = "Thank you. We will look at it within 24 hours. This person has been blocked: you will find them in your Profile, under Blocked people.";
+"Grazie. La esaminiamo entro 24 ore." = "Thank you. We will look at it within 24 hours.";
+"Bloccare %@?" = "Block %@?";
+"Non sarete più amici e questa persona non potrà tornare tra i tuoi amici con nessun link, finché non la sblocchi dal tuo Profilo. Non le viene detto." = "You will no longer be friends, and this person cannot become your friend again with any link until you unblock them from your Profile. They are not told.";
+"Non hai bloccato nessuno." = "You have not blocked anyone.";
+"Chi è bloccato non è più tra i tuoi amici e non può tornarci con nessun tuo link. Per bloccare qualcuno, tocca i tre puntini accanto al suo nome in Amici. Dopo averlo sbloccato, per tornare amici serve un nuovo invito." = "A blocked person is no longer among your friends and cannot come back with any of your links. To block someone, tap the three dots next to their name in Friends. After you unblock them, a new invitation is needed to be friends again.";
+"Persone bloccate" = "Blocked people";
+"Hai bloccato questa persona: per tornare amici, sbloccala dal tuo Profilo." = "You blocked this person: to be friends again, unblock them from your Profile.";
+"Questo account è stato escluso da Ski Apex per aver violato le Condizioni d'uso." = "This account was removed from Ski Apex for breaking the Terms of use.";
+"Questo nome non si può usare: scegline un altro." = "This name cannot be used: choose another.";
+"Hai già mandato molte segnalazioni oggi: riprova domani." = "You have already sent many reports today: try again tomorrow.";
+"Hai bloccato troppe persone: sbloccane qualcuna dal tuo Profilo." = "You have blocked too many people: unblock some from your Profile.";
+"Condizioni d'uso" = "Terms of use";
+"Informativa sulla privacy" = "Privacy policy";
+"Creando un account accetti le Condizioni d'uso: niente nomi o foto offensivi, niente molestie. Chi le viola viene escluso da Ski Apex." = "By making an account you accept the Terms of use: no offensive names or pictures, no harassment. Whoever breaks them is removed from Ski Apex.";
+"Blocchi e segnalazioni: il server sa chi hai bloccato, per non farlo rientrare. Una segnalazione arriva a chi gestisce Ski Apex con il tuo nome, la persona segnalata, il motivo e la nota, e resta finché non è stata esaminata." = "Blocks and reports: the server knows who you blocked, to keep them from coming back. A report reaches the people who run Ski Apex with your name, the person reported, the reason and the note, and is kept until it has been looked at.";
+"Per esteso" = "In full";
+"L'informativa completa e le condizioni d'uso sono sul sito di Ski Apex." = "The full privacy policy and the terms of use are on the Ski Apex website.";
+
+/* The reports, for who looks at them */
+"Segnalazioni" = "Reports";
+"Nessuna segnalazione in attesa." = "No reports waiting.";
+"Segnalato da" = "Reported by";
+"Account eliminato" = "Deleted account";
+"L'account segnalato non c'è più." = "The reported account is gone.";
+"Togli foto e punto d'incontro" = "Remove picture and meeting point";
+"Escludi l'account" = "Remove the account";
+"Non è niente" = "Nothing to it";
+"Escludere %@?" = "Remove %@?";
+"L'account viene cancellato dal server con tutto quello che aveva, e non potrà rientrare con lo stesso nome né con lo stesso accesso. Non si può annullare." = "The account is deleted from the server with everything it had, and cannot come back with the same name or the same sign-in. This cannot be undone.";
+"Nuova segnalazione" = "New report";
+"Apri Ski Apex per esaminarla." = "Open Ski Apex to look at it.";

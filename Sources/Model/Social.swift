@@ -36,6 +36,8 @@ struct SocialAccount: Codable, Hashable {
     var photo: Double?
     /// How one signs in: password, apple or google.
     var kind: String?
+    /// True for who looks at the reports (see `Social.loadReports`); nil for everyone else.
+    var moderator: Bool?
 }
 
 struct Friend: Codable, Identifiable, Hashable {
@@ -47,6 +49,39 @@ struct Friend: Codable, Identifiable, Hashable {
     /// The medals of their seasons, as their iPhone last said them. nil from a server that
     /// does not know of medals yet.
     var medals: [Medal]? = nil
+}
+
+/// Someone you blocked: no longer a friend, and not one again until you unblock them.
+struct Blocked: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    /// When, in milliseconds since 1970.
+    var at: Double?
+}
+
+/// A report waiting, as who looks at them sees it.
+struct Report: Codable, Identifiable, Hashable {
+    /// Who it is about: when their picture was set (0 or nil, none), and whether the account is gone.
+    struct About: Codable, Hashable {
+        var id: String
+        var name: String
+        var photo: Double?
+        var gone: Bool?
+    }
+
+    var key: String
+    /// When it was sent, in milliseconds since 1970.
+    var at: Double
+    /// One of `ReportReason`.
+    var reason: String
+    var note: String
+    /// What the place to meet of who was reported was called then; empty when there was none.
+    var label: String
+    /// The name of who sent it; nil when their account is gone.
+    var from: String?
+    var about: About
+
+    var id: String { key }
 }
 
 /// One person in a leaderboard: the totals of a season.
@@ -278,6 +313,11 @@ enum SocialError: LocalizedError {
             case "bad token": return String(localized: "L'accesso non è riuscito. Riprova.")
             case "not set up": return String(localized: "Questo modo di accedere non è ancora attivo.")
             case "photo too big", "bad photo": return String(localized: "Non riesco a usare questa foto: provane un'altra.")
+            case "blocked": return String(localized: "Hai bloccato questa persona: per tornare amici, sbloccala dal tuo Profilo.")
+            case "banned": return String(localized: "Questo account è stato escluso da Ski Apex per aver violato le Condizioni d'uso.")
+            case "bad words": return String(localized: "Questo nome non si può usare: scegline un altro.")
+            case "too many reports": return String(localized: "Hai già mandato molte segnalazioni oggi: riprova domani.")
+            case "too many blocked": return String(localized: "Hai bloccato troppe persone: sbloccane qualcuna dal tuo Profilo.")
             default: return String(localized: "Il server degli amici ha risposto con un errore. Riprova tra poco.")
             }
         }
@@ -295,6 +335,8 @@ enum SocialError: LocalizedError {
     private(set) var live: [LiveFriend] = []
     /// The places to meet set by you and by your friends, not over yet.
     private(set) var meetings: [Meeting] = []
+    /// The people you blocked, as last read (see `loadBlocked`).
+    private(set) var blocked: [Blocked] = []
     private(set) var busy = false
     /// The code of the invitation link, once asked for.
     private(set) var inviteCode: String?
@@ -341,6 +383,7 @@ enum SocialError: LocalizedError {
             ]
             meetings = [Meeting(id: "a", name: "Giulia", photo: nil, mine: false, lat: 45.9345, lon: 7.6262, label: "Baita del Sole",
                                 when: now + 40 * 60_000, until: now + 100 * 60_000, at: now - 5 * 60_000)]
+            blocked = [Blocked(id: "d", name: "Piero", at: since + 250 * 86_400_000)]
             return
         }
         if let data = UserDefaults.standard.data(forKey: Self.accountKey),
@@ -424,6 +467,7 @@ enum SocialError: LocalizedError {
         rows = []
         live = []
         meetings = []
+        blocked = []
         inviteCode = nil
         Keychain.set(nil, for: "token")
         UserDefaults.standard.removeObject(forKey: Self.accountKey)
@@ -502,6 +546,107 @@ enum SocialError: LocalizedError {
         }
     }
 
+    // MARK: Blocking and reporting
+
+    /// Blocks someone: no longer a friend, and no link of yours makes them one again until you
+    /// unblock them. They are not told. True when done.
+    @MainActor func block(_ friend: Friend) async -> Bool {
+        if demo {
+            friends.removeAll { $0.id == friend.id }
+            rows.removeAll { $0.id == friend.id }
+            blocked.append(Blocked(id: friend.id, name: friend.name, at: Date().timeIntervalSince1970 * 1000))
+            return true
+        }
+        var done = false
+        await run {
+            let data = try await self.call("PUT", "/v1/blocks/\(friend.id)")
+            struct Answer: Decodable { let blocked: [Blocked] }
+            self.blocked = try JSONDecoder().decode(Answer.self, from: data).blocked
+            // Gone from the list, the leaderboard, the map and the places to meet.
+            self.friends.removeAll { $0.id == friend.id }
+            self.keepFriends()
+            self.rows.removeAll { $0.id == friend.id }
+            self.live.removeAll { $0.id == friend.id }
+            self.meetings.removeAll { $0.id == friend.id }
+            done = true
+        }
+        return done
+    }
+
+    @MainActor func unblock(_ person: Blocked) async {
+        if demo {
+            blocked.removeAll { $0.id == person.id }
+            return
+        }
+        await run {
+            let data = try await self.call("DELETE", "/v1/blocks/\(person.id)")
+            struct Answer: Decodable { let blocked: [Blocked] }
+            self.blocked = try JSONDecoder().decode(Answer.self, from: data).blocked
+        }
+    }
+
+    /// Reads the people you blocked. Silent: when it cannot be asked, the list stays as it was.
+    @MainActor func loadBlocked() async {
+        guard signedIn, !demo else { return }
+        struct Answer: Decodable { let blocked: [Blocked] }
+        guard let data = try? await call("GET", "/v1/blocks"),
+              let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return }
+        blocked = answer.blocked
+    }
+
+    /// Reports a friend to who looks after Ski Apex: why, and a note. True when sent.
+    @MainActor func report(_ friend: Friend, reason: ReportReason, note: String) async -> Bool {
+        if demo { return true }
+        var done = false
+        await run {
+            _ = try await self.call("POST", "/v1/reports", ["id": friend.id, "reason": reason.rawValue, "note": note])
+            done = true
+        }
+        return done
+    }
+
+    /// The reports waiting, for who looks at them (`SocialAccount.moderator`). nil when they
+    /// could not be read.
+    @MainActor func loadReports() async -> [Report]? {
+        if demo { return Self.demoReports }
+        var out: [Report]?
+        await run {
+            struct Answer: Decodable { let reports: [Report] }
+            let data = try await self.call("GET", "/v1/reports")
+            out = try JSONDecoder().decode(Answer.self, from: data).reports
+        }
+        return out
+    }
+
+    /// What is done of a report: "dismiss" (there was nothing to it), "content" (the picture and
+    /// the place to meet are taken away) or "account" (the account is). The answer has the
+    /// reports still waiting; nil when it could not be done.
+    @MainActor func settle(_ report: Report, action: String) async -> [Report]? {
+        if demo { return Self.demoReports.filter { $0.key != report.key } }
+        var out: [Report]?
+        await run {
+            struct Answer: Decodable { let reports: [Report] }
+            let data = try await self.call("PUT", "/v1/reports/\(report.key)", ["action": action])
+            out = try JSONDecoder().decode(Answer.self, from: data).reports
+        }
+        return out
+    }
+
+    /// The picture of someone reported, as the server has it now.
+    func reportedPhoto(of id: String) async -> UIImage? {
+        guard !demo, let data = try? await call("GET", "/v1/reports/photos/\(id)") else { return nil }
+        return UIImage(data: data)
+    }
+
+    /// For the pictures.
+    private static var demoReports: [Report] {
+        let now = Date().timeIntervalSince1970 * 1000
+        return [Report(key: "1", at: now - 40 * 60_000, reason: "photo", note: "La foto del profilo non va bene.", label: "", from: "Giulia",
+                       about: Report.About(id: "x", name: "Piero", photo: 0, gone: false)),
+                Report(key: "2", at: now - 5 * 3_600_000, reason: "meeting", note: "", label: "Baita del Sole", from: "Luca",
+                       about: Report.About(id: "y", name: "Dario", photo: 0, gone: false))]
+    }
+
     // MARK: Ski areas
 
     /// Tells who skis there about a day: where it was (to the kilometer), how the snow was, its
@@ -571,6 +716,12 @@ enum SocialError: LocalizedError {
             struct Board: Decodable { let rows: [BoardRow] }
             let boardData = try await self.call("GET", "/v1/board?season=\(season.year)")
             self.rows = try JSONDecoder().decode(Board.self, from: boardData).rows
+            // The account as the server has it now: a picture set from another iPhone, and
+            // whether it is one of those that look at the reports.
+            if let token = self.token, let data = try? await self.call("GET", "/v1/me"),
+               let account = try? JSONDecoder().decode(SocialAccount.self, from: data), account != self.account {
+                self.remember(account, token: token)
+            }
         }
         await sharePistes(days)
         await loadLive()
