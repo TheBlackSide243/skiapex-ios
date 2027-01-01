@@ -5,12 +5,13 @@ TASK says what to do:
 
   store-check        reads what App Store Connect has and says what is missing or different from
                      the files. Changes nothing.
-  store-texts        writes the texts, the addresses, the categories and the notes for the review
-                     on the version being prepared (makes it, when there is none).
+  store-texts        writes the texts, the addresses, the categories, the answers for the age
+                     rating and the notes for the review on the version being prepared (makes
+                     it, when there is none).
   store-screenshots  puts the pictures of store/screenshots/<language>/ in place of the ones there.
 
 Nothing is sent to review from here: that is done by hand on App Store Connect, as are the answers
-about privacy, the age rating, the price and the account for the reviewer (see store/README.md).
+about privacy, the price, the countries and the account for the reviewer (see store/README.md).
 
 Nothing personal is printed: of who the review can reach, and of the copyright line, only whether
 they are there. The logs of this repository are public.
@@ -148,6 +149,9 @@ def check(app):
                   + (f"; other than no: {said}" if said else ""))
             if left:
                 print("   not given: " + ", ".join(sorted(left)))
+            proposed = config.get("ageRating") or {}
+            other = sorted(k for k, v in proposed.items() if answers.get(k) != v)
+            print("   as in the files: " + ("all" if not other else "NOT " + ", ".join(other)))
 
     # The versions, and the one that can be written.
     all_versions = versions(app_id)
@@ -197,12 +201,12 @@ def check(app):
             compare("notes", d.get("notes"), text_file("review-notes.txt"))
 
     # Price and countries.
-    schedule = call("GET", f"apps/{app_id}/appPriceSchedule")
-    if schedule[0] >= 300:
+    # An app with no price yet still answers for its schedule: it is its prices that are not there.
+    prices = call("GET", query(f"appPriceSchedules/{app_id}/manualPrices", include="appPricePoint", limit=10))
+    if prices[0] >= 300 or not prices[1].get("data"):
         print("\nPrice: NOT SET")
     else:
-        prices = soft(*call("GET", query(f"appPriceSchedules/{app_id}/manualPrices", include="appPricePoint", limit=10)), "prices")
-        points = [i["attributes"].get("customerPrice") for i in (prices or {}).get("included", []) if i["type"] == "appPricePoints"]
+        points = [i["attributes"].get("customerPrice") for i in prices[1].get("included", []) if i["type"] == "appPricePoints"]
         print(f"\nPrice: set ({', '.join(str(p) for p in points) or 'amount not read'})")
     availability = call("GET", f"apps/{app_id}/appAvailabilityV2")
     if availability[0] >= 300:
@@ -292,6 +296,14 @@ def write_texts(app):
                     "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}}), f"subtitle {locale}")
             if done is not None:
                 print(f"Subtitle and privacy policy address ({locale}): written")
+        # The answers about what the app has in it, from which Apple reckons the age.
+        answers = config.get("ageRating")
+        age = call("GET", f"appInfos/{info['id']}/ageRatingDeclaration") if answers else (404, {})
+        if age[0] < 300 and age[1].get("data"):
+            one = age[1]["data"]["id"]
+            if soft(*call("PATCH", f"ageRatingDeclarations/{one}", {"data": {
+                    "type": "ageRatingDeclarations", "id": one, "attributes": answers}}), "age rating") is not None:
+                print("Age rating answers: written (yes to " + ", ".join(sorted(k for k, v in answers.items() if v is True)) + ")")
         categories = {name: {"data": {"type": "appCategories", "id": config[name]}}
                       for name in ("primaryCategory", "secondaryCategory") if config.get(name)}
         if categories and soft(*call("PATCH", f"appInfos/{info['id']}", {"data": {

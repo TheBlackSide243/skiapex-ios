@@ -12,7 +12,7 @@ i testi si caricano a mano con un comando, e l'invio in revisione si fa da App S
 | `description.*.txt` | Descrizione (4000) |
 | `keywords.*.txt` | Parole chiave (100, separate da virgole) |
 | `review-notes.txt` | Note per chi fa la revisione, in inglese. Senza nomi utente né password |
-| `listing.json` | Versione, categorie e indirizzi di assistenza e informativa |
+| `listing.json` | Versione, categorie, indirizzi di assistenza e informativa, risposte per l'età |
 | `screenshots/it`, `screenshots/en` | Le schermate, nell'ordine dei nomi dei file |
 | `privacy-labels.md` | Le risposte da dare a mano alla scheda privacy |
 
@@ -24,8 +24,8 @@ Dal flusso **App Store Connect setup** di GitHub Actions, scegliendo cosa fare:
 
 - `store-check` legge cosa c'è su App Store Connect e dice cosa manca o è diverso da questi
   file. Non cambia niente.
-- `store-texts` scrive testi, indirizzi, categorie e note per la revisione sulla versione in
-  preparazione (se non c'è, la crea).
+- `store-texts` scrive testi, indirizzi, categorie, risposte per la classificazione per età e
+  note per la revisione sulla versione in preparazione (se non c'è, la crea).
 - `store-screenshots` mette le schermate di `screenshots/` al posto di quelle che ci sono.
 
 Nessuno dei tre manda l'app in revisione.
@@ -33,11 +33,12 @@ Nessuno dei tre manda l'app in revisione.
 ## Cosa si fa a mano su App Store Connect
 
 1. **Privacy dell'app**: le risposte sono in `privacy-labels.md`.
-2. **Classificazione per età**. L'app non ha violenza, giochi d'azzardo, pubblicità, acquisti,
-   chat né navigazione libera sul web. Ha invece: contenuti creati dagli utenti (nome, foto del
-   profilo e nome del punto d'incontro, visti solo dagli amici), posizione condivisa con gli
-   amici, e numeri di attività fisica (calorie, battito). Le domande su queste tre cose
-   vanno risposte con Sì.
+2. **Classificazione per età**: le risposte sono in `listing.json` (`ageRating`) e le scrive
+   `store-texts`; qui vanno solo controllate. L'app non ha violenza, giochi d'azzardo,
+   pubblicità, acquisti, chat né navigazione libera sul web. Ha invece contenuti creati dagli
+   utenti (nome, foto del profilo e nome del punto d'incontro, visti solo dagli amici),
+   posizione condivisa con gli amici e numeri di attività fisica (calorie, battito): a queste
+   tre domande la risposta è Sì.
 3. **Prezzo e disponibilità**: gratis, nei paesi che vuoi.
 4. **Diritti sui contenuti**: l'app mostra contenuti di altri con licenze che lo permettono
    (OpenStreetMap ODbL, Open-Meteo CC BY 4.0, bollettini valanghe europei, Open Data Hub CC0),
