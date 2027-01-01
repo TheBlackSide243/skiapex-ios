@@ -24,6 +24,7 @@ import json
 import os
 import struct
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -43,6 +44,18 @@ SLOTS = {
     (422, 514): "APP_WATCH_ULTRA", (410, 502): "APP_WATCH_ULTRA", (416, 496): "APP_WATCH_SERIES_10",
     (396, 484): "APP_WATCH_SERIES_7", (368, 448): "APP_WATCH_SERIES_4", (312, 390): "APP_WATCH_SERIES_3",
 }
+
+
+def quiet(status, data, what):
+    """Like `soft`, for a call that carries something personal (who the review can reach). Of
+    what went wrong only the code and the field are said: the words of Apple may repeat what
+    was sent, and the logs of this repository are public."""
+    if status >= 300:
+        said = sorted({" ".join(str(part) for part in (e.get("code") or e.get("status") or "?", (e.get("source") or {}).get("pointer")) if part)
+                       for e in data.get("errors", [])})
+        print(f"!! {what}: {status} " + "; ".join(said))
+        return None
+    return data
 
 
 def listing():
@@ -181,11 +194,23 @@ def check(app):
             compare("support address", ta.get("supportUrl"), config["supportUrl"])
             compare("marketing address", ta.get("marketingUrl"), config["marketingUrl"])
             sets = need(*call("GET", query(f"appStoreVersionLocalizations/{there['id']}/appScreenshotSets", limit=50)), "pictures")["data"]
-            counts = []
+            counts, filled, waiting = [], [], []
             for one in sets:
+                kind = one["attributes"]["screenshotDisplayType"]
                 shots = need(*call("GET", query(f"appScreenshotSets/{one['id']}/appScreenshots", limit=50)), "pictures")["data"]
-                counts.append(f"{one['attributes']['screenshotDisplayType']} {len(shots)}")
+                counts.append(f"{kind} {len(shots)}")
+                if shots:
+                    filled.append(kind)
+                taken, other = delivered(shots)
+                if other:
+                    waiting.append(f"{kind}: {len(shots) - taken} not taken in ({', '.join(other)})")
             print("   pictures: " + (", ".join(counts) or "NONE") + f"; in the files {len(pictures(lang))}")
+            for line in waiting:
+                print("   !! " + line)
+            if not any(kind.startswith("APP_IPHONE") for kind in filled):
+                print("   !! no iPhone pictures: the App Store asks for one at least, of an iPhone with Dynamic Island")
+            if not any(kind.startswith("APP_WATCH") for kind in filled):
+                print("   !! no Apple Watch pictures: asked of an app that has one for the Watch")
         for locale in by_locale:
             if locale not in config["locales"]:
                 print(f" {locale}: there, and not in the files")
@@ -316,7 +341,7 @@ def write_texts(app):
     detail = call("GET", f"appStoreVersions/{version_id}/appStoreReviewDetail")
     existing = (detail[1].get("data") or {}) if detail[0] < 300 else {}
     if existing:
-        done = soft(*call("PATCH", f"appStoreReviewDetails/{existing['id']}", {"data": {
+        done = quiet(*call("PATCH", f"appStoreReviewDetails/{existing['id']}", {"data": {
             "type": "appStoreReviewDetails", "id": existing["id"], "attributes": {"notes": notes}}}), "notes for the review")
     else:
         attributes = {"notes": notes}
@@ -325,7 +350,7 @@ def write_texts(app):
             for key in ("contactFirstName", "contactLastName", "contactPhone", "contactEmail"):
                 if beta[1]["data"]["attributes"].get(key):
                     attributes[key] = beta[1]["data"]["attributes"][key]
-        done = soft(*call("POST", "appStoreReviewDetails", {"data": {
+        done = quiet(*call("POST", "appStoreReviewDetails", {"data": {
             "type": "appStoreReviewDetails", "attributes": attributes,
             "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version_id}}}}}), "notes for the review")
     if done is not None:
@@ -366,6 +391,26 @@ def pictures(lang):
     return [os.path.join(folder, name) for name in sorted(os.listdir(folder)) if name.lower().endswith((".png", ".jpg", ".jpeg"))]
 
 
+def delivered(shots):
+    """How many of these pictures Apple has taken in, and the states of the others."""
+    states = [((s["attributes"].get("assetDeliveryState") or {}).get("state") or "UNKNOWN") for s in shots]
+    return states.count("COMPLETE"), sorted({s for s in states if s != "COMPLETE"})
+
+
+def settled(ids, tries=18, pause=10):
+    """Apple looks at each picture after it is sent, and may refuse it then: waits for that, three
+    minutes at most, and says how many it took and the states of the ones it did not."""
+    shots = []
+    for attempt in range(tries):
+        shots = [need(*call("GET", f"appScreenshots/{one}"), "a picture")["data"] for one in ids]
+        taken, other = delivered(shots)
+        if taken == len(ids) or "FAILED" in other:
+            break
+        if attempt < tries - 1:
+            time.sleep(pause)
+    return delivered(shots)
+
+
 def put(operation, data):
     request = urllib.request.Request(operation["url"], method=operation["method"],
                                      data=data[operation["offset"]:operation["offset"] + operation["length"]],
@@ -381,6 +426,7 @@ def write_pictures(app):
         sys.exit("No version is being prepared: run store-texts first.")
     there = {l["attributes"]["locale"]: l for l in need(*call(
         "GET", f"appStoreVersions/{version['id']}/appStoreVersionLocalizations"), "version texts")["data"]}
+    refused = False
     for locale, lang in config["locales"].items():
         if locale not in there:
             print(f"!! {locale}: no texts there yet, run store-texts first")
@@ -408,6 +454,7 @@ def write_pictures(app):
                     "type": "appScreenshotSets", "attributes": {"screenshotDisplayType": slot},
                     "relationships": {"appStoreVersionLocalization": {"data": {
                         "type": "appStoreVersionLocalizations", "id": there[locale]["id"]}}}}}), "make the set")["data"]["id"]
+            sent = []
             for path in paths:
                 with open(path, "rb") as f:
                     data = f.read()
@@ -419,8 +466,14 @@ def write_pictures(app):
                 need(*call("PATCH", f"appScreenshots/{shot['id']}", {"data": {
                     "type": "appScreenshots", "id": shot["id"],
                     "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}}), "finish a picture")
-            print(f"{locale} {slot}: {len(paths)} pictures")
+                sent.append(shot["id"])
+            # Sent is not taken in: Apple looks at each one afterwards.
+            taken, other = settled(sent)
+            print(f"{locale} {slot}: {len(paths)} pictures sent, {taken} taken in" + (f"; the others: {', '.join(other)}" if other else ""))
+            refused = refused or "FAILED" in other
     print("Nothing was sent to review.")
+    if refused:
+        sys.exit("App Store Connect refused some of the pictures: see above, and the page of the version there.")
 
 
 def main():
