@@ -109,6 +109,9 @@ enum Prefs {
     static let sharePistes = "sharePistes"
     /// Keep a copy of the days in iCloud. Off unless set on.
     static let cloud = "cloudCopy"
+    /// The copy in iCloud was read through once, to take out of it the heart rate that the
+    /// versions before 1.0.0 put there.
+    static let cloudHeartOut = "cloudHeartOut"
     /// While a day is recorded, tell the server in which area it is, so that the places to meet
     /// of the friends skiing there arrive. On unless set off.
     static let presence = "presence"

@@ -11,7 +11,7 @@ enum HealthError: LocalizedError {
         case .unavailable:
             String(localized: "Salute non è disponibile su questo dispositivo.")
         case .refused(let why):
-            String(localized: "Non sono riuscito a usare Salute. Con l'app installata da Feather può non essere disponibile: usa la versione di TestFlight. (\(why))")
+            String(localized: "Non sono riuscito a usare Salute. (\(why))")
         }
     }
 }

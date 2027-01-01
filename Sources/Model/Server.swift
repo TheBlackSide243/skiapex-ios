@@ -7,8 +7,17 @@ enum Server {
     static let base: URL = {
         let args = ProcessInfo.processInfo.arguments
         let custom = args.firstIndex(of: "-server").flatMap { $0 + 1 < args.count ? URL(string: args[$0 + 1]) : nil }
-        return custom ?? URL(string: "https://skiapex.tbsgaming.win")!
+        return custom ?? site
     }()
+
+    /// The pages of Ski Apex on the web (help, what happens to the data, the terms of use): always
+    /// the public server, also when the app talks to a test one.
+    static let site = URL(string: "https://skiapex.tbsgaming.win")!
+    static let support = site.appendingPathComponent("support")
+    static let privacy = site.appendingPathComponent("privacy")
+    static let terms = site.appendingPathComponent("terms")
+    /// Ski Apex on the App Store.
+    static let store = URL(string: "https://apps.apple.com/app/id6838224949")!
 
     /// A request to it without an account: a path, what is asked in the address, and JSON to
     /// send when there is some.

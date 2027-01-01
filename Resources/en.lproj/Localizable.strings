@@ -217,12 +217,12 @@
 "Battito medio" = "Average heart rate";
 "Battito max" = "Top heart rate";
 "Salva le giornate in Salute" = "Save days to Health";
-"Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, le discese una per una e le calorie stimate; se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata. Con l'app installata da Feather può non essere disponibile." = "Every finished day is saved to Health as a skiing or snowboarding workout, with its route, its runs one by one and the estimated calories; if you wore an Apple Watch its heart rate is read. You can also do it by hand from the menu of a day. With the app installed from Feather it may not be available.";
+"Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, le discese una per una e le calorie stimate; se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata." = "Every finished day is saved to Health as a skiing or snowboarding workout, with its route, its runs one by one and the estimated calories; if you wore an Apple Watch its heart rate is read. You can also do it by hand from the menu of a day.";
 "Salute non è disponibile su questo dispositivo." = "Health is not available on this device.";
-"Non sono riuscito a usare Salute. Con l'app installata da Feather può non essere disponibile: usa la versione di TestFlight. (%@)" = "Couldn't use Health. With the app installed from Feather it may not be available: use the TestFlight version. (%@)";
+"Non sono riuscito a usare Salute. (%@)" = "Couldn't use Health. (%@)";
 
 "Copia di sicurezza" = "Backup";
-"Tutte le giornate in un file zip, da tenere su iCloud Drive o da portare su un altro iPhone. Ripristinando, le giornate che ci sono già non vengono toccate." = "All your days in one zip file, to keep on iCloud Drive or to move to another iPhone. When restoring, the days already here are left as they are.";
+"Tutte le giornate in un file zip, da conservare dove vuoi o da portare su un altro iPhone. Ripristinando, le giornate che ci sono già non vengono toccate." = "All your days in one zip file, to keep wherever you like or to move to another iPhone. When restoring, the days already here are left as they are.";
 "Prepara la copia" = "Make the backup";
 "Salva o invia la copia" = "Save or send the backup";
 "Ripristina da una copia" = "Restore from a backup";
@@ -425,7 +425,7 @@
 "Continua con Google" = "Continue with Google";
 "Al server arriva solo un identificativo e il nome da mostrare agli amici: niente email." = "The server gets only an identifier and the name to show to friends: no email.";
 "L'accesso non è riuscito. Riprova." = "Signing in did not work. Try again.";
-"Accedi con Apple funziona solo con l'app installata da TestFlight. Qui usa un nome e una password." = "Sign in with Apple works only with the app installed from TestFlight. Here, use a name and a password.";
+"Qui Accedi con Apple non è disponibile: usa un nome e una password." = "Sign in with Apple is not available here: use a name and a password.";
 "Questo modo di accedere non è ancora attivo." = "This way of signing in is not on yet.";
 "Foto, account e uscita" = "Picture, account and sign out";
 "Registrazione" = "Recording";
@@ -435,7 +435,7 @@
 "Ski Apex e i tuoi dati" = "Ski Apex and your data";
 "Riconoscimenti" = "Credits";
 "Consiglia Ski Apex" = "Recommend Ski Apex";
-"Pagina su GitHub" = "Page on GitHub";
+"Assistenza" = "Support";
 "Accedi o crea un account" = "Sign in or make an account";
 "Profilo, foto e account" = "Profile, picture and account";
 "Per le classifiche e gli amici in diretta" = "For the leaderboards and friends live";
@@ -443,7 +443,7 @@
 "Niente pubblicità, niente abbonamenti, niente dati venduti." = "No ads, no subscriptions, no data sold.";
 "Siri e widget" = "Siri and widgets";
 "Sul Watch, Ski Apex registra la giornata da sola con il GPS dell'orologio: l'iPhone può restare in tasca o a casa. Quando finisci, la giornata arriva qui in Giornate appena i due sono vicini." = "On the Watch, Ski Apex records the day by itself with the GPS of the watch: the iPhone can stay in a pocket or at home. When you finish, the day arrives here in Days as soon as the two are near.";
-"Se invece registri con l'iPhone, il Watch ne mostra i numeri e fa da telecomando: pausa, riprendi, fine. L'app per il Watch arriva con la versione TestFlight." = "If you record with the iPhone instead, the Watch shows its numbers and works as a remote: pause, resume, finish. The Watch app comes with the TestFlight build.";
+"Se invece registri con l'iPhone, il Watch ne mostra i numeri e fa da telecomando: pausa, riprendi, fine. Se sul Watch non la trovi, installala dall'app Watch dell'iPhone." = "If you record with the iPhone instead, the Watch shows its numbers and works as a remote: pause, resume, finish. If it is not on your Watch, install it from the Watch app on the iPhone.";
 "\"Inizia la giornata con Ski Apex\", \"Metti in pausa Ski Apex\", \"Finisci la giornata con Ski Apex\": li trovi anche nell'app Comandi Rapidi. I widget \"Registra\" e \"Neve in arrivo\" si aggiungono dalla schermata Home tenendo premuto." = "\"Start the day with Ski Apex\", \"Pause Ski Apex\", \"Finish the day with Ski Apex\": you find them in the Shortcuts app too. The \"Record\" and \"Snow to come\" widgets are added from the Home Screen, touching and holding.";
 "Dove sono le giornate" = "Where the days are";
 "Restano solo su questo iPhone e le trovi anche nell'app File, nella cartella Ski Apex." = "They stay on this iPhone only, and you find them in the Files app too, in the Ski Apex folder.";
@@ -649,9 +649,9 @@
 "Formato" = "Format";
 "iCloud" = "iCloud";
 "Copia le giornate su iCloud" = "Copy the days to iCloud";
-"Accesa, ogni giornata salvata va anche nel tuo iCloud e torna da sola su un altro iPhone con lo stesso account, o su questo se lo cambi. Una giornata eliminata qui viene tolta anche lì." = "On, every day saved goes to your iCloud too and comes back by itself on another iPhone with the same account, or on a new one. A day deleted here is removed there too.";
+"Accesa, ogni giornata salvata va anche nel tuo iCloud e torna da sola su un altro iPhone con lo stesso account, o su questo se lo cambi. Una giornata eliminata qui viene tolta anche lì. Il battito non ci va: resta sull'iPhone." = "On, every day saved goes to your iCloud too and comes back by itself on another iPhone with the same account, or on a new one. A day deleted here is removed there too. The heart rate does not go there: it stays on the iPhone.";
 "Controllo iCloud…" = "Checking iCloud…";
-"Qui iCloud non si può usare: questa versione dell'app non ce l'ha (succede con quella installata con Feather, e finché non è attivato per quella di TestFlight), oppure l'iPhone non è collegato a iCloud. Le giornate restano su questo iPhone." = "iCloud can't be used here: this version of the app does not have it (so it is with the one installed with Feather, and until it is turned on for the TestFlight one), or the iPhone is not signed in to iCloud. The days stay on this iPhone.";
+"Qui iCloud non si può usare: l'iPhone non è collegato a iCloud, o iCloud Drive è spento, oppure questa versione dell'app non ce l'ha. Le giornate restano su questo iPhone." = "iCloud can't be used here: the iPhone is not signed in to iCloud, or iCloud Drive is off, or this version of the app does not have it. The days stay on this iPhone.";
 "Giornate su iCloud" = "Days in iCloud";
 "In arrivo da iCloud" = "On their way from iCloud";
 "Ultimo controllo" = "Last check";
@@ -659,7 +659,7 @@
 "Sono su questo iPhone e le trovi anche nell'app File, nella cartella Ski Apex. Con la copia su iCloud accesa sono anche lì." = "They are on this iPhone and you find them in the Files app too, in the Ski Apex folder. With the copy in iCloud on they are there as well.";
 "Sfida sulle piste: solo se la accendi. Agli amici arrivano i nomi delle piste che hai sciato, dove sono al chilometro, il tuo tempo migliore, la velocità massima e quante volte. Spegnendola il server cancella tutto." = "Challenge on the pistes: only if you turn it on. Your friends get the names of the pistes you skied, where they are to the kilometer, your best time, your top speed and how many times. Turning it off, the server deletes it all.";
 "Punto d'incontro: solo quando lo mandi. Agli amici arriva il posto che hai scelto sulla mappa, non dove sei, e sparisce dopo l'orario o dopo mezza giornata." = "Meeting point: only when you send it. Your friends get the place you chose on the map, not where you are, and it goes after its time or after half a day.";
-"Copia su iCloud: solo se la accendi. Le giornate vanno nel tuo iCloud, quello di Apple: il server di Ski Apex non le vede." = "Copy in iCloud: only if you turn it on. The days go to your iCloud, Apple's: the Ski Apex server does not see them.";
+"Copia su iCloud: solo se la accendi. Le giornate vanno nel tuo iCloud, quello di Apple, senza il battito: il server di Ski Apex non le vede." = "Copy in iCloud: only if you turn it on. The days go to your iCloud, Apple's, without the heart rate: the Ski Apex server does not see them.";
 "Le giornate, con le tracce e i posti, restano sul tuo iPhone, e nel tuo iCloud se accendi la copia. Nessuno le vede se non le condividi tu." = "Your days, with their tracks and places, stay on your iPhone, and in your iCloud if you turn the copy on. Nobody sees them unless you share them.";
 "Per ogni pista quante volte l'hai fatta, il tuo tempo migliore e la velocità massima. In Statistiche, nella pagina di una stazione e di una discesa." = "For each piste how many times you skied it, your best time and your top speed. In Statistics, on the page of a ski area and of a run.";
 "Sfida sulla pista" = "Challenge on a piste";
@@ -776,7 +776,7 @@
 "In Statistiche scegli un traguardo di giornate, dislivello o chilometri e vedi a che punto sei, con il ritmo che serve per arrivarci." = "In Statistics choose a goal of days, vertical or distance and see how far along you are, with the pace it takes to get there.";
 "In Statistiche dici se hai lo stagionale, i giornalieri o SnowitPass e vedi quanto ti costa ogni giornata e ogni discesa. Con SnowitPass l'app stima gli addebiti dalle tariffe di Snowit e segue i traguardi di spesa." = "In Statistics say whether you have a season pass, day passes or SnowitPass and see what each day and each run cost you. With SnowitPass the app estimates the charges from the tariffs of Snowit and follows the spending goals.";
 "Notifiche degli amici" = "Notifications from friends";
-"Con la versione TestFlight l'invito a un punto d'incontro, le risposte e le nuove amicizie arrivano come notifica anche ad app chiusa." = "With the TestFlight version the invitation to a meeting point, the answers and new friends arrive as a notification, also with the app closed.";
+"L'invito a un punto d'incontro, le risposte e le nuove amicizie arrivano come notifica anche ad app chiusa." = "The invitation to a meeting point, the answers and new friends arrive as a notification, also with the app closed.";
 "Prezzo tuo" = "Your price";
 "%@ · prezzo tuo" = "%@ · your price";
 "Tariffe Snowit · %@" = "Snowit tariffs · %@";
@@ -944,7 +944,7 @@
 "La sua stagione" = "Their season";
 "Con gli amici condividi il nome, la foto se la metti, le medaglie e i totali della stagione: giorni, discese, dislivello, chilometri, tempo e velocità massima. La posizione la vedono solo se accendi \"Fatti vedere dagli amici\", e solo mentre registri. Le piste che hai sciato e i tuoi tempi li vedono solo se accendi la sfida; un punto d'incontro solo quando lo mandi tu. Le tracce delle tue giornate restano sul tuo iPhone." = "With friends you share your name, your picture if you set one, your medals and the totals of the season: days, runs, vertical, kilometers, time and top speed. They see where you are only if you turn on \"Let friends see you\", and only while you record. They see the pistes you skied and your times only if you turn the challenge on; a meeting point only when you send it. The tracks of your days stay on your iPhone.";
 "Amici: il nome, la foto se la metti, i totali della stagione e le medaglie che hai vinto. Se accedi con Apple o Google, al server arriva solo un identificativo: niente email." = "Friends: your name, your picture if you set one, the totals of the season and the medals you won. If you sign in with Apple or Google, the server gets only an identifier: no email.";
-"Battito: resta nella giornata, sul tuo iPhone (e nel tuo iCloud se accendi la copia). Agli amici e al server non arriva." = "Heart rate: it stays in the day, on your iPhone (and in your iCloud if you turn the copy on). It does not reach your friends or the server.";
+"Battito: resta nella giornata, sul tuo iPhone. Agli amici, al server e nella copia su iCloud non arriva." = "Heart rate: it stays in the day, on your iPhone. It does not reach your friends, the server or the copy in iCloud.";
 "Lo sforzo sulla mappa" = "The effort on the map";
 "Mentre scii la traccia prende i colori dello sforzo, dal riposo al massimo: dal battito con l'Apple Watch, altrimenti stimato da velocità e curve. Si cambia in Impostazioni → Registrazione." = "While you ski the track takes the colors of the effort, from rest to all out: from your heart rate with the Apple Watch, otherwise estimated from speed and turns. Change it in Settings → Recording.";
 "Dove ti sei impegnato" = "Where you worked hardest";
@@ -970,7 +970,7 @@
 "Sulla mappa la linea della giornata va dal verde acqua del riposo al rosso del massimo, al posto del colore della pista." = "On the map the line of the day goes from the teal of rest to the red of all out, instead of the color of the piste.";
 "Con un Apple Watch al polso lo sforzo è quello vero, dal battito. Senza, viene stimato da velocità e curve." = "With an Apple Watch on your wrist the effort is the real one, from your heart rate. Without, it is estimated from speed and turns.";
 "Ogni giornata finita diventa un allenamento di sci o snowboard, con il percorso." = "Every day that ends becomes a skiing or snowboarding workout, with its route.";
-"Qui Salute non si può usare: succede con l'app installata da Feather. Con quella di TestFlight funziona." = "Health cannot be used here: it happens with the app installed with Feather. With the TestFlight one it works.";
+"Qui Salute non si può usare." = "Health cannot be used here.";
 "Con gli amici" = "With friends";
 "Classifiche, sfide e dove sono gli altri mentre sciate. Serve un account, che crei nella scheda Amici: finché non c'è, non esce niente dall'iPhone." = "Leaderboards, challenges and where the others are while you ski. It takes an account, which you make in the Friends tab: until there is one, nothing leaves the iPhone.";
 "In diretta con gli amici" = "Live with friends";
@@ -982,7 +982,7 @@
 "Ancora due cose" = "Two more things";
 "Poi si scia." = "Then off to ski.";
 "L'app chiede a OpenStreetMap, attraverso il server di Ski Apex, e a Open-Meteo le piste e il meteo della zona di una giornata. Senza account e senza il tuo nome." = "The app asks OpenStreetMap, through the Ski Apex server, and Open-Meteo for the pistes and the weather of the area of a day. With no account and without your name.";
-"Per ritrovarle se cambi iPhone. Dove iCloud è disponibile: con l'app di TestFlight." = "To find them again if you change iPhone. Where iCloud is available: with the TestFlight app.";
+"Per ritrovarle se cambi iPhone." = "To find them again if you change iPhone.";
 "Consenti le notifiche" = "Allow notifications";
 "Per l'amico vicino, gli inviti a un punto d'incontro e le nuove amicizie. Le medaglie e i trofei li trovi in Giornate → Statistiche e nel tuo profilo." = "For a friend nearby, the invitations to a meeting point and new friends. Medals and trophies are in Days → Statistics and on your profile.";
 "Permessa: l'app può registrare." = "Allowed: the app can record.";

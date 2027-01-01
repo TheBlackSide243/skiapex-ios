@@ -3,8 +3,8 @@ import Observation
 
 /// A copy of the days in iCloud, in the app's own folder there: every day saved on this iPhone
 /// goes up, every day saved on another one comes down, and a day deleted on one is deleted on
-/// the others. Only in the builds signed with iCloud (the one from TestFlight); in the others it
-/// says that it cannot, and nothing leaves the iPhone.
+/// the others. Only in the builds signed with iCloud; in the others it says that it cannot,
+/// and nothing leaves the iPhone. The heart rate of a day does not go there (see `HeartOut`).
 @Observable final class CloudCopy {
     static let shared = CloudCopy()
 
@@ -32,6 +32,10 @@ import Observation
         var removedHere = 0
         var waiting = 0
         var inCloud = 0
+        /// Days of iCloud that had their heart rate there, and no longer have it.
+        var cleaned = 0
+        /// Days of iCloud that were to be read for that and are not downloaded yet.
+        var unread = 0
 
         /// The days of this iPhone are not what they were: the list is to be read again.
         var changedHere: Bool { down > 0 || removedHere > 0 }
@@ -65,8 +69,14 @@ import Observation
             return
         }
         let local = library.folder
+        // Once on every iPhone, all that iCloud has is read: the copies made before 1.0.0 have
+        // the heart rate of their days, which is taken out of there.
+        let cleaning = !UserDefaults.standard.bool(forKey: Prefs.cloudHeartOut)
         do {
-            let result = try await Task.detached(priority: .utility) { try CloudCopy.level(local: local, cloud: cloud) }.value
+            let result = try await Task.detached(priority: .utility) {
+                try CloudCopy.level(local: local, cloud: cloud, cleaning: cleaning)
+            }.value
+            if cleaning, result.waiting == 0, result.unread == 0 { UserDefaults.standard.set(true, forKey: Prefs.cloudHeartOut) }
             if result.changedHere { library.reload() }
             outcome = result
             last = Date()
@@ -125,7 +135,12 @@ import Observation
     /// Every day in one folder and not in the other is copied across; of a day in both, the one
     /// changed last wins; a day deleted on purpose goes from both, unless it was saved again
     /// after. `ready` tells whether a file of the second folder can be read now.
-    static func level(local: URL, cloud: URL, ready: (URL) -> Bool = CloudCopy.ready) throws -> Outcome {
+    ///
+    /// The second folder never gets the heart rate of a day: it goes there without, a day that
+    /// comes from there keeps the one the first folder had of it, and what the second folder
+    /// has with a heart rate loses it as soon as it is read. `cleaning` reads for that also the
+    /// days that are the same on both sides, which otherwise are not opened.
+    static func level(local: URL, cloud: URL, cleaning: Bool = false, ready: (URL) -> Bool = CloudCopy.ready) throws -> Outcome {
         let fm = FileManager.default
         try fm.createDirectory(at: cloud, withIntermediateDirectories: true)
         var out = Outcome()
@@ -140,12 +155,34 @@ import Observation
             }
             return found
         }
-        /// One file over another, keeping the date it was changed: the two stay the same.
-        func put(_ source: URL, over target: URL) throws {
-            let data = try Data(contentsOf: source)
+        /// A file written from another keeps the date that one was changed: the two stay the same.
+        func date(of source: URL, on target: URL) {
+            try? fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: modified(source))], ofItemAtPath: target.path)
+        }
+        /// A day of this iPhone into iCloud, without its heart rate. false when it has one that
+        /// cannot be taken out (a file that is no longer a day): that one stays here.
+        func up(_ source: URL, to target: URL) throws -> Bool {
+            guard let data = HeartOut.without(try Data(contentsOf: source)) else { return false }
             try data.write(to: target, options: .atomic)
-            let date = Date(timeIntervalSince1970: modified(source))
-            try? fm.setAttributes([.modificationDate: date], ofItemAtPath: target.path)
+            date(of: source, on: target)
+            return true
+        }
+        /// What iCloud has of a day loses the heart rate, if it has it: a copy made before 1.0.0,
+        /// or by an older version of the app on another iPhone. Its date stays.
+        func clean(_ file: URL, _ data: Data) {
+            guard HeartOut.isIn(data), let bare = HeartOut.without(data), bare != data else { return }
+            let changed = Date(timeIntervalSince1970: modified(file))
+            guard (try? bare.write(to: file, options: .atomic)) != nil else { return }
+            try? fm.setAttributes([.modificationDate: changed], ofItemAtPath: file.path)
+            out.cleaned += 1
+        }
+        /// A day of iCloud onto this iPhone, with the heart rate this iPhone had of it.
+        func down(_ source: URL, to target: URL) throws {
+            let theirs = try Data(contentsOf: source)
+            let mine = try? Data(contentsOf: target)
+            try (mine.map { HeartOut.kept(from: $0, in: theirs) } ?? theirs).write(to: target, options: .atomic)
+            date(of: source, on: target)
+            clean(source, theirs)
         }
 
         // The days of iCloud not downloaded yet: asked for, and counted as on their way.
@@ -199,23 +236,35 @@ import Observation
 
         for (id, mine) in here {
             guard let theirs = there[id] else {
-                try put(mine, over: cloud.appendingPathComponent(mine.lastPathComponent))
-                out.up += 1
+                if try up(mine, to: cloud.appendingPathComponent(mine.lastPathComponent)) { out.up += 1 }
                 continue
             }
             let a = modified(mine), b = modified(theirs)
-            guard abs(a - b) > 2 else { continue }
+            guard abs(a - b) > 2 else {
+                // The same on both sides, and not opened: but for the once that all is read.
+                if cleaning {
+                    if ready(theirs), let data = try? Data(contentsOf: theirs) { clean(theirs, data) } else { out.unread += 1 }
+                }
+                continue
+            }
             guard ready(theirs) else {
                 out.waiting += 1
                 continue
             }
-            // Changed on one side: unless the two are the same anyway.
-            if let x = try? Data(contentsOf: mine), let y = try? Data(contentsOf: theirs), x == y { continue }
+            // Changed on one side: unless the two are the same anyway, but for the heart rate
+            // that stays here.
+            if let x = try? Data(contentsOf: mine), let y = try? Data(contentsOf: theirs) {
+                var same = x == y
+                if !same, let p = HeartOut.without(x), let q = HeartOut.without(y) { same = p == q }
+                if same {
+                    clean(theirs, y)
+                    continue
+                }
+            }
             if a > b {
-                try put(mine, over: theirs)
-                out.up += 1
+                if try up(mine, to: theirs) { out.up += 1 }
             } else {
-                try put(theirs, over: mine)
+                try down(theirs, to: mine)
                 out.down += 1
             }
         }
@@ -224,7 +273,7 @@ import Observation
                 out.waiting += 1
                 continue
             }
-            try put(theirs, over: local.appendingPathComponent(theirs.lastPathComponent))
+            try down(theirs, to: local.appendingPathComponent(theirs.lastPathComponent))
             out.down += 1
         }
 
@@ -239,5 +288,163 @@ import Observation
         write(current(cloud), in: cloud)
         out.inCloud = days(in: cloud).count
         return out
+    }
+}
+
+// MARK: The heart rate stays out of iCloud
+
+/// The heart rate of a day comes from Apple Health, and what comes from there may not be kept in
+/// iCloud (App Store Review Guideline 5.1.3): the beats of the points and the two numbers of the
+/// day. A day goes up without them, and keeps them on the iPhone that has them.
+///
+/// They are cut out of the text of the file, which is otherwise left as it is: the numbers stay
+/// written as they were, and what a later version of the app adds to a day is not lost by an
+/// earlier one.
+enum HeartOut {
+    /// The names it has in a file: `TrackPoint.hr`, `SkiDay.heartAvg` and `SkiDay.heartMax`.
+    static let names: Set<String> = ["hr", "heartAvg", "heartMax"]
+    private static let keys: [[UInt8]] = names.sorted().map { Array("\"\($0)\"".utf8) }
+    private static let space: Set<UInt8> = [0x20, 0x09, 0x0D, 0x0A]
+    private static let number = Set("-+0123456789.eE".utf8)
+    private static let null = Array("null".utf8)
+
+    /// Whether a text may have it: the names are there. A day that has none is not read further.
+    static func isIn(_ data: Data) -> Bool {
+        keys.contains { data.range(of: Data($0)) != nil }
+    }
+
+    /// The text of a day without its heart rate; the same text when it has none. nil when it
+    /// has one that cannot be taken out: a file that is not a day any more.
+    static func without(_ data: Data) -> Data? {
+        guard isIn(data) else { return data }
+        let cut = cutting(data)
+        if let parsed = try? JSONSerialization.jsonObject(with: cut), !holds(parsed) { return cut }
+        // Written in a way the cutter does not read: taken out of what the text says, and the
+        // text written again.
+        guard let parsed = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        let rest = bare(parsed)
+        guard JSONSerialization.isValidJSONObject(rest) else { return nil }
+        return try? JSONSerialization.data(withJSONObject: rest)
+    }
+
+    /// A day as it comes from iCloud, with the heart rate this iPhone has of it put where the
+    /// copy has none: the two numbers of the day and, moment by moment, the beats of its points.
+    static func kept(from mine: Data, in theirs: Data) -> Data {
+        guard isIn(mine),
+              var day = (try? JSONSerialization.jsonObject(with: theirs)) as? [String: Any],
+              let old = (try? JSONSerialization.jsonObject(with: mine)) as? [String: Any] else { return theirs }
+        var changed = false
+        for name in ["heartAvg", "heartMax"] where day[name] == nil {
+            if let value = old[name] as? NSNumber {
+                day[name] = value
+                changed = true
+            }
+        }
+        if var points = day["points"] as? [[String: Any]], let before = old["points"] as? [[String: Any]] {
+            var beats: [Double: NSNumber] = [:]
+            for point in before {
+                if let t = (point["t"] as? NSNumber)?.doubleValue, let hr = point["hr"] as? NSNumber { beats[t] = hr }
+            }
+            var put = false
+            for i in points.indices where points[i]["hr"] == nil {
+                if let t = (points[i]["t"] as? NSNumber)?.doubleValue, let hr = beats[t] {
+                    points[i]["hr"] = hr
+                    put = true
+                }
+            }
+            if put {
+                day["points"] = points
+                changed = true
+            }
+        }
+        guard changed, JSONSerialization.isValidJSONObject(day), let data = try? JSONSerialization.data(withJSONObject: day) else { return theirs }
+        return data
+    }
+
+    /// Whether what a text says has any of the names, at any depth.
+    private static func holds(_ value: Any) -> Bool {
+        if let all = value as? [String: Any] { return all.contains { names.contains($0.key) || holds($0.value) } }
+        if let list = value as? [Any] { return list.contains { holds($0) } }
+        return false
+    }
+
+    /// What a text says without the names, at any depth.
+    private static func bare(_ value: Any) -> Any {
+        if let all = value as? [String: Any] {
+            var out: [String: Any] = [:]
+            for (name, inner) in all where !names.contains(name) { out[name] = bare(inner) }
+            return out
+        }
+        if let list = value as? [Any] { return list.map { bare($0) } }
+        return value
+    }
+
+    /// The end of what begins at the quote at `i`, when it is one of the names with a number or
+    /// null after it: the place after its value. nil when it is not.
+    private static func member(_ b: [UInt8], at i: Int) -> Int? {
+        for key in keys where i + key.count <= b.count && b[i..<(i + key.count)].elementsEqual(key) {
+            var j = i + key.count
+            while j < b.count, space.contains(b[j]) { j += 1 }
+            guard j < b.count, b[j] == 0x3A else { return nil }
+            j += 1
+            while j < b.count, space.contains(b[j]) { j += 1 }
+            if j + null.count <= b.count, b[j..<(j + null.count)].elementsEqual(null) { return j + null.count }
+            var k = j
+            while k < b.count, number.contains(b[k]) { k += 1 }
+            return k > j ? k : nil
+        }
+        return nil
+    }
+
+    /// The text with each of the names cut out where it stands before a number, together with
+    /// the comma that went with it. Nothing else is touched.
+    static func cutting(_ data: Data) -> Data {
+        let b = [UInt8](data)
+        var out: [UInt8] = []
+        out.reserveCapacity(b.count)
+        var i = 0
+        var inString = false
+        while i < b.count {
+            let c = b[i]
+            if inString {
+                out.append(c)
+                // A backslash takes what follows with it: a quote after it does not end the string.
+                if c == 0x5C, i + 1 < b.count {
+                    out.append(b[i + 1])
+                    i += 2
+                    continue
+                }
+                if c == 0x22 { inString = false }
+                i += 1
+                continue
+            }
+            if c == 0x22 {
+                if let end = member(b, at: i) {
+                    var j = out.count - 1
+                    while j >= 0, space.contains(out[j]) { j -= 1 }
+                    if j >= 0, out[j] == 0x2C {
+                        // The comma before it goes with it.
+                        out.removeSubrange(j...)
+                        i = end
+                    } else {
+                        // The first of its object: the comma after it goes.
+                        var k = end
+                        while k < b.count, space.contains(b[k]) { k += 1 }
+                        if k < b.count, b[k] == 0x2C {
+                            k += 1
+                            while k < b.count, space.contains(b[k]) { k += 1 }
+                            i = k
+                        } else {
+                            i = end
+                        }
+                    }
+                    continue
+                }
+                inString = true
+            }
+            out.append(c)
+            i += 1
+        }
+        return Data(out)
     }
 }

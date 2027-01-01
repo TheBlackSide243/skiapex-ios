@@ -251,8 +251,8 @@ struct SignInPanel: View {
             Task { await social.enter(with: "apple", token: token, name: name) }
         case .failure(let error):
             if (error as? ASAuthorizationError)?.code == .canceled { return }
-            // The app installed from outside TestFlight is signed without this permission.
-            social.error = String(localized: "Accedi con Apple funziona solo con l'app installata da TestFlight. Qui usa un nome e una password.")
+            // A build signed without this permission cannot sign in with Apple.
+            social.error = String(localized: "Qui Accedi con Apple non è disponibile: usa un nome e una password.")
         }
     }
 

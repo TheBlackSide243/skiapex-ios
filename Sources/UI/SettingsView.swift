@@ -57,9 +57,9 @@ struct SettingsView: View {
                         MenuRow(page: .credits, symbol: "hammer.fill", color: Color(hex: 0xf97316), title: "Riconoscimenti", last: true)
                     }
                     HStack(spacing: 10) {
-                        ShareLink(item: Self.invite) { tile("Consiglia Ski Apex", symbol: "square.and.arrow.up") }
+                        ShareLink(item: Server.store) { tile("Consiglia Ski Apex", symbol: "square.and.arrow.up") }
                             .buttonStyle(PressStyle())
-                        Link(destination: Self.source) { tile("Pagina su GitHub", symbol: "link") }
+                        Link(destination: Server.support) { tile("Assistenza", symbol: "lifepreserver") }
                             .buttonStyle(PressStyle())
                     }
                 }
@@ -83,9 +83,6 @@ struct SettingsView: View {
             }
         }
     }
-
-    static let invite = URL(string: "https://testflight.apple.com/join/Kszu8FAj")!
-    static let source = URL(string: "https://github.com/TheBlackSide243/skiapex-ios")!
 
     /// Who you are for your friends, or the way to an account.
     private var profileCard: some View {
@@ -430,7 +427,7 @@ private struct IntegrationsPage: View {
                         Text("Salva le giornate in Salute").font(.subheadline).foregroundStyle(Theme.text)
                     }
                     .tint(Theme.accent)
-                    Words("Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, le discese una per una e le calorie stimate; se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata. Con l'app installata da Feather può non essere disponibile.", small: true)
+                    Words("Ogni giornata finita viene salvata in Salute come allenamento di sci o snowboard, con il percorso, le discese una per una e le calorie stimate; se portavi un Apple Watch ne leggo il battito. Puoi farlo anche a mano dal menu di una giornata.", small: true)
                     Toggle(isOn: $heartLive) {
                         Text("Leggi il battito da Salute").font(.subheadline).foregroundStyle(Theme.text)
                     }
@@ -470,7 +467,7 @@ private struct IntegrationsPage: View {
             }
             Panel("Apple Watch") {
                 Words("Sul Watch, Ski Apex registra la giornata da sola con il GPS dell'orologio: l'iPhone può restare in tasca o a casa. Quando finisci, la giornata arriva qui in Giornate appena i due sono vicini.")
-                Words("Se invece registri con l'iPhone, il Watch ne mostra i numeri e fa da telecomando: pausa, riprendi, fine. L'app per il Watch arriva con la versione TestFlight.", small: true)
+                Words("Se invece registri con l'iPhone, il Watch ne mostra i numeri e fa da telecomando: pausa, riprendi, fine. Se sul Watch non la trovi, installala dall'app Watch dell'iPhone.", small: true)
             }
             Panel("Siri e widget") {
                 Words("\"Inizia la giornata con Ski Apex\", \"Metti in pausa Ski Apex\", \"Finisci la giornata con Ski Apex\": li trovi anche nell'app Comandi Rapidi. I widget \"Registra\" e \"Neve in arrivo\" si aggiungono dalla schermata Home tenendo premuto.", small: true)
@@ -512,7 +509,7 @@ private struct BackupPage: View {
         SettingsPageBody(title: "Copia di sicurezza") {
             Panel("Copia di sicurezza") {
                 ErrorBanner(error: $error)
-                Words("Tutte le giornate in un file zip, da tenere su iCloud Drive o da portare su un altro iPhone. Ripristinando, le giornate che ci sono già non vengono toccate.", small: true)
+                Words("Tutte le giornate in un file zip, da conservare dove vuoi o da portare su un altro iPhone. Ripristinando, le giornate che ci sono già non vengono toccate.", small: true)
                 Button {
                     do {
                         backup = try library.exportBackup()
@@ -565,7 +562,7 @@ private struct CloudPanel: View {
             .onChange(of: on) { _, now in
                 if now { Task { await cloud.sync(library) } } else { cloud.stop() }
             }
-            Words("Accesa, ogni giornata salvata va anche nel tuo iCloud e torna da sola su un altro iPhone con lo stesso account, o su questo se lo cambi. Una giornata eliminata qui viene tolta anche lì.", small: true)
+            Words("Accesa, ogni giornata salvata va anche nel tuo iCloud e torna da sola su un altro iPhone con lo stesso account, o su questo se lo cambi. Una giornata eliminata qui viene tolta anche lì. Il battito non ci va: resta sull'iPhone.", small: true)
             if on {
                 switch cloud.state {
                 case .off:
@@ -576,7 +573,7 @@ private struct CloudPanel: View {
                         Text("Controllo iCloud…").font(.subheadline).foregroundStyle(Theme.sub)
                     }
                 case .unavailable:
-                    Words("Qui iCloud non si può usare: questa versione dell'app non ce l'ha (succede con quella installata con Feather, e finché non è attivato per quella di TestFlight), oppure l'iPhone non è collegato a iCloud. Le giornate restano su questo iPhone.", small: true)
+                    Words("Qui iCloud non si può usare: l'iPhone non è collegato a iCloud, o iCloud Drive è spento, oppure questa versione dell'app non ce l'ha. Le giornate restano su questo iPhone.", small: true)
                 case .failed(let why):
                     Text(why).font(.caption).foregroundStyle(Theme.bad)
                 case .done:
@@ -664,7 +661,7 @@ private struct NewsPage: View {
         ("stopwatch.fill", "Contro il tuo migliore", "Mentre scendi una pista già fatta, in Registra vedi se sei avanti o indietro rispetto al tuo tempo migliore, e in seggiovia com'è andata."),
         ("target", "Obiettivi della stagione", "In Statistiche scegli un traguardo di giornate, dislivello o chilometri e vedi a che punto sei, con il ritmo che serve per arrivarci."),
         ("ticket.fill", "Skipass e costi", "In Statistiche dici se hai lo stagionale, i giornalieri o SnowitPass e vedi quanto ti costa ogni giornata e ogni discesa. Con SnowitPass l'app stima gli addebiti dalle tariffe di Snowit e segue i traguardi di spesa."),
-        ("bell.badge.fill", "Notifiche degli amici", "Con la versione TestFlight l'invito a un punto d'incontro, le risposte e le nuove amicizie arrivano come notifica anche ad app chiusa."),
+        ("bell.badge.fill", "Notifiche degli amici", "L'invito a un punto d'incontro, le risposte e le nuove amicizie arrivano come notifica anche ad app chiusa."),
         ("checkmark.circle.fill", "Ci sono, non vengo", "Un punto d'incontro arriva solo agli amici che quel giorno sciano lì. Rispondono se ci sono o no, e chi l'ha proposto vede chi ha accettato e chi ha rifiutato."),
         ("person.2.fill", "Punto d'incontro", "In Esplora tocca un rifugio, una pista o un impianto e scegli Troviamoci qui: gli amici lo vedono sulla mappa, con il percorso per arrivarci."),
         ("photo.fill", "Schede da condividere nuove", "Le discese nel colore della pista, il profilo della giornata e l'icona dell'app, in formato post o storia."),
@@ -725,14 +722,14 @@ private struct PrivacyPage: View {
                 Words("Nomi delle piste e meteo: la zona della giornata, a OpenStreetMap (attraverso il server di Ski Apex, che tiene una copia della mappa e non di chi la chiede) e a Open-Meteo, senza il tuo nome. Si spegne da Integrazioni.")
                 Words("Mappa invernale: i riquadri della zona che guardi, chiesti come quote a un archivio pubblico (AWS Open Data), senza il tuo nome. Si spegne con lo stesso interruttore, e resta la mappa di Apple.")
                 Words("Amici: il nome, la foto se la metti, i totali della stagione e le medaglie che hai vinto. Se accedi con Apple o Google, al server arriva solo un identificativo: niente email.")
-                Words("Battito: resta nella giornata, sul tuo iPhone (e nel tuo iCloud se accendi la copia). Agli amici e al server non arriva.")
+                Words("Battito: resta nella giornata, sul tuo iPhone. Agli amici, al server e nella copia su iCloud non arriva.")
                 Words("Posizione in diretta: solo se la accendi e solo mentre registri. Il server tiene l'ultima, non la salva e la dimentica dopo dieci minuti.")
                 Words("Bluetooth: solo se lo accendi. Passa un codice che cambia ogni giorno, non la posizione.")
                 Words("Com'era la neve: solo se lo dici a fine giornata. Parte la zona della stazione al chilometro, com'era la neve e i numeri della giornata, senza nomi; agli amici il tuo nome solo se lo lasci acceso.")
                 Words("Sfida sulle piste: solo se la accendi. Agli amici arrivano i nomi delle piste che hai sciato, dove sono al chilometro, il tuo tempo migliore, la velocità massima e quante volte. Spegnendola il server cancella tutto.")
                 Words("Punto d'incontro: solo quando lo mandi. Agli amici arriva il posto che hai scelto sulla mappa, non dove sei, e sparisce dopo l'orario o dopo mezza giornata. Se rispondi a quello di un amico, lui vede se ci sei o no; gli altri amici no.")
                 Words("Inviti mentre scii: se hai un account degli amici, mentre registri il server sa in che zona stai sciando, al chilometro, per farti arrivare i punti d'incontro degli amici che sono lì; chi ti invita vede il tuo nome tra gli invitati. Lo dimentica dopo mezza giornata. Si spegne in Amici.")
-                Words("Copia su iCloud: solo se la accendi. Le giornate vanno nel tuo iCloud, quello di Apple: il server di Ski Apex non le vede.")
+                Words("Copia su iCloud: solo se la accendi. Le giornate vanno nel tuo iCloud, quello di Apple, senza il battito: il server di Ski Apex non le vede.")
                 Words("Valanghe e impianti: quando apri la pagina di una stazione, al server di Ski Apex arriva il posto della stazione, non il tuo, per chiedere il bollettino ai servizi valanghe e gli impianti aperti a chi li pubblica. Senza account e senza il tuo nome.")
                 Words("Salute: solo se lo scegli tu. La giornata va in Salute, che è di Apple, come allenamento con il percorso, le discese e le calorie stimate; da Salute Ski Apex legge solo il battito.")
                 if Strava.shared.offered {
