@@ -175,7 +175,8 @@ The second and the third answer "not found" to anyone who is not a moderator.
 The notification goes to the iPhones of every account that did not say no: its title and the
 first two hundred signs of its words, in English to the accounts whose app is in English (the
 app says so with its token, `PUT /v1/me/device` `{token, lang}`) when it was written in English
-too. On the free plan one request may ask fifty things of others, so it goes out twenty-five
+too. Apple keeps it a day for an iPhone that is off (six hours, what the friends do). On the
+free plan one request may ask fifty things of others, so it goes out twenty-five
 iPhones at each waking of the object (its alarm), two seconds apart, and where it got to is
 written down first: if a waking stops in the middle those few miss the notification, and nobody
 gets it twice. Without an account there is no notification: the app shows the announcement

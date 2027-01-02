@@ -80,13 +80,15 @@ struct AnnouncementDraft {
 /// The announcements on this iPhone: the last ones the server gave, kept to be read where there
 /// is no signal, and which of them are new. The app asks when it opens and when it comes back,
 /// without saying who is asking. What is new is shown once, over the screen (`SheetRoot`); all
-/// of them stay in Settings.
+/// of them stay in Settings. New is what was told since the last one seen; to an app that
+/// never asked before, what was told since it was put on this iPhone: so an app updated a week
+/// after an announcement still shows it, and one installed today is not shown what others were
+/// told before.
 @Observable final class Announcements {
     /// The last ones the server gave, the newest first.
     private(set) var all: [Announcement] = []
     /// When the newest one seen was made: what was made after it is new. nil until the server
-    /// answered once. What it has then was said before this app knew of announcements, and is
-    /// not news to who just got it.
+    /// answered once; it starts then from when the app was put on this iPhone (`since`).
     private(set) var seenUntil: Double?
     /// The one whose notification was touched: shown, seen already or not.
     private(set) var wanted: String?
@@ -96,6 +98,8 @@ struct AnnouncementDraft {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let server: URL
     @ObservationIgnored private let demo: Bool
+    /// When the app was put on this iPhone: what was told before is not news here.
+    @ObservationIgnored private let since: Date
     /// When the server was last asked.
     @ObservationIgnored private var asked: Date?
 
@@ -113,10 +117,19 @@ struct AnnouncementDraft {
     /// Whether the app is in English on this iPhone. It is in Italian in every other language.
     static var english: Bool { Bundle.main.preferredLocalizations.first == "en" }
 
-    init(defaults: UserDefaults = .standard, server: URL = Server.base, demo: Bool = false) {
+    /// When the app was put on this iPhone: when the folder of its documents was made, which
+    /// an update leaves as it is. Now, where that cannot be read.
+    static var installed: Date {
+        guard let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
+              let made = (try? FileManager.default.attributesOfItem(atPath: folder.path))?[.creationDate] as? Date else { return Date() }
+        return made
+    }
+
+    init(defaults: UserDefaults = .standard, server: URL = Server.base, demo: Bool = false, since: Date = Announcements.installed) {
         self.defaults = defaults
         self.server = server
         self.demo = demo
+        self.since = since
         if demo {
             all = Self.demoList
             seenUntil = all.first?.at
@@ -172,13 +185,14 @@ struct AnnouncementDraft {
         take(answer.announcements)
     }
 
-    /// What the server gave: kept. The first time, nothing of it is new.
+    /// What the server gave: kept. The first time, new is what was told since the app is on
+    /// this iPhone.
     func take(_ list: [Announcement]) {
         // Only what everyone is told: what who looks after Ski Apex also hears is not kept here.
         all = list.sorted { $0.at > $1.at }.map {
             Announcement(id: $0.id, at: $0.at, title: $0.title, text: $0.text, titleEn: $0.titleEn, textEn: $0.textEn)
         }
-        if seenUntil == nil { see(until: all.first?.at ?? 0) }
+        if seenUntil == nil { see(until: since.timeIntervalSince1970 * 1000) }
         // The one asked for was taken back: there is nothing to show.
         if let wanted, !all.contains(where: { $0.id == wanted }) { self.wanted = nil }
         if let data = try? JSONEncoder().encode(all) { defaults.set(data, forKey: Self.listKey) }

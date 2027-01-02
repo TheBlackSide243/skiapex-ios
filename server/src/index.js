@@ -120,6 +120,11 @@ const ANNOUNCEMENT_TWICE = 10 * 60 * 1000;
 // this pause between one waking and the next.
 const SPREAD_AT_ONCE = 25;
 const SPREAD_PAUSE = 2000;
+// For how many seconds Apple keeps a notification for an iPhone that is off or out of reach.
+// What the friends do is not worth showing half a day late; an announcement is still worth
+// reading the morning after.
+const NOTIFICATION_KEPT = 6 * 3600;
+const ANNOUNCEMENT_KEPT = 24 * 3600;
 // The keys the storage takes away in one go.
 const MAX_DELETE = 100;
 // The pistes of an account, for the challenge among friends; a piste of the same name within
@@ -613,8 +618,9 @@ export class Accounts {
 
   /// Sends a notification to the iPhones of some accounts. `alert` is what Apple shows: its
   /// words are keys the app has in each language, with the names to put in. Gives back the ids
-  /// of the accounts Apple took it for. A token Apple no longer knows is forgotten.
-  async push(people, alert, data = {}) {
+  /// of the accounts Apple took it for. A token Apple no longer knows is forgotten. `kept` is
+  /// for how many seconds Apple holds it for an iPhone it cannot reach now.
+  async push(people, alert, data = {}, kept = NOTIFICATION_KEPT) {
     const reached = new Set();
     if (!this.pushes || !people.some(p => p.devices?.length)) return reached;
     let jwt;
@@ -635,8 +641,7 @@ export class Accounts {
               'apns-topic': APNS_TOPIC,
               'apns-push-type': 'alert',
               'apns-priority': '10',
-              // Not worth showing half a day late.
-              'apns-expiration': String(Math.floor(Date.now() / 1000) + 6 * 3600),
+              'apns-expiration': String(Math.floor(Date.now() / 1000) + kept),
             },
             body: JSON.stringify({ aps: { alert, sound: 'default' }, ...data }),
           });
@@ -1122,7 +1127,7 @@ export class Accounts {
       // Taken back while the ones before were leaving: nothing more goes out.
       if (!(await storage.get(turn.key))) return;
       // No `kind`, which the app of before reads as "about the friends": touched, it just opens.
-      sent += (await this.push([{ id: owner, devices: [token] }], announcementAlert(entry, person.lang === 'en'), { announcement: id })).size;
+      sent += (await this.push([{ id: owner, devices: [token] }], announcementAlert(entry, person.lang === 'en'), { announcement: id }, ANNOUNCEMENT_KEPT)).size;
     }
     // The announcement as it is now: Apple took its time, and it may have been taken back.
     const now = await storage.get(turn.key);

@@ -138,12 +138,17 @@ struct AnnouncementsPage: View {
             social.error = nil
             alerts = wanted
         }
+        // The account was read again, and says otherwise (it was changed on another iPhone).
+        .onChange(of: wanted) { _, now in alerts = now }
         // Read here, they are not put over the screen as well.
         .onChange(of: news.all, initial: true) { _, all in news.seen(all) }
         // Opened by hand: the server is asked now, whatever the app may ask by itself.
         .refreshable { await news.refresh(byHand: true) }
         .task {
             await news.refresh(byHand: true)
+            // The switch says yes where iOS was never asked whether Ski Apex may send
+            // notifications: it is asked now, as on the page of the friends.
+            if social.signedIn, wanted { await Push.register(asking: true) }
             await look()
         }
         .onChange(of: alerts) { _, on in

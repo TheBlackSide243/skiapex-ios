@@ -1549,7 +1549,7 @@ test('who looks at the reports hears of a new one at once, with no names in it',
     APNS_KEY_ID: 'KEY1234567',
     APNS_TEAM_ID: 'TEAM123456',
     APNS_SEND: async (url, init) => {
-      sent.push({ token: url.split('/').pop(), body: JSON.parse(init.body) });
+      sent.push({ token: url.split('/').pop(), body: JSON.parse(init.body), expires: Number(init.headers['apns-expiration']) });
       return new Response('', { status: 200 });
     },
   };
@@ -1568,6 +1568,8 @@ test('who looks at the reports hears of a new one at once, with no names in it',
   assert.deepEqual(sent[0].body.aps.alert, { 'title-loc-key': 'Nuova segnalazione', 'loc-key': 'Apri Ski Apex per esaminarla.' });
   assert.equal(sent[0].body.kind, 'report');
   assert.ok(!/Alex|Alessio/.test(JSON.stringify(sent[0].body)));
+  // Not worth showing half a day late: Apple keeps it six hours, and no longer.
+  assert.ok(Math.abs(sent[0].expires - (Date.now() / 1000 + 6 * 3600)) < 10);
   // Sent again it takes the place of the one before, and nobody is told twice.
   assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: b.id, reason: 'photo' } })).status, 201);
   assert.equal(sent.length, 1);
@@ -1679,7 +1681,7 @@ test('the notification of an announcement goes to every iPhone a few at a time, 
     APNS_TEAM_ID: 'TEAM123456',
     APNS_SEND: async (url, init) => {
       const token = url.split('/').pop();
-      sent.push({ token, body: JSON.parse(init.body) });
+      sent.push({ token, body: JSON.parse(init.body), expires: Number(init.headers['apns-expiration']) });
       return token === gone ? new Response(JSON.stringify({ reason: 'Unregistered' }), { status: 410 }) : new Response('', { status: 200 });
     },
   };
@@ -1738,6 +1740,9 @@ test('the notification of an announcement goes to every iPhone a few at a time, 
   assert.equal([...aps.alert.body].length, 201);
   assert.ok(aps.alert.body.startsWith('Da oggi ci sono gli annunci. ⛷️') && aps.alert.body.endsWith('…'));
   assert.ok(Buffer.byteLength(JSON.stringify(sent[0].body)) < 4096);
+  // Apple keeps it a day for an iPhone that is off: it is still worth reading the morning after.
+  const day = 24 * 3600;
+  assert.ok(sent.every(s => s.expires >= before / 1000 + day - 5 && s.expires <= Date.now() / 1000 + day + 5), 'kept a day');
 
   // How it went, for who wrote it: the iPhone Apple no longer knows is not counted, and is forgotten.
   const after = (await call('GET', '/v1/announcements', { token: m.token })).body.announcements[0];

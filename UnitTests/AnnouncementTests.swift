@@ -124,11 +124,11 @@ final class AnnouncementTests: XCTestCase {
         XCTAssertEqual(Announcements.fresh(all, seenUntil: all[1].at, wanted: "gone", now: now).map(\.id), ["c"])
     }
 
-    /// What the server has the first time was said before this app knew of announcements: kept
-    /// to be read, not shown as new. What comes after is new until it was on the screen, and
-    /// that is remembered the next time the app opens.
+    /// What was told before the app was on this iPhone is kept to be read, not shown as new.
+    /// What comes after is new until it was on the screen, and that is remembered the next
+    /// time the app opens.
     func testTheFirstAnswerIsNotNewsAndWhatComesAfterIsNewOnce() {
-        let news = Announcements(defaults: defaults)
+        let news = Announcements(defaults: defaults, since: Date(timeIntervalSinceNow: -86_400))
         XCTAssertEqual(news.all, [])
         XCTAssertNil(news.seenUntil)
         // As who looks after Ski Apex hears them: what only they are told is not kept here.
@@ -161,11 +161,36 @@ final class AnnouncementTests: XCTestCase {
 
     /// An app that never heard of any announcement shows the first one made.
     func testTheFirstAnnouncementEverIsNew() {
-        let news = Announcements(defaults: defaults)
+        let since = Date(timeIntervalSinceNow: -3 * 86_400)
+        let news = Announcements(defaults: defaults, since: since)
         news.take([])
-        XCTAssertEqual(news.seenUntil, 0)
+        XCTAssertEqual(news.seenUntil, since.timeIntervalSince1970 * 1000)
         news.take([one("a", daysAgo: 0.1)])
         XCTAssertEqual(news.fresh.map(\.id), ["a"])
+    }
+
+    /// An app that was on the iPhone already when something was told to everyone, and learns of
+    /// announcements only now (it was updated later), shows it; what is too old stays in
+    /// Settings. One put on the iPhone today is not shown what others were told before.
+    func testWhatWasToldSinceTheAppIsHereIsNewToAnAppUpdatedLater() throws {
+        let list = [one("c", daysAgo: 1), one("b", daysAgo: 10), one("a", daysAgo: 45)]
+        let updated = Announcements(defaults: defaults, since: Date(timeIntervalSinceNow: -60 * 86_400))
+        updated.take(list)
+        XCTAssertEqual(updated.fresh.map(\.id), ["c", "b"], "told while the app was here, and not long ago")
+        updated.seen(updated.fresh)
+        XCTAssertEqual(updated.fresh, [])
+
+        let name = suite + "-today"
+        let other = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { other.removePersistentDomain(forName: name) }
+        let today = Announcements(defaults: other, since: Date())
+        today.take(list)
+        XCTAssertEqual(today.fresh, [], "told to others, before this app was here")
+        today.take([one("d", daysAgo: -0.001)] + list)
+        XCTAssertEqual(today.fresh.map(\.id), ["d"])
+
+        // When the app was put here is read from the iPhone: the tests did not put it here just now.
+        XCTAssertLessThan(Announcements.installed, Date(timeIntervalSinceNow: -0.05))
     }
 
     /// The app asks the server when it opens, not again a moment later unless something says
@@ -182,7 +207,7 @@ final class AnnouncementTests: XCTestCase {
         }
         let asked = { FakeServer.asked.filter { $0 == "GET /v1/announcements" }.count }
         let old = one("001798761600000-ABC234", daysAgo: 3), older = one("001798761500000-ABC234", daysAgo: 8)
-        let news = Announcements(defaults: defaults, server: place)
+        let news = Announcements(defaults: defaults, server: place, since: Date(timeIntervalSinceNow: -3600))
 
         FakeServer.list = [old, older]
         await news.refresh()
