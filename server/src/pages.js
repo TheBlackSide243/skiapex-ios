@@ -11,7 +11,7 @@ const SOURCE = 'https://github.com/TheBlackSide243/skiapex-ios';
 /// Ski Apex on the App Store: shown on the page of an invitation once STORE_URL is set.
 export const STORE = 'https://apps.apple.com/app/id6838224949';
 /// When the words below were last changed.
-const UPDATED = { it: '1 gennaio 2027', en: '1 January 2027' };
+const UPDATED = { it: '2 gennaio 2027', en: '2 January 2027' };
 
 const NAMES = {
   privacy: { it: 'Informativa sulla privacy', en: 'Privacy policy' },
@@ -81,7 +81,8 @@ function privacy(lang, who) {
 <li>i punti d'incontro che mandi (il posto scelto sulla mappa, non dove sei) e le risposte: cancellati dopo l'orario, al massimo dopo un giorno;</li>
 <li>la sfida sulle piste, solo se la accendi: nomi delle piste sciate, dove sono al chilometro, tempo migliore, velocità massima e numero di discese. Spegnendola vengono cancellati;</li>
 <li>«Com'era la neve», solo se lo dici a fine giornata: la zona della stazione al chilometro, com'era la neve e i numeri della giornata. Gli altri vedono dati senza nomi; i tuoi amici vedono che ci sei stato solo se lo lasci acceso. Restano per circa 400 giorni;</li>
-<li>il codice che Apple dà al tuo iPhone per le notifiche, per avvisarti degli inviti degli amici;</li>
+<li>il codice che Apple dà al tuo iPhone per le notifiche, per avvisarti degli inviti degli amici e degli annunci di Ski Apex;</li>
+<li>per gli annunci: in che lingua usi l'app (italiano o inglese), per mandarti la notifica in quella, e la tua scelta di non riceverne, se la fai;</li>
 <li>le segnalazioni: chi ha segnalato, chi è stato segnalato, il motivo e la nota, finché non sono state esaminate.</li>
 </ul>
 
@@ -93,12 +94,13 @@ function privacy(lang, who) {
 <li>mappa invernale: i riquadri della zona che guardi, chiesti a un archivio pubblico di quote (AWS Open Data);</li>
 <li>ricerca delle stazioni: il testo che scrivi va a Photon di komoot;</li>
 <li>bollettino valanghe e impianti aperti: il posto della stazione che apri, non il tuo, va al server di Ski Apex, che lo chiede ai servizi valanghe europei e a Open Data Hub;</li>
+<li>annunci: quando si apre, l'app chiede al server di Ski Apex gli ultimi annunci, uguali per tutti, senza dire chi sei;</li>
 <li>la mappa di base è Mappe di Apple.</li>
 </ul>
-<p>Come ogni servizio su internet, questi server e il nostro vedono l'indirizzo IP da cui arriva la richiesta. Il server di Ski Apex gira su Cloudflare, che tiene per un tempo limitato registri tecnici (orario, indirizzo chiesto, esito) per far funzionare e proteggere il servizio. Le richieste per i nomi delle piste, il meteo e la mappa invernale si spengono da Impostazioni, Integrazioni.</p>
+<p>Come ogni servizio su internet, questi server e il nostro vedono l'indirizzo IP da cui arriva la richiesta. Il server di Ski Apex gira su Cloudflare, che tiene per un tempo limitato registri tecnici (orario, indirizzo chiesto, esito) per far funzionare e proteggere il servizio. Le richieste per i nomi delle piste, il meteo, la mappa invernale e, senza account, gli annunci si spengono da Impostazioni, Integrazioni.</p>
 
 <h2>A cosa servono e su che base</h2>
-<p>Usiamo questi dati solo per far funzionare quello che hai chiesto (account, amici, classifiche, inviti, notifiche) e per tenere il servizio sicuro (limiti ai tentativi di accesso, segnalazioni). La base è il servizio che chiedi creando un account e, per quello che accendi tu (posizione in diretta, sfida, neve), il tuo consenso, che ritiri spegnendolo. Non facciamo profilazione, pubblicità o analisi del comportamento.</p>
+<p>Usiamo questi dati solo per far funzionare quello che hai chiesto (account, amici, classifiche, inviti, notifiche, annunci sul servizio) e per tenere il servizio sicuro (limiti ai tentativi di accesso, segnalazioni). La base è il servizio che chiedi creando un account e, per quello che accendi tu (posizione in diretta, sfida, neve), il tuo consenso, che ritiri spegnendolo. Non facciamo profilazione, pubblicità o analisi del comportamento: gli annunci parlano del servizio, e le loro notifiche si spengono da Impostazioni, Annunci.</p>
 
 <h2>Con chi sono condivisi</h2>
 <p>Con nessuno per scopi suoi. Li trattano per nostro conto Cloudflare, dove gira il server, e Apple, che consegna le notifiche. I tuoi amici vedono quello che è scritto sopra. Potremmo doverli dare a un'autorità se la legge lo impone.</p>
@@ -145,7 +147,8 @@ function privacy(lang, who) {
 <li>the meeting points you send (the place you chose on the map, not where you are) and the answers: deleted after their time, a day at most;</li>
 <li>the challenge on the pistes, only if you turn it on: the names of the pistes you skied, where they are to the kilometer, your best time, top speed and number of runs. Turning it off deletes them;</li>
 <li>"How the snow was", only if you say so at the end of a day: the area of the resort to the kilometer, how the snow was and the numbers of the day. Others see data without names; your friends see you were there only if you leave that on. Kept for about 400 days;</li>
-<li>the token Apple gives your iPhone for notifications, to tell you about your friends' invitations;</li>
+<li>the token Apple gives your iPhone for notifications, to tell you about your friends' invitations and about the announcements of Ski Apex;</li>
+<li>for the announcements: the language you use the app in (Italian or English), to send you the notification in it, and your choice not to get them, if you make it;</li>
 <li>reports: who reported, who was reported, the reason and the note, until they have been looked at.</li>
 </ul>
 
@@ -157,12 +160,13 @@ function privacy(lang, who) {
 <li>winter map: the tiles of the area you look at, asked of a public elevation archive (AWS Open Data);</li>
 <li>resort search: the text you type goes to Photon by komoot;</li>
 <li>avalanche bulletin and open lifts: the place of the resort you open, not yours, goes to the Ski Apex server, which asks the European avalanche warning services and Open Data Hub;</li>
+<li>announcements: when it opens, the app asks the Ski Apex server for the latest announcements, the same for everyone, without saying who you are;</li>
 <li>the base map is Apple Maps.</li>
 </ul>
-<p>Like any service on the internet, these servers and ours see the IP address a request comes from. The Ski Apex server runs on Cloudflare, which keeps technical logs (time, address asked, outcome) for a limited time to run and protect the service. The requests for piste names, weather and the winter map can be turned off in Settings, Integrations.</p>
+<p>Like any service on the internet, these servers and ours see the IP address a request comes from. The Ski Apex server runs on Cloudflare, which keeps technical logs (time, address asked, outcome) for a limited time to run and protect the service. The requests for piste names, weather, the winter map and, without an account, the announcements can be turned off in Settings, Integrations.</p>
 
 <h2>What it is for, and on what basis</h2>
-<p>We use this data only to make what you asked for work (account, friends, leaderboards, invitations, notifications) and to keep the service safe (limits on sign-in attempts, reports). The basis is the service you ask for by making an account and, for what you turn on yourself (live position, challenge, snow), your consent, which you withdraw by turning it off. We do no profiling, no advertising and no behavioral analytics.</p>
+<p>We use this data only to make what you asked for work (account, friends, leaderboards, invitations, notifications, announcements about the service) and to keep the service safe (limits on sign-in attempts, reports). The basis is the service you ask for by making an account and, for what you turn on yourself (live position, challenge, snow), your consent, which you withdraw by turning it off. We do no profiling, no advertising and no behavioral analytics: the announcements are about the service, and their notifications can be turned off in Settings, Announcements.</p>
 
 <h2>Who it is shared with</h2>
 <p>Nobody, for purposes of their own. It is processed on our behalf by Cloudflare, where the server runs, and by Apple, which delivers the notifications. Your friends see what is described above. We may have to give it to an authority if the law requires it.</p>
@@ -312,6 +316,8 @@ function support(lang, who) {
 <p>In Impostazioni, Copia di sicurezza: con «Copia le giornate su iCloud» oppure con un file da ripristinare sull'altro telefono.</p>
 <h3>Come segnalo o blocco una persona</h3>
 <p>In Amici tocca i tre puntini accanto al suo nome, poi «Segnala» o «Blocca». Chi è bloccato non può più tornare tra i tuoi amici finché non lo sblocchi dal tuo Profilo. Quando blocchi qualcuno, il link di invito che avevi smette di funzionare per tutti: per invitare ne crei uno nuovo. Se qualcuno che non vuoi continua a rientrare con il tuo link, cambialo: in Amici, «Cambia link».</p>
+<h3>Cosa sono gli annunci e come spengo le loro notifiche</h3>
+<p>Quando c'è qualcosa da dire a tutti (una novità, un avviso, un problema al server) chi gestisce Ski Apex lo scrive in un annuncio: lo vedi all'apertura dell'app e lo ritrovi in Impostazioni, Annunci. Con un account arriva anche come notifica: per non riceverla, in Impostazioni, Annunci spegni «Avvisami con una notifica».</p>
 <h3>Come elimino l'account</h3>
 <p>In Impostazioni tocca il tuo profilo in alto, poi «Elimina l'account». Il server cancella subito tutto quello che aveva. Le giornate restano sul tuo iPhone.</p>`;
   }
@@ -331,6 +337,8 @@ function support(lang, who) {
 <p>In Settings, Backup: with "Copy days to iCloud", or with a file to restore on the other phone.</p>
 <h3>How do I report or block a person</h3>
 <p>In Friends tap the three dots next to their name, then "Report" or "Block". A blocked person cannot become your friend again until you unblock them from your Profile. When you block someone, the invitation link you had stops working for everyone: to invite people you make a new one. If someone you do not want keeps coming back with your link, change it: in Friends, "Change the link".</p>
+<h3>What are the announcements, and how do I turn their notifications off</h3>
+<p>When there is something to tell everyone (something new, a notice, a problem with the server) the people who run Ski Apex write an announcement: you see it when you open the app and you find it again in Settings, Announcements. With an account it also comes as a notification: to stop getting it, in Settings, Announcements turn off "Tell me with a notification".</p>
 <h3>How do I delete my account</h3>
 <p>In Settings tap your profile at the top, then "Delete account". The server deletes at once everything it had. Your days stay on your iPhone.</p>`;
 }

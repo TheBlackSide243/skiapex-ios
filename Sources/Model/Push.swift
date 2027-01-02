@@ -3,7 +3,8 @@ import UIKit
 import UserNotifications
 
 /// Notifications sent by the server of the friends through Apple, which arrive with the app
-/// closed too: a friend asks to meet, a friend answered your place, an invitation was accepted.
+/// closed too: a friend asks to meet, a friend answered your place, an invitation was accepted,
+/// who looks after Ski Apex told everyone something.
 /// Only the build from TestFlight is signed to receive them; in the others Apple gives no token
 /// and the app goes on saying these things by itself, when it is open or recording.
 enum Push {

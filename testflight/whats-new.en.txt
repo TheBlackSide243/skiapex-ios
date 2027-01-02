@@ -1,11 +1,12 @@
-Ski Apex 1.0.0
+Ski Apex 1.1.0
+- Announcements: when there is something to tell everyone (something new, a notice, a problem with the server) the people who run Ski Apex write an announcement. It shows when the app opens, once, and stays in Settings, Announcements. With an account it also comes as a notification, in Italian or in English as the app is; turn it off in Settings, Announcements.
+To test: Settings, Announcements; when an announcement arrives, the notification and the panel when the app opens.
 - Report and block: from the three dots next to a friend, or from their profile, you can report them to the people who run Ski Apex or block them. A blocked person is no longer among your friends and cannot come back with any link, until you unblock them in Profile, Blocked people.
 - Terms of use and privacy policy in full: from your Profile, from Settings, Privacy, and before you make an account.
 - Offensive names and meeting point names are refused.
 - Heart rate is no longer in the copy of your days in iCloud: it stays on the iPhone only, and what was already uploaded is removed.
 - Ski pass and costs: in this version the pass is a season pass or day passes, at the prices you write for each place. SnowitPass and its tariffs are not there: if you had chosen it, you find your days as day passes, with the prices written by hand.
 - Help opens the help page of Ski Apex.
-To test: Friends, the three dots next to a friend, Report and then Block; Profile, Blocked people, Unblock.
 - Turns and jumps: while you go down the iPhone counts your turns, how far you lean and your jumps with their time in the air. You find them in the run, in the day and among the records. They are estimates from the motion sensors; turn them off in Settings, Recording. Not for the days recorded by the Watch.
 - Lock Screen and Dynamic Island: while you go down you see your speed, how far down you are and how long the run has lasted; on the lifts the numbers of the day. Pause and resume from there.
 - Gear: your skis and boards with the days, distance and vertical done on each, and a reminder for wax and edges. In Stats, and from the menu of a day.
@@ -17,5 +18,3 @@ To test: Friends, the three dots next to a friend, Report and then Block; Profil
 - The map downloads by itself: when you start a day the app reads where you are and keeps the pistes, lifts and huts of that place on the iPhone, for when there is no signal too. Turn it off in Settings, Downloaded maps.
 - Pistes found by themselves: the names and colors of the pistes arrive as soon as you end the day or open the app again, without opening the day and waiting. When a server is slow the app asks another one at once; the day shows that it is looking, and Look again when it finds none.
 - Fixed: on short screens the buttons on the right covered the + of Days; a temperature could read -0; the map behind stayed off to one side after opening or closing the iPhone.
-- An invitation link that does not expire: it stays good until you change it, so you can put it in a story or a message without it going dead after a week. To close it: Friends, Change the link.
-- Fixed: the invitation link did not add the friend, and the code had to be typed by hand. Now opening the link and pressing Open in Ski Apex is enough, even when you make the account afterwards.

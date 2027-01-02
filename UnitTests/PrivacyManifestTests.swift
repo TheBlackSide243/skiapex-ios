@@ -61,8 +61,9 @@ final class PrivacyManifestTests: XCTestCase {
         check(plist, "app")
         let types = Set(collected(plist).compactMap { $0["NSPrivacyCollectedDataType"] as? String })
         XCTAssertEqual(types.count, collected(plist).count, "a kind of data is said twice")
-        // With an account the server knows who you are, where you ski and your totals: said.
-        for needed in ["UserID", "Name", "PhotosorVideos", "PreciseLocation", "CoarseLocation", "Fitness", "OtherUserContent", "DeviceID"] {
+        // With an account the server knows who you are, where you ski and your totals, and for
+        // the announcements the language of the app and whether their notifications are wanted: said.
+        for needed in ["UserID", "Name", "PhotosorVideos", "PreciseLocation", "CoarseLocation", "Fitness", "OtherUserContent", "DeviceID", "OtherDataTypes"] {
             XCTAssertTrue(types.contains("NSPrivacyCollectedDataType" + needed), needed)
         }
         // The heart rate never leaves the iPhone, and no email is asked: it must stay so, or be said.

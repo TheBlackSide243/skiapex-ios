@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// The pages the settings open.
 enum SettingsPage: String, Hashable {
-    case profile, look, recording, integrations, maps, backup, help, news, privacy, credits
+    case profile, look, recording, integrations, maps, backup, help, announcements, news, privacy, credits
 }
 
 /// Settings: your profile at the top, then a short list of pages, each with its own things, and
@@ -22,6 +22,8 @@ struct SettingsView: View {
         case "gps": [.recording]
         case "integrations": [.integrations]
         case "news": [.news]
+        case "announcements": [.announcements]
+        case "announce": [.profile]
         case "privacy": [.privacy]
         case "credits": [.credits]
         default: []
@@ -52,6 +54,7 @@ struct SettingsView: View {
                     }
                     about
                     MenuGroup {
+                        MenuRow(page: .announcements, symbol: "megaphone.fill", color: Color(hex: 0xec4899), title: "Annunci")
                         MenuRow(page: .news, symbol: "sparkles", color: Color(hex: 0xeab308), title: "Novità")
                         MenuRow(page: .privacy, symbol: "lock.shield.fill", color: Color(hex: 0x0ea5e9), title: "Ski Apex e i tuoi dati")
                         MenuRow(page: .credits, symbol: "hammer.fill", color: Color(hex: 0xf97316), title: "Riconoscimenti", last: true)
@@ -76,6 +79,7 @@ struct SettingsView: View {
                 case .maps: MapsPage()
                 case .backup: BackupPage()
                 case .help: HelpPage()
+                case .announcements: AnnouncementsPage()
                 case .news: NewsPage()
                 case .privacy: PrivacyPage()
                 case .credits: CreditsPage()
@@ -647,6 +651,7 @@ private struct NewsPage: View {
         : "In Statistiche dici se hai lo stagionale o i giornalieri, scrivi quanto costa una giornata in ogni posto e vedi quanto ti costa ogni giornata, ogni discesa e ogni mille metri di dislivello."
 
     private static let news: [(symbol: String, title: String, text: String)] = [
+        ("megaphone.fill", "Annunci", "Quando c'è qualcosa da dire a tutti (una novità, un avviso, un problema al server) lo trovi all'apertura dell'app e in Impostazioni → Annunci. Con un account arriva anche come notifica, che puoi spegnere lì."),
         ("hand.raised.fill", "Segnala e blocca", "Dai tre puntini accanto a un amico, o dal suo profilo, puoi segnalarlo a chi gestisce Ski Apex o bloccarlo. Chi è bloccato non rientra con nessun link: lo ritrovi nel tuo Profilo, tra le persone bloccate."),
         ("doc.text", "Condizioni e informativa", "Le condizioni d'uso e l'informativa sulla privacy per esteso: dal Profilo e da Impostazioni → Privacy."),
         ("arrow.left.arrow.right", "Curve e salti", "Mentre scendi l'iPhone conta le curve, quanto pieghi e i salti con il tempo in aria. Li trovi nella discesa, nella giornata e tra i record. Sono stime; si spengono in Impostazioni → Registrazione."),
@@ -738,6 +743,7 @@ private struct PrivacyPage: View {
                 Words("Punto d'incontro: solo quando lo mandi. Agli amici arriva il posto che hai scelto sulla mappa, non dove sei, e sparisce dopo l'orario o dopo mezza giornata. Se rispondi a quello di un amico, lui vede se ci sei o no; gli altri amici no.")
                 Words("Inviti mentre scii: se hai un account degli amici, mentre registri il server sa in che zona stai sciando, al chilometro, per farti arrivare i punti d'incontro degli amici che sono lì; chi ti invita vede il tuo nome tra gli invitati. Lo dimentica dopo mezza giornata. Si spegne in Amici.")
                 Words("Copia su iCloud: solo se la accendi. Le giornate vanno nel tuo iCloud, quello di Apple, senza il battito: il server di Ski Apex non le vede.")
+                Words("Annunci: all'apertura l'app chiede al server di Ski Apex se c'è qualcosa di nuovo da dire a tutti, senza account e senza il tuo nome. Con un account il server sa anche se usi l'app in inglese, per mandarti la notifica in quella lingua, e se hai spento le notifiche degli annunci. Senza account si spegne da Integrazioni, con i nomi delle piste e il meteo.")
                 Words("Valanghe e impianti: quando apri la pagina di una stazione, al server di Ski Apex arriva il posto della stazione, non il tuo, per chiedere il bollettino ai servizi valanghe e gli impianti aperti a chi li pubblica. Senza account e senza il tuo nome.")
                 Words("Salute: solo se lo scegli tu. La giornata va in Salute, che è di Apple, come allenamento con il percorso, le discese e le calorie stimate; da Salute Ski Apex legge solo il battito.")
                 if Strava.shared.offered {

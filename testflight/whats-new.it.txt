@@ -1,11 +1,12 @@
-Ski Apex 1.0.0
+Ski Apex 1.1.0
+- Annunci: quando c'e' qualcosa da dire a tutti (una novita', un avviso, un problema al server) chi gestisce Ski Apex lo scrive in un annuncio. Compare all'apertura dell'app, una volta sola, e resta in Impostazioni, Annunci. Con un account arriva anche come notifica, in italiano o in inglese secondo la lingua dell'app; si spegne in Impostazioni, Annunci.
+Da provare: Impostazioni, Annunci; quando arriva un annuncio, la notifica e il riquadro all'apertura dell'app.
 - Segnala e blocca: dai tre puntini accanto a un amico, o dal suo profilo, puoi segnalarlo a chi gestisce Ski Apex o bloccarlo. Chi e' bloccato non e' piu' tra i tuoi amici e non rientra con nessun link, finche' non lo sblocchi dal Profilo, Persone bloccate.
 - Condizioni d'uso e informativa sulla privacy per esteso: dal Profilo, da Impostazioni, Privacy, e prima di creare un account.
 - Nomi e punti d'incontro offensivi non vengono accettati.
 - Il battito non entra piu' nella copia delle giornate su iCloud: resta solo sull'iPhone, e quello gia' caricato viene tolto.
 - Skipass e costi: in questa versione lo skipass e' stagionale o giornalieri, ai prezzi che scrivi tu per ogni posto. SnowitPass e le sue tariffe non ci sono: chi lo aveva scelto ritrova le sue giornate come giornalieri, con i prezzi scritti a mano.
 - Assistenza apre la pagina di aiuto di Ski Apex.
-Da provare: Amici, i tre puntini accanto a un amico, Segnala e poi Blocca; Profilo, Persone bloccate, Sblocca.
 - Curve e salti: mentre scendi l'iPhone conta le curve, quanto pieghi e i salti con il tempo in aria. Li trovi nella discesa, nella giornata e tra i record. Sono stime dai sensori di movimento; si spengono in Impostazioni, Registrazione. Non vale per le giornate registrate dal Watch.
 - Schermata di blocco e Dynamic Island: mentre scendi vedi velocita', quanto sei sceso e da quanto dura la discesa; in risalita i numeri della giornata. Da li' metti in pausa e riprendi.
 - Attrezzatura: sci e tavole con giornate, chilometri e dislivello fatti con ognuno, e un promemoria per sciolina e lamine. In Statistiche, e dal menu di una giornata.
@@ -17,5 +18,3 @@ Da provare: Amici, i tre puntini accanto a un amico, Segnala e poi Blocca; Profi
 - La mappa si scarica da sola: quando inizi una giornata l'app legge dove sei e tiene sull'iPhone piste, impianti e rifugi di li', anche per quando non c'e' campo. Si spegne in Impostazioni, Mappe scaricate.
 - Piste trovate da sole: nomi e colori delle piste arrivano appena finisci la giornata o riapri l'app, senza aprirla e aspettare. Se un server e' lento l'app ne chiede subito un altro; nella giornata vedi che li sta cercando, e se non li trova c'e' Cerca di nuovo.
 - Corretto: su schermi corti i pulsanti a destra coprivano il + delle Giornate; una temperatura poteva essere -0; la mappa dietro restava spostata dopo aver aperto o chiuso l'iPhone.
-- Link di invito che non scade: resta valido finche' non lo cambi tu, cosi' puoi metterlo in una storia o in un messaggio senza che smetta di funzionare dopo una settimana. Per chiuderlo: Amici, Cambia link.
-- Corretto: il link di invito non aggiungeva l'amico e toccava scrivere il codice a mano. Ora basta aprire il link e premere Apri in Ski Apex, anche se l'account lo crei dopo.

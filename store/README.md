@@ -10,6 +10,7 @@ i testi si caricano a mano con un comando, e l'invio in revisione si fa da App S
 | `name.*.txt`, `subtitle.*.txt` | Nome e sottotitolo (30 caratteri al massimo) |
 | `promo.*.txt` | Testo promozionale (170), si può cambiare senza una nuova revisione |
 | `description.*.txt` | Descrizione (4000) |
+| `whats-new.*.txt` | Novità di questa versione (4000): quello che l'App Store mostra a chi aggiorna. Apple lo chiede dalla seconda versione in poi |
 | `keywords.*.txt` | Parole chiave (100, separate da virgole) |
 | `review-notes.txt` | Note per chi fa la revisione, in inglese. Senza nomi utente né password |
 | `listing.json` | Versione, categorie, indirizzi di assistenza e informativa, risposte per l'età |
@@ -29,7 +30,8 @@ Dal flusso **App Store Connect setup** di GitHub Actions, scegliendo cosa fare:
 - `store-check` legge cosa c'è su App Store Connect e dice cosa manca o è diverso da questi
   file. Non cambia niente.
 - `store-texts` scrive testi, indirizzi, categorie, risposte per la classificazione per età e
-  note per la revisione sulla versione in preparazione (se non c'è, la crea).
+  note per la revisione sulla versione in preparazione (se non c'è, la crea). Dalla seconda
+  versione scrive anche le novità di `whats-new.*.txt`.
 - `store-screenshots` mette le schermate di `screenshots/` al posto di quelle che ci sono.
 
 Nessuno dei tre manda l'app in revisione.

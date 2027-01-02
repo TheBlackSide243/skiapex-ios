@@ -38,6 +38,8 @@ struct SocialAccount: Codable, Hashable {
     var kind: String?
     /// True for who looks at the reports (see `Social.loadReports`); nil for everyone else.
     var moderator: Bool?
+    /// False for who wants no notification of the announcements; nil for everyone else.
+    var announcements: Bool?
 }
 
 struct Friend: Codable, Identifiable, Hashable {
@@ -320,6 +322,8 @@ enum SocialError: LocalizedError {
             case "bad words": return String(localized: "Questo nome non si può usare: scegline un altro.")
             case "too many reports": return String(localized: "Hai già mandato molte segnalazioni oggi: riprova domani.")
             case "too many blocked": return String(localized: "Hai bloccato troppe persone: sbloccane qualcuna dal tuo Profilo.")
+            case "bad announcement": return String(localized: "Servono un titolo e un testo, non troppo lunghi. L'inglese va scritto tutto, titolo e testo, o lasciato vuoto.")
+            case "too many announcements": return String(localized: "Hai già mandato dieci annunci nelle ultime 24 ore: riprova domani.")
             default: return String(localized: "Il server degli amici ha risposto con un errore. Riprova tra poco.")
             }
         }
@@ -438,10 +442,12 @@ enum SocialError: LocalizedError {
     }
 
     /// Tells the server the token Apple gave this iPhone for the notifications, and hears whether
-    /// it can send them.
+    /// it can send them. With it, whether the app is in English: an announcement written in
+    /// English too comes in English then.
     @MainActor func sendDevice(_ device: String) async {
         struct Answer: Decodable { let push: Bool? }
-        guard signedIn, !demo, let data = try? await call("PUT", "/v1/me/device", ["token": device]),
+        let told = ["token": device, "lang": Announcements.english ? "en" : "it"]
+        guard signedIn, !demo, let data = try? await call("PUT", "/v1/me/device", told),
               let answer = try? JSONDecoder().decode(Answer.self, from: data) else { return }
         Push.active = answer.push == true
     }
@@ -642,6 +648,76 @@ enum SocialError: LocalizedError {
             out = try JSONDecoder().decode(Answer.self, from: data).reports
         }
         return out
+    }
+
+    // MARK: Announcements
+
+    /// The announcements as who looks after Ski Apex sees them (`SocialAccount.moderator`): with
+    /// how the notification of each went. nil when they could not be read; `quiet`, without
+    /// showing that it is asking or what went wrong.
+    @MainActor func loadAnnouncements(quiet: Bool = false) async -> [Announcement]? {
+        if demo { return Announcements.demoList }
+        if quiet {
+            // Asked again by itself while a notification goes out: nothing turns, nothing is said.
+            guard let data = try? await call("GET", "/v1/announcements") else { return nil }
+            return try? Self.announcements(in: data)
+        }
+        var out: [Announcement]?
+        await run {
+            let data = try await self.call("GET", "/v1/announcements")
+            out = try Self.announcements(in: data)
+        }
+        return out
+    }
+
+    /// Tells everyone something: a title and a few lines, in English too when both are given,
+    /// with a notification to the accounts unless `notify` is off. The answer has the
+    /// announcements as they are now; nil when it could not be done.
+    @MainActor func announce(title: String, text: String, titleEn: String = "", textEn: String = "", notify: Bool = true) async -> [Announcement]? {
+        if demo { return Announcements.demoList }
+        var out: [Announcement]?
+        await run {
+            var told: [String: Any] = ["title": title, "text": text, "notify": notify]
+            if !titleEn.isEmpty || !textEn.isEmpty {
+                told["titleEn"] = titleEn
+                told["textEn"] = textEn
+            }
+            let data = try await self.call("POST", "/v1/announcements", told)
+            out = try Self.announcements(in: data)
+        }
+        return out
+    }
+
+    /// Takes an announcement back: no app shows it again. The answer has the ones left; nil
+    /// when it could not be done.
+    @MainActor func withdraw(_ announcement: Announcement) async -> [Announcement]? {
+        if demo { return Announcements.demoList.filter { $0.id != announcement.id } }
+        var out: [Announcement]?
+        await run {
+            let data = try await self.call("DELETE", "/v1/announcements/\(announcement.id)")
+            out = try Self.announcements(in: data)
+        }
+        return out
+    }
+
+    private static func announcements(in data: Data) throws -> [Announcement] {
+        struct Answer: Decodable { let announcements: [Announcement] }
+        return try JSONDecoder().decode(Answer.self, from: data).announcements
+    }
+
+    /// Whether the notifications of the announcements are wanted on the iPhones of this
+    /// account: they are, until it says no. True when the server took it.
+    @MainActor func setAnnouncementAlerts(_ wanted: Bool) async -> Bool {
+        guard signedIn, !demo else { return false }
+        var done = false
+        await run {
+            let data = try await self.call("PUT", "/v1/me/announcements", ["notify": wanted])
+            if let token = self.token, let account = try? JSONDecoder().decode(SocialAccount.self, from: data) {
+                self.remember(account, token: token)
+            }
+            done = true
+        }
+        return done
     }
 
     /// The picture of someone reported, as the server has it now.
