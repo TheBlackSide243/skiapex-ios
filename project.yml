@@ -40,6 +40,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID)
         PRODUCT_NAME: SkiApex
+        # Only for the iPhone, said on the target: XcodeGen gives every iOS target "1,2" of its
+        # own, and that wins over what the project says above. An app that says iPad too is
+        # asked for iPad screenshots, and once out on the App Store it can never leave the iPad.
+        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: Support/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -60,6 +64,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).live
         PRODUCT_NAME: SkiApexLive
+        # As the app it lives in: only for the iPhone.
+        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: LiveWidget/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES

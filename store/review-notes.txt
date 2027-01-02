@@ -4,7 +4,7 @@ SEEING IT WITHOUT SNOW
 Nothing needs an account except the Friends screen. To see every screen at a desk: Settings > Help and trial > Make a sample day. It makes a day of skiing with runs, lifts, a map and numbers, which then appears under Days.
 
 THE ACCOUNT, FOR FRIENDS ONLY
-An account is made in the app, in Friends, with a name and a password (no email address is asked) or with Sign in with Apple. The demo account given on this page already has a friend, so that the friend's menu can be seen. To delete an account: Profile > Delete the account; the server erases everything it had.
+An account is made in the app, in Friends, with a name and a password (no email address is asked) or with Sign in with Apple. To delete an account: Profile > Delete the account; the server erases everything it had.
 
 CONTENT MADE BY USERS
 There is no public feed, no search for people and no chat. Two people become friends only when one opens the invitation link of the other. A friend sees of another: the name, the profile picture, the numbers of the season, the live position while it is on, and the name given to a meeting point.
