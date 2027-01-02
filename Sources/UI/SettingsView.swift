@@ -808,7 +808,7 @@ private struct GiftPage: View {
                     Link(destination: way.url) { Label(way.name, systemImage: "arrow.up.right") }
                         .buttonStyle(SecondaryButtonStyle())
                 }
-                Words("Si aprono fuori da Ski Apex, sulle pagine di Ko-fi e di PayPal: lì valgono le loro condizioni. Ski Apex non vede il pagamento e non sa chi ha offerto qualcosa.", small: true)
+                Words("Si aprono fuori da Ski Apex, sulle pagine di Ko-fi e di PayPal: lì valgono le loro condizioni. L'app non vede il pagamento e non lo collega al tuo account.", small: true)
             }
         }
     }
