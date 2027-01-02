@@ -15,6 +15,9 @@ There is no public feed, no search for people and no chat. Two people become fri
 - Within 24 hours: each report reaches the developer with a notification and is looked at inside the app (Profile > Reports, a row that only the developer's account sees). From there the content is removed and the account ejected; its name and its sign-in cannot come back.
 - Contact: https://skiapex.tbsgaming.win/support
 
+ANNOUNCEMENTS
+The developer can tell all users something about the service: a new version, a notice, a problem with the server. An announcement is shown once when the app opens and is kept in Settings > Announcements. Accounts also get it as a push notification, which is turned off in Settings > Announcements. Announcements are about the service only: no advertising and no promotions. Only the developer's account can write them (Profile > Announcements to everyone, a row no other account sees).
+
 BACKGROUND MODES
 - Location: the day is recorded with the iPhone in a pocket and the screen off. Recording starts and stops only when the user taps.
 - Bluetooth, central and peripheral: Friends nearby. Two friends who are both recording find each other over Bluetooth where there is no mobile signal, as it often is on a mountain. Only between friends, and only while both keep it on.

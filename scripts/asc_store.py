@@ -7,7 +7,8 @@ TASK says what to do:
                      the files. Changes nothing.
   store-texts        writes the texts, the addresses, the categories, the answers for the age
                      rating and the notes for the review on the version being prepared (makes
-                     it, when there is none).
+                     it, when there is none). From the second version on, what is new in it too
+                     (store/whats-new.<language>.txt).
   store-screenshots  puts the pictures of store/screenshots/<language>/ in place of the ones there.
 
 Nothing is sent to review from here: that is done by hand on App Store Connect, as are the answers
@@ -36,6 +37,8 @@ STORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OPEN = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
 # How long each text may be.
 LIMITS = {"name": 30, "subtitle": 30, "promo": 170, "keywords": 100, "description": 4000}
+# What is new in this version: Apple takes it from the second version on, so it may be missing.
+NEWS, NEWS_LIMIT = "whats-new", 4000
 # The slot of App Store Connect a picture goes to, by its size in pixels (upright).
 SLOTS = {
     (1179, 2556): "APP_IPHONE_61", (1206, 2622): "APP_IPHONE_61",
@@ -80,6 +83,8 @@ def texts_fit(config):
             length = len(text(field, lang))
             if length == 0 or length > limit:
                 wrong.append(f"{field}.{lang} ({length} of {limit})")
+        if len(text(NEWS, lang)) > NEWS_LIMIT:
+            wrong.append(f"{NEWS}.{lang} ({len(text(NEWS, lang))} of {NEWS_LIMIT})")
     return wrong
 
 
@@ -191,6 +196,9 @@ def check(app):
             compare("description", ta.get("description"), text("description", lang))
             compare("keywords", ta.get("keywords"), text("keywords", lang))
             compare("promotional text", ta.get("promotionalText"), text("promo", lang))
+            # Asked only of a version that comes after another.
+            if len(all_versions) > 1 and text(NEWS, lang):
+                compare("what is new", ta.get("whatsNew"), text(NEWS, lang))
             compare("support address", ta.get("supportUrl"), config["supportUrl"])
             compare("marketing address", ta.get("marketingUrl"), config["marketingUrl"])
             sets = need(*call("GET", query(f"appStoreVersionLocalizations/{there['id']}/appScreenshotSets", limit=50)), "pictures")["data"]
@@ -283,23 +291,37 @@ def write_texts(app):
         print(f"Version {config['version']}: already there")
     version_id = version["id"]
 
-    # What is said of this version, language by language.
+    # What is said of this version, language by language. What is new in it is taken by Apple
+    # only when there was a version before: the first one has nothing to be new against.
+    update = any(v["id"] != version_id for v in versions(app_id))
     there = {l["attributes"]["locale"]: l for l in need(*call(
         "GET", f"appStoreVersions/{version_id}/appStoreVersionLocalizations"), "version texts")["data"]}
     for locale, lang in config["locales"].items():
         attributes = {"description": text("description", lang), "keywords": text("keywords", lang),
                       "promotionalText": text("promo", lang), "supportUrl": config["supportUrl"],
                       "marketingUrl": config["marketingUrl"]}
-        if locale in there:
-            one = there[locale]["id"]
-            done = soft(*call("PATCH", f"appStoreVersionLocalizations/{one}", {"data": {
-                "type": "appStoreVersionLocalizations", "id": one, "attributes": attributes}}), f"texts {locale}")
-        else:
-            done = soft(*call("POST", "appStoreVersionLocalizations", {"data": {
+
+        def send(attributes):
+            if locale in there:
+                one = there[locale]["id"]
+                return soft(*call("PATCH", f"appStoreVersionLocalizations/{one}", {"data": {
+                    "type": "appStoreVersionLocalizations", "id": one, "attributes": attributes}}), f"texts {locale}")
+            return soft(*call("POST", "appStoreVersionLocalizations", {"data": {
                 "type": "appStoreVersionLocalizations", "attributes": {"locale": locale, **attributes},
                 "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version_id}}}}}), f"texts {locale}")
+
+        news = text(NEWS, lang) if update else ""
+        done = send({**attributes, "whatsNew": news}) if news else send(attributes)
+        if done is None and news:
+            # Refused with what is new in it: once more without, so that the rest is written.
+            news = ""
+            done = send(attributes)
         if done is not None:
-            print(f"Description, keywords, promotional text, addresses ({locale}): written")
+            print(f"Description, keywords, promotional text, addresses ({locale}): written"
+                  + (", with what is new" if news else ""))
+            if update and not news:
+                print(f"!! what is new ({locale}): NOT written"
+                      + ("" if text(NEWS, lang) else f": there is no store/{NEWS}.{lang}.txt"))
 
     # What is said of the app: the subtitle and where the privacy policy is. The name is left as
     # it is where there is one: it was chosen making the app, and has to be free on the store.

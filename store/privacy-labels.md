@@ -24,6 +24,10 @@ Per ogni tipo qui sotto le risposte sono sempre le stesse:
 | Contenuti dell'utente (User Content) | Altri contenuti dell'utente (Other User Content) | Il nome del punto d'incontro, com'era la neve, le segnalazioni |
 | Identificativi (Identifiers) | ID utente (User ID) | L'identificativo dell'account e quello di Accedi con Apple |
 | Identificativi (Identifiers) | ID dispositivo (Device ID) | Il codice per le notifiche, finché l'account è aperto su quell'iPhone |
+| Altri dati (Other Data) | Altri tipi di dati (Other Data Types) | La lingua in cui si usa l'app (italiano o inglese), per mandare in quella la notifica di un annuncio, e la scelta di non ricevere quelle notifiche |
+
+L'ultima riga, **Altri dati**, c'è dalla versione 1.1.0 (gli annunci): la scheda compilata per
+la 1.0.0 non l'aveva, e va aggiunta a mano prima di mandare la 1.1.0 in revisione.
 
 Da **non** spuntare:
 

@@ -16,6 +16,8 @@ it runs on the free plan).
   identifier Apple or Google gave) so that it does not come back. A report about an account
   that deleted itself waits to be looked at, with the name it had and that identifier, for
   thirty days at most.
+- The announcements made to everyone, the last thirty. With an account, for their notifications:
+  whether it said it wants none, and whether its app is in English.
 
 It never receives the tracks or the places of the days. A position shared live (off unless turned on in
 the app, sent only while a day is recorded) is held **in memory only**: the last one, never written to
@@ -154,6 +156,32 @@ then keeps its name and its sign-in from coming back, and takes away the account
 person made with Apple or Google since. One about the moderator reading does not say who sent
 it. Beyond three hundred waiting, what goes is the oldest of whoever sent the most.
 
+## Announcements
+
+The same accounts can tell everyone something: a title and a few lines, written in the app
+(Profile, **Annunci a tutti**), in Italian and if wanted in English too. Every app asks for the last ones
+when it opens, with an account or without, and shows the new ones once; they stay in Settings,
+**Annunci**.
+
+| Call | What it does |
+| --- | --- |
+| `GET /v1/announcements` | the last thirty, the newest first: `{id, at, title, text, titleEn?, textEn?}`. No sign-in. To a moderator also `notified`, `sent` (the iPhones Apple took the notification for) and `pending` while it is going out |
+| `POST /v1/announcements` `{title, text, titleEn?, textEn?, notify?}` | a new one: a title up to 80 signs, words up to 1500, English both or neither; `notify: false` for no notification. Ten a day; the same words again within ten minutes are one |
+| `DELETE /v1/announcements/<id>` | taken back: no app shows it again, and its notification stops where it got to |
+| `PUT /v1/me/announcements` `{notify}` | whether this account wants the notifications of the announcements (it does, until it says no) |
+
+The second and the third answer "not found" to anyone who is not a moderator.
+
+The notification goes to the iPhones of every account that did not say no: its title and the
+first two hundred signs of its words, in English to the accounts whose app is in English (the
+app says so with its token, `PUT /v1/me/device` `{token, lang}`) when it was written in English
+too. Apple keeps it a day for an iPhone that is off (six hours, what the friends do). On the
+free plan one request may ask fifty things of others, so it goes out twenty-five
+iPhones at each waking of the object (its alarm), two seconds apart, and where it got to is
+written down first: if a waking stops in the middle those few miss the notification, and nobody
+gets it twice. Without an account there is no notification: the app shows the announcement
+when it is opened.
+
 ## Run the tests
 
 ```
@@ -211,8 +239,9 @@ One address may ask thirty times an hour.
 
 ## Notifications
 
-When a friend asks to meet, answers, or accepts an invitation, the worker sends a notification to
-the iPhones of who it is for, through Apple (APNs). The app from TestFlight gives the worker the
+When a friend asks to meet, answers, or accepts an invitation, and when an announcement is made
+to everyone, the worker sends a notification to the iPhones of who it is for, through Apple
+(APNs). The app from TestFlight gives the worker the
 token Apple gave it (`PUT /v1/me/device`), and takes it back when the account signs out there
 (`DELETE /v1/me/device`). A token Apple no longer knows is forgotten.
 

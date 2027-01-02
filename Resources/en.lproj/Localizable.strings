@@ -1247,3 +1247,46 @@
 "Dai tre puntini accanto a un amico, o dal suo profilo, puoi segnalarlo a chi gestisce Ski Apex o bloccarlo. Chi è bloccato non rientra con nessun link: lo ritrovi nel tuo Profilo, tra le persone bloccate." = "From the three dots next to a friend, or from their profile, you can report them to the people who run Ski Apex or block them. A blocked person cannot come back with any link: you find them in your Profile, under Blocked people.";
 "Condizioni e informativa" = "Terms and privacy policy";
 "Le condizioni d'uso e l'informativa sulla privacy per esteso: dal Profilo e da Impostazioni → Privacy." = "The terms of use and the privacy policy in full: from your Profile and from Settings → Privacy.";
+
+/* Announcements (1.1.0) */
+"Annunci" = "Announcements";
+"Da Ski Apex" = "From Ski Apex";
+"Ho capito" = "Got it";
+"Li ritrovi in Impostazioni, Annunci." = "You find them again in Settings, Announcements.";
+"Quando c'è qualcosa da dire a tutti, chi gestisce Ski Apex lo scrive qui: una novità, un avviso, un problema al server. Gli annunci nuovi compaiono anche all'apertura dell'app." = "When there is something to tell everyone, the people who run Ski Apex write it here: something new, a notice, a problem with the server. New announcements also show when you open the app.";
+"Avvisami con una notifica" = "Tell me with a notification";
+"Le notifiche di Ski Apex sono spente nelle Impostazioni dell'iPhone: finché restano spente non arriva niente." = "Notifications for Ski Apex are turned off in the iPhone's Settings: nothing arrives while they stay off.";
+"Con un account degli amici arrivano anche come notifica, che puoi spegnere da qui." = "With a friends account they also come as a notification, which you can turn off from here.";
+"Ancora nessun annuncio." = "No announcements yet.";
+
+/* Announcements, for who writes them */
+"Annunci a tutti" = "Announcements to everyone";
+"Nuovo annuncio" = "New announcement";
+"Titolo" = "Title";
+"Cosa vuoi dire a tutti?" = "What do you want to tell everyone?";
+"Anche in inglese" = "In English too";
+"Titolo in inglese" = "Title in English";
+"Testo in inglese" = "Text in English";
+"Chi usa l'app in inglese legge la versione inglese, tutti gli altri l'italiano." = "People who use the app in English read the English version, everyone else the Italian.";
+"Senza l'inglese, anche chi usa l'app in inglese legge l'italiano." = "Without the English, people who use the app in English read the Italian too.";
+"Manda anche la notifica" = "Send the notification too";
+"L'annuncio compare a tutti all'apertura dell'app. La notifica arriva solo a chi ha un account e non l'ha spenta. Usali per le novità e gli avvisi di Ski Apex, non per la pubblicità: Apple non la permette nelle notifiche." = "The announcement shows to everyone when they open the app. The notification only reaches those who have an account and did not turn it off. Use them for news and notices about Ski Apex, not for advertising: Apple does not allow it in notifications.";
+"Anteprima" = "Preview";
+"Manda a tutti" = "Send to everyone";
+"Mandare l'annuncio a tutti?" = "Send the announcement to everyone?";
+"Lo vede chiunque apre Ski Apex, e arriva come notifica a chi ha un account. Dopo non si corregge: si può solo ritirare." = "Everyone who opens Ski Apex sees it, and it comes as a notification to those with an account. It cannot be corrected afterwards: only taken back.";
+"Lo vede chiunque apre Ski Apex. Dopo non si corregge: si può solo ritirare." = "Everyone who opens Ski Apex sees it. It cannot be corrected afterwards: only taken back.";
+"Mandati" = "Sent";
+"Non riesco a leggere gli annunci mandati in questo momento." = "I cannot read the announcements sent right now.";
+"Senza notifica" = "No notification";
+"Notifica in partenza: %lld iPhone finora" = "Notification going out: %lld iPhones so far";
+"Notifica mandata a %lld iPhone" = "Notification sent to %lld iPhones";
+"Ritira" = "Take back";
+"Ritirare l'annuncio?" = "Take the announcement back?";
+"Chi non l'ha ancora visto non lo vedrà più. Le notifiche già arrivate restano sugli iPhone." = "Those who have not seen it yet never will. The notifications already delivered stay on the iPhones.";
+"Servono un titolo e un testo, non troppo lunghi. L'inglese va scritto tutto, titolo e testo, o lasciato vuoto." = "It needs a title and a text, not too long. The English must be written in full, title and text, or left empty.";
+"Hai già mandato dieci annunci nelle ultime 24 ore: riprova domani." = "You have already sent ten announcements in the last 24 hours: try again tomorrow.";
+
+/* What is new in 1.1.0, and what leaves the iPhone */
+"Quando c'è qualcosa da dire a tutti (una novità, un avviso, un problema al server) lo trovi all'apertura dell'app e in Impostazioni → Annunci. Con un account arriva anche come notifica, che puoi spegnere lì." = "When there is something to tell everyone (something new, a notice, a problem with the server) you find it when you open the app and in Settings → Announcements. With an account it also comes as a notification, which you can turn off there.";
+"Annunci: all'apertura l'app chiede al server di Ski Apex se c'è qualcosa di nuovo da dire a tutti, senza account e senza il tuo nome. Con un account il server sa anche se usi l'app in inglese, per mandarti la notifica in quella lingua, e se hai spento le notifiche degli annunci. Senza account si spegne da Integrazioni, con i nomi delle piste e il meteo." = "Announcements: when it opens, the app asks the Ski Apex server whether there is something new to tell everyone, without an account and without your name. With an account the server also knows whether you use the app in English, to send you the notification in that language, and whether you turned the notifications of the announcements off. Without an account it is turned off from Integrations, with the names of the pistes and the weather.";

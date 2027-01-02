@@ -31,6 +31,12 @@
 // account itself, whose name (or identifier from Apple or Google) is then kept so that it does
 // not come back. Names and labels with plain insults are refused (src/words.js).
 //
+// The same accounts can tell everyone something: an announcement, a title and a few lines, in
+// Italian and if wanted in English too. Every app asks for the last ones, with an account or
+// without, and shows the new ones once. The iPhones of the accounts get a notification as well,
+// a few at each waking of the object, unless the account said it does not want them. Two
+// things are kept for this, with the account: that choice, and whether its app is in English.
+//
 // The pages of the site are here too (src/pages.js): /privacy, /terms and /support.
 //
 // It also answers the questions the app asks OpenStreetMap about the pistes, the lifts and the
@@ -97,6 +103,28 @@ const GONE_REPORT_TIME = 30 * 24 * 3600 * 1000;
 // What who looks at a report can do: nothing, take away the picture and the place to meet, or
 // take away the account.
 const REPORT_ACTIONS = ['dismiss', 'content', 'account'];
+// An announcement, from who looks after Ski Apex to everyone: how long its title and its words
+// may be (as JavaScript counts, and the app counts the same way: a sign like a face is two),
+// how many are kept, how many may go out in a day, and how much of the words its notification
+// carries (Apple takes four thousand bytes in all, both languages together).
+const ANNOUNCEMENT_KEY = /^\d{15}-[A-HJ-NP-Z2-9]{6}$/;
+const MAX_TITLE = 80;
+const MAX_ANNOUNCEMENT = 1500;
+const MAX_ANNOUNCEMENTS = 30;
+const ANNOUNCEMENTS_PER_DAY = 10;
+const NOTIFIED_WORDS = 200;
+// The same words sent again within this long are a finger that slipped, not a second announcement.
+const ANNOUNCEMENT_TWICE = 10 * 60 * 1000;
+// Its notification goes to this many iPhones at each waking of the object (on the free plan a
+// request may ask fifty things of others, and has little time of its own to do it in), with
+// this pause between one waking and the next.
+const SPREAD_AT_ONCE = 25;
+const SPREAD_PAUSE = 2000;
+// For how many seconds Apple keeps a notification for an iPhone that is off or out of reach.
+// What the friends do is not worth showing half a day late; an announcement is still worth
+// reading the morning after.
+const NOTIFICATION_KEPT = 6 * 3600;
+const ANNOUNCEMENT_KEPT = 24 * 3600;
 // The keys the storage takes away in one go.
 const MAX_DELETE = 100;
 // The pistes of an account, for the challenge among friends; a piste of the same name within
@@ -217,6 +245,12 @@ export class Accounts {
     if (path === '/v1/sessions' && method === 'POST') return this.signIn(await body(request), ip);
     const social = path.match(/^\/v1\/sessions\/(apple|google)$/);
     if (social && method === 'POST') return this.signInWith(social[1], await body(request), ip);
+    // The announcements are for everyone, with an account or without. To who looks after Ski
+    // Apex they also say how far the notification of each went.
+    if (path === '/v1/announcements' && method === 'GET') {
+      const asking = await this.byToken(request);
+      return json({ announcements: await this.announcements(!!asking && this.moderates(asking.user)) });
+    }
     // What was sent is read before the account is: reading it waits on the network, and in
     // that wait another request may change the account. Read after, the account in hand would
     // be the one of before, and saving it would undo what the other request did (a friend
@@ -279,6 +313,10 @@ export class Accounts {
     if (reportedPhoto && method === 'GET') return this.reportedPhoto(user, reportedPhoto[1]);
     const settled = path.match(/^\/v1\/reports\/([^/]+)$/);
     if (settled && method === 'PUT') return this.settle(user, settled[1], sent);
+    if (path === '/v1/announcements' && method === 'POST') return this.announce(user, sent);
+    const announced = path.match(/^\/v1\/announcements\/([^/]+)$/);
+    if (announced && method === 'DELETE') return this.withdraw(user, announced[1]);
+    if (path === '/v1/me/announcements' && method === 'PUT') return this.heed(user, sent);
     if (path === '/v1/me/position' && method === 'PUT') return this.place(user, sent);
     if (path === '/v1/me/position' && method === 'DELETE') {
       this.positions.delete(user.id);
@@ -527,10 +565,14 @@ export class Accounts {
   }
 
   /// The token Apple gave an iPhone for the notifications of the app, kept with the account
-  /// signed in there: the last few, and each with one account only.
+  /// signed in there: the last few, and each with one account only. With it the app says which
+  /// language it is in: an announcement written in English too goes in English to the accounts
+  /// whose app, on the iPhone heard last, is. An app from before says nothing, and nothing changes.
   async device(user, b) {
     const token = typeof b?.token === 'string' ? b.token.toLowerCase() : '';
     if (!/^[0-9a-f]{64,200}$/.test(token)) return json({ error: 'bad device' }, 400);
+    if (b.lang === 'en') user.lang = 'en';
+    else if (typeof b.lang === 'string') delete user.lang;
     const before = await this.state.storage.get('device:' + token);
     if (before && before !== user.id) {
       const other = await this.byID(before);
@@ -576,8 +618,9 @@ export class Accounts {
 
   /// Sends a notification to the iPhones of some accounts. `alert` is what Apple shows: its
   /// words are keys the app has in each language, with the names to put in. Gives back the ids
-  /// of the accounts Apple took it for. A token Apple no longer knows is forgotten.
-  async push(people, alert, data = {}) {
+  /// of the accounts Apple took it for. A token Apple no longer knows is forgotten. `kept` is
+  /// for how many seconds Apple holds it for an iPhone it cannot reach now.
+  async push(people, alert, data = {}, kept = NOTIFICATION_KEPT) {
     const reached = new Set();
     if (!this.pushes || !people.some(p => p.devices?.length)) return reached;
     let jwt;
@@ -598,8 +641,7 @@ export class Accounts {
               'apns-topic': APNS_TOPIC,
               'apns-push-type': 'alert',
               'apns-priority': '10',
-              // Not worth showing half a day late.
-              'apns-expiration': String(Math.floor(Date.now() / 1000) + 6 * 3600),
+              'apns-expiration': String(Math.floor(Date.now() / 1000) + kept),
             },
             body: JSON.stringify({ aps: { alert, sound: 'default' }, ...data }),
           });
@@ -630,9 +672,16 @@ export class Accounts {
   }
 
   /// An account as its owner sees it. `photo` is when the picture was set (0: none); `kind` is
-  /// how one signs in: password, apple or google; `moderator` is there for who looks at the reports.
+  /// how one signs in: password, apple or google; `moderator` is there for who looks at the
+  /// reports; `announcements` is there, false, for who wants no notification of them.
   view(user) {
-    return { ...this.card(user), kind: user.kind || 'password', devices: (user.devices || []).length, ...(this.moderates(user) ? { moderator: true } : {}) };
+    return {
+      ...this.card(user),
+      kind: user.kind || 'password',
+      devices: (user.devices || []).length,
+      ...(this.moderates(user) ? { moderator: true } : {}),
+      ...(user.announcements === false ? { announcements: false } : {}),
+    };
   }
 
   /// An account as the others see it.
@@ -872,14 +921,18 @@ export class Accounts {
     return old.length ? all.filter(([key]) => !old.includes(key)) : all;
   }
 
-  /// Sets `alarm` for when the first of the reports about accounts that deleted themselves is
-  /// due to go: they go then, whether or not anyone opens the reports.
+  /// Sets `alarm` for the first thing the object has to wake up for: the notification of an
+  /// announcement still going out, a moment from now, or the first of the reports about accounts
+  /// that deleted themselves that is due to go (they go then, whether or not anyone opens the
+  /// reports).
   async remind() {
-    const due = (await this.waiting()).filter(([, r]) => r.gone).map(([, r]) => r.gone + GONE_REPORT_TIME);
-    if (due.length) await this.state.storage.setAlarm(Math.min(...due) + 60 * 1000);
+    const due = (await this.waiting()).filter(([, r]) => r.gone).map(([, r]) => r.gone + GONE_REPORT_TIME + 60 * 1000);
+    if (((await this.state.storage.get('spread')) || []).length) due.push(Date.now() + SPREAD_PAUSE);
+    if (due.length) await this.state.storage.setAlarm(Math.min(...due));
   }
 
   async alarm() {
+    await this.spread();
     await this.remind();
   }
 
@@ -964,6 +1017,121 @@ export class Accounts {
     }
     await this.state.storage.delete('report:' + key);
     return this.reports(user);
+  }
+
+  // Announcements
+
+  /// The announcements there are, the newest first. To everyone: when each was made, its title
+  /// and its words, in English too when they were written so. To who looks after Ski Apex also
+  /// whether a notification went with it, to how many iPhones so far, and whether it is still
+  /// going out.
+  async announcements(full = false) {
+    const out = [];
+    for (const [key, a] of await this.state.storage.list({ prefix: 'ann:' })) {
+      out.push({
+        id: key.slice('ann:'.length),
+        at: a.at,
+        title: a.title,
+        text: a.text,
+        ...(a.titleEn ? { titleEn: a.titleEn, textEn: a.textEn } : {}),
+        ...(full ? { notified: !!a.notify, sent: a.sent || 0, ...(a.notify && !a.done ? { pending: true } : {}) } : {}),
+      });
+    }
+    return out.reverse();
+  }
+
+  /// Something told to everyone, by who looks after Ski Apex: to anyone else there is no such
+  /// thing. A title and a few lines; in English too, or not at all. It is there at once for the
+  /// apps that ask. Its notification, unless it was asked to go without one, leaves a moment
+  /// later (see `spread`). The answer has the announcements as they are now.
+  async announce(user, b) {
+    if (!this.moderates(user)) return json({ error: 'not found' }, 404);
+    const words = x => (typeof x === 'string' ? x.trim() : '');
+    const title = words(b?.title), text = words(b?.text), titleEn = words(b?.titleEn), textEn = words(b?.textEn);
+    const fits = title && text && title.length <= MAX_TITLE && text.length <= MAX_ANNOUNCEMENT
+      && !titleEn === !textEn && titleEn.length <= MAX_TITLE && textEn.length <= MAX_ANNOUNCEMENT;
+    if (!fits) return json({ error: 'bad announcement' }, 400);
+    const storage = this.state.storage;
+    const now = Date.now();
+    const all = [...(await storage.list({ prefix: 'ann:' }))];
+    // The same words again a moment later: the button was pressed twice. One announcement.
+    if (all.some(([, a]) => now - a.at < ANNOUNCEMENT_TWICE && a.title === title && a.text === text)) {
+      return json({ ok: true, announcements: await this.announcements(true) });
+    }
+    // Not without end, whoever is writing. The times are kept apart from the announcements, so
+    // that one taken back still counts.
+    const lately = ((await storage.get('announced')) || []).filter(t => now - t < 24 * 3600 * 1000);
+    if (lately.length >= ANNOUNCEMENTS_PER_DAY) return json({ error: 'too many announcements' }, 429);
+    const notify = b.notify !== false && this.pushes;
+    const key = `ann:${String(now).padStart(15, '0')}-${randomCode(6)}`;
+    // The oldest go when there are too many, and what was left of their notifications with them.
+    const old = all.slice(0, Math.max(0, all.length + 1 - MAX_ANNOUNCEMENTS)).map(([k]) => k);
+    const queue = ((await storage.get('spread')) || []).filter(turn => !old.includes(turn.key));
+    await storage.put({
+      [key]: { at: now, title, text, titleEn, textEn, notify, sent: 0, done: !notify },
+      announced: [...lately, now],
+      spread: notify ? [...queue, { key, after: '' }] : queue,
+    });
+    if (old.length) await storage.delete(old);
+    await this.remind();
+    return json({ ok: true, announcements: await this.announcements(true) }, 201);
+  }
+
+  /// An announcement taken back: the apps that have not shown it yet never will, and its
+  /// notification stops where it got to. On the iPhones it reached already, it stays.
+  async withdraw(user, id) {
+    if (!this.moderates(user)) return json({ error: 'not found' }, 404);
+    const storage = this.state.storage;
+    const key = 'ann:' + id;
+    if (!ANNOUNCEMENT_KEY.test(id) || !(await storage.get(key))) return json({ error: 'not found' }, 404);
+    await storage.put('spread', ((await storage.get('spread')) || []).filter(turn => turn.key !== key));
+    await storage.delete(key);
+    return json({ ok: true, announcements: await this.announcements(true) });
+  }
+
+  /// Whether the notifications of the announcements are wanted on the iPhones of this account.
+  /// They are, until it says no. The announcements themselves are shown in the app all the same.
+  async heed(user, b) {
+    if (typeof b?.notify !== 'boolean') return json({ error: 'bad choice' }, 400);
+    if (b.notify) delete user.announcements;
+    else user.announcements = false;
+    await this.save(user);
+    return json(this.view(user));
+  }
+
+  /// The notification of an announcement goes out: to the iPhones of every account that did not
+  /// say no, a few at each waking of the object (`SPREAD_AT_ONCE`), in the order of their
+  /// tokens. Where it got to is written down before those few are sent: if the object stops in
+  /// the middle, they miss the notification (the app shows them the announcement all the same)
+  /// and nobody gets it twice. One announcement at a time, in the order they were made.
+  async spread() {
+    const storage = this.state.storage;
+    const queue = (await storage.get('spread')) || [];
+    const turn = queue[0];
+    if (!turn) return;
+    const entry = await storage.get(turn.key);
+    const devices = entry && this.pushes
+      ? [...(await storage.list({ prefix: 'device:', limit: SPREAD_AT_ONCE, ...(turn.after ? { startAfter: turn.after } : {}) }))]
+      : [];
+    // The last ones, or nobody at all (the announcement was taken back, or the key of Apple was).
+    const last = devices.length < SPREAD_AT_ONCE;
+    if (!last) await storage.put('spread', [{ ...turn, after: devices[devices.length - 1][0] }, ...queue.slice(1)]);
+    else await storage.put('spread', queue.slice(1));
+    if (!entry) return;
+    const id = turn.key.slice('ann:'.length);
+    let sent = 0;
+    for (const [key, owner] of devices) {
+      const token = key.slice('device:'.length);
+      const person = await this.byID(owner);
+      if (!person || person.announcements === false || !person.devices?.includes(token)) continue;
+      // Taken back while the ones before were leaving: nothing more goes out.
+      if (!(await storage.get(turn.key))) return;
+      // No `kind`, which the app of before reads as "about the friends": touched, it just opens.
+      sent += (await this.push([{ id: owner, devices: [token] }], announcementAlert(entry, person.lang === 'en'), { announcement: id }, ANNOUNCEMENT_KEPT)).size;
+    }
+    // The announcement as it is now: Apple took its time, and it may have been taken back.
+    const now = await storage.get(turn.key);
+    if (now) await storage.put(turn.key, { ...now, sent: (now.sent || 0) + sent, ...(last ? { done: true } : {}) });
   }
 
   // Seasons and leaderboards
@@ -1529,6 +1697,21 @@ function list(value) {
 
 function base64url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/// What Apple shows for an announcement: its title, and the beginning of its words (the rest is
+/// in the app). As they were written, not as keys the app would have to know: in English for
+/// an app in English when they were written in English too, in Italian for everyone else.
+function announcementAlert(a, english) {
+  const inEnglish = english && a.titleEn;
+  return { title: inEnglish ? a.titleEn : a.title, body: clip(inEnglish ? a.textEn : a.text, NOTIFIED_WORDS) };
+}
+
+/// The first signs of some words, with "…" where they were cut: whole signs, never half of one
+/// that JavaScript counts as two.
+function clip(words, most) {
+  const signs = Array.from(words);
+  return signs.length <= most ? words : signs.slice(0, most).join('').trimEnd() + '…';
 }
 
 // MARK: The pistes of OpenStreetMap, with a copy kept

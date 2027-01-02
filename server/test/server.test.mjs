@@ -20,9 +20,9 @@ function fakeState() {
       async delete(k) {
         for (const key of Array.isArray(k) ? k : [k]) data.delete(key);
       },
-      async list({ prefix = '' } = {}) {
-        const found = [...data.entries()].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-        return new Map(found.map(([k, v]) => [k, structuredClone(v)]));
+      async list({ prefix = '', startAfter = '', limit = Infinity } = {}) {
+        const found = [...data.entries()].filter(([k]) => k.startsWith(prefix) && k > startAfter).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+        return new Map(found.slice(0, limit).map(([k, v]) => [k, structuredClone(v)]));
       },
       async setAlarm(when) {
         alarm = when;
@@ -100,6 +100,21 @@ function slowly(bytes) {
 }
 
 const moment = () => new Promise(resolve => setTimeout(resolve, 20));
+
+/// Many accounts, each made from an address of its own (one address may only make a few), and
+/// each with four iPhones: `phone(n, k)` is the token of the k-th iPhone of the n-th account.
+const phone = (n, k) => (n.toString(16).padStart(2, '0') + k).repeat(22).slice(0, 64);
+async function crowd(call, count) {
+  const people = [];
+  for (let n = 0; n < count; n++) {
+    const made = await call('POST', '/v1/accounts', { body: { username: 'Sciatore' + n, password: 'neve-2026' }, headers: { 'CF-Connecting-IP': '10.0.0.' + n } });
+    assert.equal(made.status, 201);
+    const who = { token: made.body.token, id: made.body.account.id };
+    for (let k = 0; k < 4; k++) assert.equal((await call('PUT', '/v1/me/device', { token: who.token, body: { token: phone(n, k) } })).status, 200);
+    people.push(who);
+  }
+  return people;
+}
 
 /// The key Apple would give for the notifications, made here.
 async function appleKey() {
@@ -1534,7 +1549,7 @@ test('who looks at the reports hears of a new one at once, with no names in it',
     APNS_KEY_ID: 'KEY1234567',
     APNS_TEAM_ID: 'TEAM123456',
     APNS_SEND: async (url, init) => {
-      sent.push({ token: url.split('/').pop(), body: JSON.parse(init.body) });
+      sent.push({ token: url.split('/').pop(), body: JSON.parse(init.body), expires: Number(init.headers['apns-expiration']) });
       return new Response('', { status: 200 });
     },
   };
@@ -1553,9 +1568,282 @@ test('who looks at the reports hears of a new one at once, with no names in it',
   assert.deepEqual(sent[0].body.aps.alert, { 'title-loc-key': 'Nuova segnalazione', 'loc-key': 'Apri Ski Apex per esaminarla.' });
   assert.equal(sent[0].body.kind, 'report');
   assert.ok(!/Alex|Alessio/.test(JSON.stringify(sent[0].body)));
+  // Not worth showing half a day late: Apple keeps it six hours, and no longer.
+  assert.ok(Math.abs(sent[0].expires - (Date.now() / 1000 + 6 * 3600)) < 10);
   // Sent again it takes the place of the one before, and nobody is told twice.
   assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: b.id, reason: 'photo' } })).status, 201);
   assert.equal(sent.length, 1);
+});
+
+test('an announcement is made by who looks after Ski Apex, and everyone reads it', async () => {
+  const env = {};
+  const { call, signUp, data } = server(env);
+  const a = await signUp('Alessio');
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  const words = { title: 'Neve fresca', text: 'Da stanotte il server è più veloce.' };
+  const read = async who => (await call('GET', '/v1/announcements', who ? { token: who.token } : {})).body.announcements;
+
+  assert.deepEqual(await read(), [], 'none yet, and no account is needed to ask');
+  assert.equal((await call('POST', '/v1/announcements', { body: words })).status, 401);
+  assert.equal((await call('POST', '/v1/announcements', { token: a.token, body: words })).status, 404, 'to anyone else there is no such thing');
+  const long = 'x'.repeat(1501);
+  for (const bad of [{}, { title: 'Neve' }, { text: 'Solo parole' }, { title: '  ', text: 'Niente titolo' }, { title: 'x'.repeat(81), text: 'Troppo lungo' },
+    { title: 'Neve', text: long }, { ...words, titleEn: 'Only the title' }, { ...words, textEn: 'Only the words' }, { ...words, titleEn: 'Snow', textEn: long }, 'words']) {
+    assert.equal((await call('POST', '/v1/announcements', { token: m.token, body: bad })).status, 400, JSON.stringify(bad).slice(0, 60));
+  }
+  assert.deepEqual(await read(), []);
+
+  // Made: who looks after Ski Apex sees it with how its notification went (none here: no key
+  // from Apple), everyone else its words and when.
+  const made = await call('POST', '/v1/announcements', { token: m.token, body: { title: '  Neve fresca ', text: words.text + '\n' } });
+  assert.equal(made.status, 201);
+  const [first] = made.body.announcements;
+  assert.match(first.id, /^\d{15}-[A-HJ-NP-Z2-9]{6}$/);
+  assert.deepEqual(first, { id: first.id, at: first.at, ...words, notified: false, sent: 0 });
+  assert.ok(Math.abs(first.at - Date.now()) < 5000);
+  assert.deepEqual(await read(), [{ id: first.id, at: first.at, ...words }]);
+  assert.deepEqual(await read(a), await read(), 'an account that does not look after Ski Apex is told no more');
+  assert.deepEqual(await read(m), made.body.announcements);
+  assert.ok(!JSON.stringify(data.get('ann:' + first.id)).includes(m.id), 'who wrote it is not kept');
+
+  // The button pressed twice is one announcement.
+  const again = await call('POST', '/v1/announcements', { token: m.token, body: words });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.announcements.length, 1);
+
+  // In English too: both are given, and the newest comes first.
+  const both = { title: 'Manutenzione', text: 'Sabato il server si ferma per un\'ora.', titleEn: 'Maintenance', textEn: 'On Saturday the server stops for an hour.' };
+  const clock = Date.now;
+  try {
+    Date.now = () => clock() + 1000;
+    assert.equal((await call('POST', '/v1/announcements', { token: m.token, body: both })).status, 201);
+  } finally {
+    Date.now = clock;
+  }
+  const two = await read();
+  assert.deepEqual(two.map(x => x.title), ['Manutenzione', 'Neve fresca']);
+  assert.deepEqual([two[0].titleEn, two[0].textEn], [both.titleEn, both.textEn]);
+  assert.ok(!('titleEn' in two[1]) && !('textEn' in two[1]));
+
+  // Taken back: nobody reads it any more. Only by who looks after Ski Apex, and only one there is.
+  assert.equal((await call('DELETE', '/v1/announcements/' + first.id, { token: a.token })).status, 404);
+  assert.equal((await call('DELETE', '/v1/announcements/' + first.id)).status, 401);
+  assert.equal((await call('DELETE', '/v1/announcements/nothing', { token: m.token })).status, 404);
+  assert.equal((await call('DELETE', '/v1/announcements/000000000000001-ABCDEF', { token: m.token })).status, 404);
+  const taken = await call('DELETE', '/v1/announcements/' + first.id, { token: m.token });
+  assert.equal(taken.status, 200);
+  assert.deepEqual(taken.body.announcements.map(x => x.title), ['Manutenzione']);
+  assert.deepEqual((await read()).map(x => x.title), ['Manutenzione']);
+});
+
+test('announcements are not made without end, and only the last ones are kept', async () => {
+  const env = {};
+  const { call, signUp } = server(env);
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  const clock = Date.now;
+  const start = clock();
+  const hour = 3600 * 1000;
+  const say = n => call('POST', '/v1/announcements', { token: m.token, body: { title: 'Annuncio ' + n, text: 'Parole.' } });
+  try {
+    // Ten in a day and no more, even when one of them was taken back.
+    for (let n = 1; n <= 10; n++) {
+      Date.now = () => start + n * 60 * 1000;
+      assert.equal((await say(n)).status, 201);
+    }
+    const last = (await call('GET', '/v1/announcements')).body.announcements[0];
+    assert.equal((await call('DELETE', '/v1/announcements/' + last.id, { token: m.token })).status, 200);
+    Date.now = () => start + 2 * hour;
+    const stopped = await say(11);
+    assert.equal(stopped.status, 429);
+    assert.equal(stopped.body.error, 'too many announcements');
+    // A day on it is allowed again. Thirty are kept: the oldest go.
+    for (let n = 11; n <= 40; n++) {
+      Date.now = () => start + 24 * hour + (n - 10) * 3 * hour;
+      assert.equal((await say(n)).status, 201, 'number ' + n);
+    }
+    const kept = (await call('GET', '/v1/announcements')).body.announcements.map(x => x.title);
+    assert.equal(kept.length, 30);
+    assert.equal(kept[0], 'Annuncio 40');
+    assert.equal(kept[29], 'Annuncio 11');
+  } finally {
+    Date.now = clock;
+  }
+});
+
+test('the notification of an announcement goes to every iPhone a few at a time, once each, and not to who said no', async () => {
+  const sent = [];
+  let gone = null;
+  const env = {
+    APNS_KEY: await appleKey(),
+    APNS_KEY_ID: 'KEY1234567',
+    APNS_TEAM_ID: 'TEAM123456',
+    APNS_SEND: async (url, init) => {
+      const token = url.split('/').pop();
+      sent.push({ token, body: JSON.parse(init.body), expires: Number(init.headers['apns-expiration']) });
+      return token === gone ? new Response(JSON.stringify({ reason: 'Unregistered' }), { status: 410 }) : new Response('', { status: 200 });
+    },
+  };
+  const { call, signUp, data, object } = server(env);
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  // Twenty-four accounts with four iPhones each, and the one of who writes: 97 iPhones.
+  const people = await crowd(call, 24);
+  await call('PUT', '/v1/me/device', { token: m.token, body: { token: 'f'.repeat(64) } });
+  assert.equal([...data.keys()].filter(k => k.startsWith('device:')).length, 97);
+
+  // One of them wants no notification of the announcements: said, and said back to the app.
+  const quiet = people[3];
+  assert.equal((await call('PUT', '/v1/me/announcements', { body: { notify: false } })).status, 401);
+  assert.equal((await call('PUT', '/v1/me/announcements', { token: quiet.token, body: { notify: 'no' } })).status, 400);
+  assert.equal((await call('PUT', '/v1/me/announcements', { token: quiet.token, body: { notify: false } })).body.announcements, false);
+  assert.equal((await call('GET', '/v1/me', { token: quiet.token })).body.announcements, false);
+  assert.ok(!('announcements' in (await call('GET', '/v1/me', { token: people[4].token })).body), 'wanted, until one says no');
+  // One changed their mind, and wants them again.
+  await call('PUT', '/v1/me/announcements', { token: people[5].token, body: { notify: false } });
+  assert.ok(!('announcements' in (await call('PUT', '/v1/me/announcements', { token: people[5].token, body: { notify: true } })).body));
+  // And an iPhone Apple no longer knows.
+  gone = phone(7, 2);
+
+  const text = 'Da oggi ci sono gli annunci. ' + '⛷️'.repeat(150);
+  const before = Date.now();
+  const made = await call('POST', '/v1/announcements', { token: m.token, body: { title: 'Novità', text } });
+  assert.equal(made.status, 201);
+  const id = made.body.announcements[0].id;
+  assert.deepEqual([made.body.announcements[0].notified, made.body.announcements[0].sent, made.body.announcements[0].pending], [true, 0, true]);
+  assert.equal(sent.length, 0, 'nothing goes out while the app waits for its answer');
+  const due = await object.state.storage.getAlarm();
+  assert.ok(due >= before && due <= Date.now() + 5000, 'the object is woken a moment later');
+
+  // Twenty-five iPhones at each waking, until there are no more.
+  const wakings = [];
+  while ((data.get('spread') || []).length) {
+    const already = sent.length;
+    await object.alarm();
+    wakings.push(sent.length - already);
+    assert.ok(wakings.length <= 6, 'it comes to an end');
+  }
+  assert.equal(wakings.length, 4);
+  assert.ok(wakings.every(n => n <= 25), 'well under what Cloudflare lets one waking ask: ' + wakings);
+  const reached = sent.map(s => s.token);
+  assert.equal(new Set(reached).size, reached.length, 'nobody twice');
+  assert.equal(reached.length, 93, 'all but the four of who said no');
+  assert.ok(!reached.some(t => [0, 1, 2, 3].some(k => t === phone(3, k))));
+  assert.ok(reached.includes('f'.repeat(64)), 'who wrote it gets it too');
+  assert.ok([0, 1, 2, 3].every(k => reached.includes(phone(5, k))), 'and who wanted them again');
+
+  // What Apple shows: the title, and the beginning of the words. Written in Italian only, as they are.
+  const { aps, ...rest } = sent[0].body;
+  assert.deepEqual(rest, { announcement: id }, 'the app of before reads `kind` as about the friends: there is none');
+  assert.equal(aps.alert.title, 'Novità');
+  assert.equal([...aps.alert.body].length, 201);
+  assert.ok(aps.alert.body.startsWith('Da oggi ci sono gli annunci. ⛷️') && aps.alert.body.endsWith('…'));
+  assert.ok(Buffer.byteLength(JSON.stringify(sent[0].body)) < 4096);
+  // Apple keeps it a day for an iPhone that is off: it is still worth reading the morning after.
+  const day = 24 * 3600;
+  assert.ok(sent.every(s => s.expires >= before / 1000 + day - 5 && s.expires <= Date.now() / 1000 + day + 5), 'kept a day');
+
+  // How it went, for who wrote it: the iPhone Apple no longer knows is not counted, and is forgotten.
+  const after = (await call('GET', '/v1/announcements', { token: m.token })).body.announcements[0];
+  assert.deepEqual([after.notified, after.sent, after.pending], [true, 92, undefined]);
+  assert.ok(!data.has('device:' + gone));
+  assert.equal((await call('GET', '/v1/me', { token: people[7].token })).body.devices, 3);
+  assert.ok(!('sent' in (await call('GET', '/v1/announcements')).body.announcements[0]));
+  // Woken again with nothing to send, nothing is sent.
+  await object.alarm();
+  assert.equal(sent.length, 93);
+});
+
+test('an announcement in two languages goes in the language of each app, one taken back stops, and one can go without a notification', async () => {
+  const sent = [];
+  const env = {
+    APNS_KEY: await appleKey(),
+    APNS_KEY_ID: 'KEY1234567',
+    APNS_TEAM_ID: 'TEAM123456',
+    APNS_SEND: async (url, init) => {
+      sent.push({ token: url.split('/').pop(), body: JSON.parse(init.body) });
+      return new Response('', { status: 200 });
+    },
+  };
+  const { call, signUp, data, object } = server(env);
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  const people = await crowd(call, 13);
+  // The app says which language it is in, with the token: two of them are in English, and one
+  // of those went back to Italian. An app from before says nothing, and is sent Italian.
+  const speaks = (n, lang) => call('PUT', '/v1/me/device', { token: people[n].token, body: { token: phone(n, 0), lang } });
+  for (const [n, lang] of [[2, 'en'], [4, 'en'], [4, 'it']]) assert.equal((await speaks(n, lang)).status, 200);
+  assert.deepEqual([data.get('user:sciatore2').lang, data.get('user:sciatore4').lang, data.get('user:sciatore1').lang], ['en', undefined, undefined]);
+  assert.equal((await speaks(2)).status, 200);
+  assert.equal(data.get('user:sciatore2').lang, 'en', 'an app from before on another iPhone of theirs changes nothing');
+  assert.ok(!('lang' in (await call('GET', '/v1/me', { token: people[2].token })).body));
+  const say = (body, at) => {
+    const clock = Date.now;
+    Date.now = () => clock() + at;
+    return call('POST', '/v1/announcements', { token: m.token, body }).finally(() => { Date.now = clock; });
+  };
+
+  // Written in both: in English to the four iPhones of the account whose app is, in Italian to the others.
+  const both = { title: 'Manutenzione', text: 'Sabato il server si ferma.', titleEn: 'Maintenance', textEn: 'On Saturday the server stops.' };
+  const first = (await say(both, 0)).body.announcements[0];
+  await object.alarm();
+  assert.equal(sent.length, 25);
+  const english = sent.filter(s => s.body.aps.alert.title === 'Maintenance');
+  assert.deepEqual(english.map(s => s.token).sort(), [0, 1, 2, 3].map(k => phone(2, k)));
+  assert.deepEqual(english[0].body.aps.alert, { title: 'Maintenance', body: 'On Saturday the server stops.' });
+  assert.deepEqual(sent.find(s => s.token === phone(4, 0)).body.aps.alert, { title: 'Manutenzione', body: 'Sabato il server si ferma.' });
+  assert.ok(sent.every(s => s.body.announcement === first.id && s.body.aps.sound === 'default'));
+
+  // Taken back while it is going out: the ones it reached keep it, nothing more leaves.
+  assert.equal((await call('GET', '/v1/announcements', { token: m.token })).body.announcements[0].pending, true);
+  assert.equal((await call('DELETE', '/v1/announcements/' + first.id, { token: m.token })).status, 200);
+  assert.deepEqual(data.get('spread'), []);
+  await object.alarm();
+  assert.equal(sent.length, 25);
+
+  // Two waiting go one after the other, in the order they were made.
+  sent.length = 0;
+  const second = (await say({ title: 'Uno', text: 'Il primo.' }, 1000)).body.announcements[0];
+  const third = (await say({ title: 'Due', text: 'Il secondo.' }, 2000)).body.announcements[0];
+  assert.deepEqual(data.get('spread').map(turn => turn.key), ['ann:' + second.id, 'ann:' + third.id]);
+  for (let n = 0; n < 6; n++) await object.alarm();
+  assert.deepEqual(data.get('spread'), []);
+  assert.deepEqual(sent.map(s => s.body.aps.alert.title), [...Array(52).fill('Uno'), ...Array(52).fill('Due')], 'in Italian only, it is Italian for everyone');
+
+  // Without a notification, when who writes it says so: it is there for the apps that ask, and that is all.
+  sent.length = 0;
+  const silent = await say({ title: 'Piano', text: 'Senza rumore.', notify: false }, 3000);
+  assert.equal(silent.status, 201);
+  assert.deepEqual([silent.body.announcements[0].notified, silent.body.announcements[0].pending], [false, undefined]);
+  await object.alarm();
+  assert.equal(sent.length, 0);
+  assert.equal((await call('GET', '/v1/announcements')).body.announcements[0].title, 'Piano');
+});
+
+test('the object wakes for an announcement going out and for a report due to go, whichever comes first', async () => {
+  const env = { APNS_KEY: await appleKey(), APNS_KEY_ID: 'KEY1234567', APNS_TEAM_ID: 'TEAM123456', APNS_SEND: async () => new Response('', { status: 200 }) };
+  const { call, signUp, befriend, object } = server(env);
+  const a = await signUp('Alessio');
+  const b = await signUp('Alex');
+  const m = await signUp('Guardia');
+  env.MODERATORS = 'Guardia';
+  await call('PUT', '/v1/me/device', { token: a.token, body: { token: 'a'.repeat(64) } });
+  await befriend(a, b);
+  // A report about an account that then deletes itself: due to go in a month.
+  assert.equal((await call('POST', '/v1/reports', { token: a.token, body: { id: b.id, reason: 'name' } })).status, 201);
+  assert.equal((await call('DELETE', '/v1/me', { token: b.token, body: { password: 'neve-2026' } })).status, 200);
+  const month = 30 * 24 * 3600 * 1000;
+  const start = Date.now();
+  assert.ok(await object.state.storage.getAlarm() >= start + month - 5000);
+  // An announcement: the object is woken for it at once.
+  assert.equal((await call('POST', '/v1/announcements', { token: m.token, body: { title: 'Novità', text: 'Parole.' } })).status, 201);
+  assert.ok(await object.state.storage.getAlarm() <= Date.now() + 5000);
+  // Gone out, the next waking is the one of the report again.
+  await object.alarm();
+  assert.ok(await object.state.storage.getAlarm() >= start + month - 5000);
+  assert.equal((await call('GET', '/v1/reports', { token: m.token })).body.reports.length, 1, 'which is still there');
+  assert.equal((await call('GET', '/v1/announcements', { token: m.token })).body.announcements[0].sent, 1);
 });
 
 test('a name or a label that is an insult is refused, and a surname that looks like one is not', async () => {
@@ -1607,6 +1895,10 @@ test('the pages of the site are in two languages and say who to write to', async
   }
   assert.equal((await call('GET', '/privacy/other')).status, 404);
   assert.equal((await call('POST', '/privacy', { body: {} })).status, 404);
+  // What is kept for the announcements is said, in both.
+  assert.ok(privacy.body.includes('annunci di Ski Apex') && privacy.body.includes('la tua scelta di non riceverne'));
+  assert.ok(privacy.body.includes("l'app chiede al server di Ski Apex gli ultimi annunci") && privacy.body.includes('gli annunci parlano del servizio'));
+  assert.ok((await call('GET', '/privacy?lang=en')).body.includes('your choice not to get them'));
 
   // With nothing set, nobody's address and nobody's name are made up.
   const bare = server();

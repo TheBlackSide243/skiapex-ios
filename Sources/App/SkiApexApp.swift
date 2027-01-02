@@ -26,17 +26,25 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// No token: a build not signed for them (Feather), or no network. The app goes on without.
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
 
-    /// A notification of the friends was touched: the app opens on them.
+    /// A notification was touched. Of an announcement: the app opens on it. Of the friends: on them.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        if let id = response.notification.request.content.userInfo["announcement"] as? String {
+            await Shared.announcements.want(id)
+            return
+        }
         let kind = response.notification.request.content.userInfo["kind"] as? String
         let key = response.notification.request.identifier
         guard kind != nil || key.hasPrefix("ask:") || key.hasPrefix("answer:"), let url = URL(string: "skiapex://friends") else { return }
         _ = await UIApplication.shared.open(url)
     }
 
-    /// "A friend is close" is shown also with the app on screen.
+    /// "A friend is close" is shown also with the app on screen. So is an announcement, and the
+    /// server is asked for it at once, without waiting: it goes over the screen too.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound]
+        if notification.request.content.userInfo["announcement"] != nil {
+            Task { await Shared.announcements.refresh(now: true) }
+        }
+        return [.banner, .sound]
     }
 }
 
@@ -69,6 +77,8 @@ struct SkiApexApp: App {
                         Session.closeStale()
                         WatchDay.shared.expire()
                         Task { await library.enrichRecent() }
+                        // Whether who looks after Ski Apex told everyone something since.
+                        Shared.announcements.wake()
                     }
                 }
                 // The pistes and the weather of the newest days, without waiting for them to be opened.
@@ -76,6 +86,8 @@ struct SkiApexApp: App {
                     await MainActor.run { Session.closeStale() }
                     await library.enrichRecent()
                 }
+                // What who looks after Ski Apex told everyone, asked as the app opens.
+                .task { await Shared.announcements.refresh() }
                 .modifier(Dressed())
         }
     }
@@ -140,7 +152,8 @@ enum Prefs {
 /// recap, snow, guide, resort, explore, friends, settings, looks, profile, empty, pistes, piste,
 /// story, meet, pass, goals, trophies, film, effort, medals, friend, gear, gearedit, turns,
 /// numbers, integrations, safety, bulletin, news, privacy, credits, welcome (welcome2…4 for its
-/// other pages).
+/// other pages), announcement (one shown over the screen), announcements (their page in
+/// Settings), announce (the page of who writes them).
 enum Demo {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-demo")
 
@@ -161,10 +174,10 @@ enum Demo {
     /// The tab the screen asked for is in.
     static var tab: Int {
         switch screen {
-        case "days", "day", "timeline", "run", "turns", "numbers", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin", "gear", "gearedit": 1
+        case "days", "day", "timeline", "run", "turns", "numbers", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin", "gear", "gearedit", "announcement": 1
         case "guide", "explore", "resort", "safety", "bulletin", "meet": 2
         case "friends", "friend", "report", "blocked", "reports": 3
-        case "settings", "looks", "profile", "gps", "integrations", "news", "privacy", "credits": 4
+        case "settings", "looks", "profile", "gps", "integrations", "news", "privacy", "credits", "announcements", "announce": 4
         default: 0
         }
     }

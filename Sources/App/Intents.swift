@@ -7,6 +7,7 @@ enum Shared {
     static let recorder: Recorder = Demo.isOn ? Demo.recorder() : Recorder()
     static let guide = Guide(demo: Demo.isOn ? Demo.resorts : [])
     static let social = Social(demo: Demo.isOn)
+    static let announcements = Announcements(demo: Demo.isOn)
 }
 
 /// The end of a day, from the Fine button or from a Siri command.

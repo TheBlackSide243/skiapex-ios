@@ -93,11 +93,14 @@ private struct SheetRoot: View {
     @Binding var tab: Int
     @Environment(Social.self) private var social
     @Environment(Library.self) private var library
+    @Environment(Recorder.self) private var recorder
     @AppStorage(Prefs.units) private var units = Units.metric.rawValue
     /// The day just ended, to ask how the snow was.
     @State private var asked: AskedDay?
     /// The presentation of the app, the first time (and when a new one asks more).
     @State private var welcoming = Welcome.due
+    /// What who looks after Ski Apex told everyone since the last time, put over the screen.
+    @State private var told: Told?
 
     var body: some View {
         GeometryReader { box in
@@ -133,14 +136,40 @@ private struct SheetRoot: View {
         .onChange(of: library.asking, initial: true) { _, id in
             if let id { asked = AskedDay(id: id) }
         }
-        .sheet(item: $asked, onDismiss: { library.ask(nil) }) { SnowSheet(id: $0.id) }
-        .fullScreenCover(isPresented: $welcoming, onDismiss: { Welcome.seen() }) {
+        .sheet(item: $asked, onDismiss: {
+            library.ask(nil)
+            tell()
+        }) { SnowSheet(id: $0.id) }
+        .fullScreenCover(isPresented: $welcoming, onDismiss: {
+            Welcome.seen()
+            tell()
+        }) {
             WelcomeView().modifier(Dressed())
         }
+        // Something told to everyone: over the screen once, when it arrives, when the app opens,
+        // and when what was in its way is closed.
+        .onChange(of: Shared.announcements.fresh.map(\.id), initial: true) { _, _ in tell() }
+        .onChange(of: Shared.announcements.wakes) { _, _ in tell() }
+        .sheet(item: $told) { AnnouncementSheet(items: $0.items) }
         // An invitation opened from its link goes to the friends.
         .onChange(of: social.pendingCode) { _, code in
             if code != nil { tab = 3 }
         }
+    }
+}
+
+extension SheetRoot {
+    /// Puts what is new over the screen when nothing else is there: not over the presentation
+    /// or the question about the snow, which it waits for, and not over a day under way, whose
+    /// screen is what is wanted then: it waits for the next time the app opens. One whose
+    /// notification was just touched is shown all the same: it was asked for.
+    private func tell() {
+        let news = Shared.announcements
+        let fresh = news.fresh
+        guard told == nil, asked == nil, !welcoming, !fresh.isEmpty else { return }
+        let underWay = recorder.state != .idle || WatchDay.shared.active
+        guard !underWay || news.wanted != nil else { return }
+        told = Told(items: fresh)
     }
 }
 

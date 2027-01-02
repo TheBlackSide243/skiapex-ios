@@ -44,6 +44,8 @@ struct ProfileView: View {
     @State private var picked: PhotosPickerItem?
     @State private var deleting = false
     @State private var password = ""
+    /// The page of who writes the announcements; `-screen announce` opens it for the pictures.
+    @State private var announcing = Demo.screen == "announce"
 
     var body: some View {
         @Bindable var social = social
@@ -83,6 +85,9 @@ struct ProfileView: View {
                         if account.moderator == true {
                             NavigationLink { ReportsView() } label: { Self.link("Segnalazioni", symbol: "exclamationmark.bubble") }
                                 .buttonStyle(PressStyle())
+                            // The same accounts can tell everyone something.
+                            Button { announcing = true } label: { Self.link("Annunci a tutti", symbol: "megaphone") }
+                                .buttonStyle(PressStyle())
                         }
                         Button { Task { await social.signOut() } } label: { Label("Esci", systemImage: "rectangle.portrait.and.arrow.right") }
                             .buttonStyle(SecondaryButtonStyle())
@@ -100,6 +105,7 @@ struct ProfileView: View {
         .screen()
         .navigationTitle("Profilo")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $announcing) { AnnounceView() }
         // What went wrong on another screen is not said here.
         .onAppear { social.error = nil }
         .toolbar {
