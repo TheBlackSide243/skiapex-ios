@@ -84,3 +84,16 @@ tariffe: sono di Snowit, lette dalle sue pagine pubbliche, e Apple può chiedere
 chi le pubblica. Lo skipass resta, con stagionale e giornalieri ai prezzi scritti a mano. Per
 riaccenderlo, avuto il sì di Snowit: `SNOWIT_TARIFFS: 'YES'` in
 `.github/workflows/testflight.yml`. La build di Feather lo ha sempre.
+
+## Un caffè per Ski Apex
+
+In Impostazioni c'è una pagina con i link a Ko-fi e a PayPal di chi fa l'app. È un regalo da
+una persona a un'altra (regola 3.2.1 vii di App Review): non sblocca niente, e deve restare così.
+
+Nei testi dello store Apple non vuole inviti a pagare fuori dall'app (regola 3.1.1 a): in nome,
+sottotitolo, testo promozionale, descrizione, parole chiave e novità non se ne parla, e un test
+lo controlla (`GiftTests`). Le note per il revisore invece dicono che cos'è.
+
+Le regole non nominano i regali a chi fa l'app, e Apple ha già rifiutato link così in altre
+app. Se la rifiuta qui: si tolgono la riga e la pagina, oppure il caffè diventa un acquisto
+in-app.
