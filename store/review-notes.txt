@@ -18,6 +18,9 @@ There is no public feed, no search for people and no chat. Two people become fri
 ANNOUNCEMENTS
 The developer can tell all users something about the service: a new version, a notice, a problem with the server. An announcement is shown once when the app opens and is kept in Settings > Announcements. Accounts also get it as a push notification, which is turned off in Settings > Announcements. Announcements are about the service only: no advertising and no promotions. Only the developer's account can write them (Profile > Announcements to everyone, a row no other account sees).
 
+A COFFEE FOR THE DEVELOPER
+Settings > A coffee for Ski Apex has two links, to the Ko-fi and PayPal pages of the person who makes the app. It is an optional gift from one person to another: it unlocks nothing, the app is the same for who gives and for who does not, and the app does not see the payment or tie it to an account. The pages open outside the app. The app has no purchases, no ads and no paid content.
+
 BACKGROUND MODES
 - Location: the day is recorded with the iPhone in a pocket and the screen off. Recording starts and stops only when the user taps.
 - Bluetooth, central and peripheral: Friends nearby. Two friends who are both recording find each other over Bluetooth where there is no mobile signal, as it often is on a mountain. Only between friends, and only while both keep it on.

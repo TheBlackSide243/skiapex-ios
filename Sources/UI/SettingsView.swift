@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// The pages the settings open.
 enum SettingsPage: String, Hashable {
-    case profile, look, recording, integrations, maps, backup, help, announcements, news, privacy, credits
+    case profile, look, recording, integrations, maps, backup, help, announcements, news, privacy, credits, gift
 }
 
 /// Settings: your profile at the top, then a short list of pages, each with its own things, and
@@ -26,6 +26,7 @@ struct SettingsView: View {
         case "announce": [.profile]
         case "privacy": [.privacy]
         case "credits": [.credits]
+        case "gift": [.gift]
         default: []
         }
     }
@@ -57,7 +58,8 @@ struct SettingsView: View {
                         MenuRow(page: .announcements, symbol: "megaphone.fill", color: Color(hex: 0xec4899), title: "Annunci")
                         MenuRow(page: .news, symbol: "sparkles", color: Color(hex: 0xeab308), title: "Novità")
                         MenuRow(page: .privacy, symbol: "lock.shield.fill", color: Color(hex: 0x0ea5e9), title: "Ski Apex e i tuoi dati")
-                        MenuRow(page: .credits, symbol: "hammer.fill", color: Color(hex: 0xf97316), title: "Riconoscimenti", last: true)
+                        MenuRow(page: .credits, symbol: "hammer.fill", color: Color(hex: 0xf97316), title: "Riconoscimenti")
+                        MenuRow(page: .gift, symbol: "cup.and.saucer.fill", color: Color(hex: 0x9a6b4f), title: "Un caffè per Ski Apex", last: true)
                     }
                     HStack(spacing: 10) {
                         ShareLink(item: Server.store) { tile("Consiglia Ski Apex", symbol: "square.and.arrow.up") }
@@ -83,6 +85,7 @@ struct SettingsView: View {
                 case .news: NewsPage()
                 case .privacy: PrivacyPage()
                 case .credits: CreditsPage()
+                case .gift: GiftPage()
                 }
             }
         }
@@ -788,6 +791,24 @@ private struct CreditsPage: View {
             }
             Panel("Calorie") {
                 Words("Le calorie sono stimate con i valori del Compendium of Physical Activities per lo sci e lo snowboard.")
+            }
+        }
+    }
+}
+
+/// A coffee for who makes Ski Apex: the pages of `Gifts`, which open outside the app. What it
+/// is (a gift, which unlocks nothing) is said before the links, not after them.
+private struct GiftPage: View {
+    var body: some View {
+        SettingsPageBody(title: "Un caffè per Ski Apex") {
+            Panel("Solo se ti va") {
+                Words("Ski Apex è gratis, senza pubblicità e senza abbonamenti. Se ti piace e ti va, puoi offrire un caffè a chi la fa.")
+                Words("È un regalo e basta: non sblocca niente, e l'app resta la stessa per tutti, che tu lo faccia o no.")
+                ForEach(Gifts.ways) { way in
+                    Link(destination: way.url) { Label(way.name, systemImage: "arrow.up.right") }
+                        .buttonStyle(SecondaryButtonStyle())
+                }
+                Words("Si aprono fuori da Ski Apex, sulle pagine di Ko-fi e di PayPal: lì valgono le loro condizioni. L'app non vede il pagamento e non lo collega al tuo account.", small: true)
             }
         }
     }

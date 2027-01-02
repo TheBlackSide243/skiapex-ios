@@ -153,7 +153,7 @@ enum Prefs {
 /// story, meet, pass, goals, trophies, film, effort, medals, friend, gear, gearedit, turns,
 /// numbers, integrations, safety, bulletin, news, privacy, credits, welcome (welcome2…4 for its
 /// other pages), announcement (one shown over the screen), announcements (their page in
-/// Settings), announce (the page of who writes them).
+/// Settings), announce (the page of who writes them), gift (a coffee for who makes Ski Apex).
 enum Demo {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-demo")
 
@@ -177,7 +177,7 @@ enum Demo {
         case "days", "day", "timeline", "run", "turns", "numbers", "replay", "share", "story", "manual", "stats", "heat", "recap", "snow", "empty", "pistes", "piste", "pass", "goals", "trophies", "film", "effort", "medals", "delete", "bin", "gear", "gearedit", "announcement": 1
         case "guide", "explore", "resort", "safety", "bulletin", "meet": 2
         case "friends", "friend", "report", "blocked", "reports": 3
-        case "settings", "looks", "profile", "gps", "integrations", "news", "privacy", "credits", "announcements", "announce": 4
+        case "settings", "looks", "profile", "gps", "integrations", "news", "privacy", "credits", "announcements", "announce", "gift": 4
         default: 0
         }
     }
