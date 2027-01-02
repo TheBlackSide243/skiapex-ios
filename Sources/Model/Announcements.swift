@@ -207,9 +207,9 @@ struct AnnouncementDraft {
         let now = Date().timeIntervalSince1970 * 1000
         return [
             Announcement(id: "1", at: now - 40 * 60_000, title: "Arrivano gli annunci",
-                         text: "Da oggi, quando c'è qualcosa da dire a tutti lo trovi qui: una novità, un avviso, un problema al server.\n\nLi rileggi quando vuoi in Impostazioni, Annunci.",
+                         text: "Da oggi, quando c'è qualcosa da dire a tutti lo trovi qui: una novità, un avviso, un problema al server.\n\nBuona neve a tutti!",
                          titleEn: "Announcements are here",
-                         textEn: "From today, when there is something to tell everyone you find it here: something new, a notice, a problem with the server.\n\nYou can read them again any time in Settings, Announcements.",
+                         textEn: "From today, when there is something to tell everyone you find it here: something new, a notice, a problem with the server.\n\nGood snow to everyone!",
                          notified: true, sent: 128, pending: true),
             Announcement(id: "2", at: now - 6 * 86_400_000, title: "Server più veloce",
                          text: "Le piste e gli impianti ora si caricano prima, anche quando i server delle mappe sono pieni.",

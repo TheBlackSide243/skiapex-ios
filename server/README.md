@@ -159,7 +159,7 @@ it. Beyond three hundred waiting, what goes is the oldest of whoever sent the mo
 ## Announcements
 
 The same accounts can tell everyone something: a title and a few lines, written in the app
-(Profile, **Annunci**), in Italian and if wanted in English too. Every app asks for the last ones
+(Profile, **Annunci a tutti**), in Italian and if wanted in English too. Every app asks for the last ones
 when it opens, with an account or without, and shows the new ones once; they stay in Settings,
 **Annunci**.
 
