@@ -50,9 +50,11 @@ Nessuno dei tre manda l'app in revisione.
 5. **Dichiarazione per l'Unione Europea** (Digital Services Act): se sei un commerciante o no.
    È una dichiarazione tua.
 6. **Riga del copyright**, per esempio «2027» seguito dal tuo nome.
-7. **Account per il revisore**: servono due account di prova amici tra loro, perché Segnala e
-   Blocca si vedono solo nel menu di un amico. Nome e password del primo vanno scritti solo su
-   App Store Connect, nella sezione della revisione: mai in questi file.
+7. **Account per il revisore** (facoltativo): le note per il revisore non ne parlano, perché un
+   account si crea nell'app in pochi secondi. Con due account di prova amici tra loro il revisore
+   vede subito Segnala e Blocca, che stanno solo nel menu di un amico. Se li dai: spunta «Accesso
+   necessario», scrivi nome e password del primo solo su App Store Connect, nella sezione della
+   revisione (mai in questi file), e dillo nelle note.
 8. **Build**: scegli la build caricata da TestFlight, poi **Aggiungi per la revisione**.
 
 ## Prima dell'invio, sul server
